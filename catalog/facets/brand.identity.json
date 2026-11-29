@@ -1,7 +1,7 @@
 {
   "id": "brand.identity",
   "title": "Brand identity assets",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "One source for the brand: the logo set, every platform's icon and favicon, the wordmark's rules, and a contrast proof on the palette - generated from tokens, never hand-edited per surface.",
   "why": "A brand that lives in six folders drifts into six logos. Shipping the wrong favicon or a transparent iOS icon is a visible defect that costs minutes to fix and is invisible until a user sees it.",
   "severity": "medium",
@@ -36,7 +36,7 @@
   ],
   "agent": {
     "instruction": "Generate the icon set from the one logo source; never hand-edit a derived asset. Do not stretch, recolour or restyle the mark.",
-    "recipe": "A brand/ directory holding the source (SVG) and a build script that emits favicon.ico (16/32/48), icon.svg, apple-touch-icon.png (180, opaque), icon-192/512 + maskable, and og-image (1200x630). A contrast test on the palette."
+    "recipe": "A brand/ directory that is the single source: the mark as code or SVG, tokens in DTCG (colour, typography, motion), a build script that emits favicon.ico (16/32/48), icon.svg, apple-touch-icon.png (180, opaque), icon-192/512 + maskable, the per-OS app icons and an og-image (1200x630), a contrast pairs file with a gate over it, and generated copies synced into every surface with a --check that fails on drift. COMMIT the vector masters and the contrast pairs so the pack can be copied into another repo without running the generator; keep only the heavy rasters generated."
   },
   "checks": [
     {
@@ -118,6 +118,91 @@
       ],
       "message": "the icon set is not generated from the source",
       "fix": "add a script that regenerates every icon from the logo source, so the set cannot drift",
+      "level": "advanced"
+    },
+    {
+      "id": "logo-masters-committed",
+      "type": "file-exists",
+      "anyOf": ["brand/logo/**/*.svg", "**/logo/**/*.svg", "**/brand/logo/*"],
+      "message": "the logo has no committed vector master (it exists only as a generated or raster copy)",
+      "fix": "commit the SVG masters (symbol cuts, wordmark, lockups, mono) so another repo can copy the identity without running your generator; keep only the heavy rasters generated",
+      "level": "core"
+    },
+    {
+      "id": "design-tokens",
+      "type": "file-exists",
+      "anyOf": [
+        "brand/tokens/*.tokens.json",
+        "**/tokens/*.tokens.json",
+        "**/design-tokens/**",
+        "**/tokens.json"
+      ],
+      "message": "no design tokens (colour, type and motion as data rather than prose)",
+      "fix": "put the palette, the type scale and the motion durations in DTCG token files and generate the CSS/custom properties from them; a surface should never retype a hex or a duration",
+      "level": "core"
+    },
+    {
+      "id": "contrast-proof",
+      "type": "file-exists",
+      "anyOf": ["brand/contrast-pairs.json", "**/contrast-pairs.json", "**/contrast*.json"],
+      "message": "no contrast proof for the palette",
+      "fix": "record the text/background pairs the brand promises and gate them (WCAG 2.2 AA minimum); commit the file so the gate reads the pack, not a build output",
+      "level": "recommended"
+    },
+    {
+      "id": "drift-gate",
+      "type": "script-present",
+      "script": "brand:check",
+      "message": "nothing verifies that the shipped surfaces still match the brand source",
+      "fix": "add a brand:check script that regenerates and then --checks every synced copy (favicons, app icons, design tokens, templates), so a hand edit fails instead of shipping",
+      "level": "recommended"
+    },
+    {
+      "id": "brand-book-iconography",
+      "type": "text-match",
+      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
+      "pattern": "(^|\\n)#{1,3} *Iconography|24[- ](px|unit) grid|icon (grid|metrics)",
+      "mode": "any",
+      "message": "the brand book does not document iconography (grid, stroke, caps, radii)",
+      "fix": "add an Iconography section: the grid, the stroke width, the caps/joins, the radii, and the rule that a custom icon is drawn in the same metrics as the base set",
+      "level": "recommended"
+    },
+    {
+      "id": "brand-book-imagery",
+      "type": "text-match",
+      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
+      "pattern": "(^|\\n)#{1,3} *Imagery|illustration (style|rules)|banned imagery|stock (photo|imagery)",
+      "mode": "any",
+      "message": "the brand book does not document imagery (what to show and what is banned)",
+      "fix": "add an Imagery section: screenshots over stock, the illustration rules, and an explicit ban on the category cliches (neural brain, glowing node graph, gradient orb, sparkle star)",
+      "level": "advanced"
+    },
+    {
+      "id": "brand-book-usage-policy",
+      "type": "text-match",
+      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
+      "pattern": "(^|\\n)#{1,3} *(Trademark|Brand usage|Usage policy)|\\btrademark\\b|may not .{0,40}(logo|mark)",
+      "mode": "any",
+      "message": "no trademark / brand-usage policy (who may use the mark and how)",
+      "fix": "state who owns the mark, what a third party may do without asking, what is forbidden, and how a fork or a client may be described in words",
+      "level": "advanced"
+    },
+    {
+      "id": "brand-book-placement",
+      "type": "text-match",
+      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
+      "pattern": "(^|\\n)#{1,3} *(Logo placement|Placement|Sizes)|which form|per (placement|use case)",
+      "mode": "any",
+      "message": "no placement matrix: which form of the logo at which size for which surface",
+      "fix": "add a table of placement to form to minimum size, and the rule that below a minimum you step down the form rather than scale it up",
+      "level": "recommended"
+    },
+    {
+      "id": "logo-motion",
+      "type": "file-exists",
+      "anyOf": ["brand/motion/**", "**/logo-motion.css", "**/motion/logo*"],
+      "message": "the mark has no motion specification (intro, working, success, error, reduced motion)",
+      "fix": "specify the mark's states from one source with a reduced-motion fallback, and make the static mark equal the final frame of every state",
       "level": "advanced"
     }
   ],
