@@ -85,6 +85,19 @@ export function validateCatalog(catalog) {
       if (c.type === 'custom-script' && !c.cmd) errors.push(`${where}/${c.id}: custom-script needs "cmd"`);
       if (c.type === 'http-probe' && !c.url) errors.push(`${where}/${c.id}: http-probe needs "url"`);
       if (c.type === 'text-match' && !c.pattern) errors.push(`${where}/${c.id}: text-match needs "pattern"`);
+      if (c.type === 'text-match' && c.pattern) {
+        // The pattern must COMPILE. A pattern that throws makes its check fail forever, and `codwen
+        // issues` then files an issue no fix can close (measured 2026-11-29: two shipped facets did
+        // exactly that -- `(?m)` is a PCRE inline-flag group, not valid JavaScript).
+        try {
+          new RegExp(c.pattern, c.flags ?? '');
+        } catch (err) {
+          errors.push(`${where}/${c.id}: pattern does not compile (${err.message})`);
+        }
+        if (c.flags !== undefined && !/^[dgimsuvy]*$/.test(c.flags)) {
+          errors.push(`${where}/${c.id}: "flags" must be a JavaScript flag string (got ${JSON.stringify(c.flags)})`);
+        }
+      }
     }
     for (const s of f.scaffold ?? []) {
       if (!checkIds.has(s.id)) errors.push(`${where}: scaffold "${s.id}" does not answer any check`);
@@ -109,6 +122,17 @@ export function validateCatalog(catalog) {
     }
     for (const id of Object.keys(p.facets ?? {})) {
       if (!ids.has(id)) errors.push(`profile ${name}: unknown facet ${id}`);
+    }
+    // A profile entry is a level string or `{ level }`. Refuse anything else: an unknown level used to
+    // survive as an object and print as `[object Object]` (2026-11-29), and it silently disabled the
+    // level filter because `LEVELS.indexOf(object)` is -1.
+    for (const [id, entry] of Object.entries(p.facets ?? {})) {
+      const level = typeof entry === 'string' ? entry : entry?.level;
+      if (typeof level !== 'string' || !['core', 'recommended', 'advanced'].includes(level)) {
+        errors.push(`profile ${name}: ${id} has no valid level (got ${JSON.stringify(entry)})`);
+      } else if (typeof entry === 'object' && Object.keys(entry).length === 0) {
+        errors.push(`profile ${name}: ${id} is an empty object`);
+      }
     }
   }
   return { ok: errors.length === 0, errors };

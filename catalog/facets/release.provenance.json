@@ -1,0 +1,63 @@
+{
+  "id": "release.provenance",
+  "title": "Release provenance",
+  "version": "1.0.0",
+  "summary": "What you say you shipped and what actually shipped are the same artefact: the version in the manifest is tagged, released, published, and the registry holds the tarball this commit packs.",
+  "why": "A version number is a claim about an artefact. Two packaging defects reached the first publish on 2026-11-29 - a `bin` entry npm silently removes, and a repository URL pointing at a different project - and both were caught by hand, minutes before they shipped. Nothing was checking the claim against the artefact.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": ["library", "tool"],
+    "surfaces": ["library", "cli"]
+  },
+  "paths": [
+    "package.json",
+    "CHANGELOG.md",
+    ".github/workflows/**",
+    "scripts/**"
+  ],
+  "docs": [
+    {
+      "title": "npm: package provenance",
+      "url": "https://docs.npmjs.com/generating-provenance-statements"
+    }
+  ],
+  "agent": {
+    "instruction": "Never publish a version that is not tagged from the commit it was built from, and never trust a publish that reported success: read the registry back and compare the shasum with the tarball you gated.",
+    "recipe": "Version the manifest, tag the commit, release the notes, publish from a CLEAN EXPORT rather than the working tree, and verify the registry's dist.shasum against the tarball you packed."
+  },
+  "checks": [
+    {
+      "id": "provenance-script",
+      "type": "file-exists",
+      "path": "scripts/verify-provenance.mjs",
+      "message": "no release provenance check in the repository",
+      "fix": "run `codwen scaffold release.provenance`, or keep an equivalent check that compares the published tarball with the one this commit packs"
+    },
+    {
+      "id": "changelog-states-versions",
+      "type": "text-match",
+      "pattern": "^## \\d+\\.\\d+\\.\\d+",
+      "flags": "m",
+      "file": "CHANGELOG.md",
+      "message": "CHANGELOG.md has no version heading, so a release cannot draw its notes from it",
+      "fix": "give every release a `## <version> - <date>` heading; the release notes are read from it"
+    },
+    {
+      "id": "tag-release-tarball",
+      "type": "custom-script",
+      "cmd": "node scripts/verify-provenance.mjs",
+      "timeoutMs": 120000,
+      "message": "the released version, the tag and the published tarball do not agree",
+      "fix": "run `node scripts/verify-provenance.mjs` and act on what it names: tag the commit, release it, or republish from the commit that produced the version",
+      "deep": true
+    }
+  ],
+  "scaffold": [
+    {
+      "id": "provenance-script",
+      "template": "scripts/verify-provenance.mjs",
+      "to": "scripts/verify-provenance.mjs"
+    }
+  ]
+}

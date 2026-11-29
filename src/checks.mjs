@@ -27,9 +27,20 @@ export function getPointer(obj, pointer) {
     .reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
 }
 
-function compile(pattern) {
+/**
+ * Compile a text-match pattern, with optional flags.
+ *
+ * `flags` exists because a PCRE/Python habit is wrong here: `(?m)^…` is an inline-flag GROUP in those
+ * dialects but not in JavaScript (`new RegExp('(?m)^x')` throws "Invalid group"), and the engine passes
+ * no flags at all, so `^` anchored to the start of the FILE. Two shipped patterns were broken by exactly
+ * that (2026-11-29) and failed forever, which made `codwen issues` file issues nobody could close.
+ * @param {string} pattern
+ * @param {string} [flags]
+ * @returns {RegExp|null} null when the pattern does not compile
+ */
+function compile(pattern, flags = '') {
   try {
-    return new RegExp(pattern);
+    return new RegExp(pattern, flags);
   } catch {
     return null;
   }
@@ -116,13 +127,22 @@ export async function runCheck(check, ctx) {
     }
 
     case 'text-match': {
-      const re = compile(check.pattern);
-      if (!re) return { status: FAIL, message: `invalid regex ${JSON.stringify(check.pattern)}` };
+      const re = compile(check.pattern, check.flags ?? '');
+      if (!re) {
+        return {
+          status: FAIL,
+          message: `invalid regex ${JSON.stringify(check.pattern)}${check.flags ? ` with flags ${JSON.stringify(check.flags)}` : ''}`,
+        };
+      }
       const mode = check.mode ?? 'any';
       const min = check.minMatches ?? 1;
       const maxFiles = ctx.deep ? DEEP_MAX_FILES : MAX_FILES;
       const maxBytes = ctx.deep ? DEEP_MAX_BYTES : MAX_TOTAL_BYTES;
-      const candidates = (check.globs ?? ['**/*']).flatMap((g) => search(g));
+      // `file` names ONE path, `globs` a set; both run through the same globber. `file` used to be
+      // silently ignored here, so a check that read as "this file" actually scanned the whole tree
+      // (caught 2026-11-29 by reading what the field did, not what it promised).
+      const patterns = check.file ? [check.file] : (check.globs ?? ['**/*']);
+      const candidates = patterns.flatMap((g) => search(g));
       const files = candidates.slice(0, maxFiles);
       const matched = [];
       let bytes = 0;

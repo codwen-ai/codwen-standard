@@ -14,6 +14,24 @@ import { API_VERSION } from './catalog.mjs';
 
 const LEVELS = ['advanced', 'recommended', 'core'];
 
+/**
+ * A profile facet entry is either a bare level string (`"docs.truth": "core"`) or an object
+ * (`"release.provenance": { "level": "recommended" }`). Everything downstream -- the "higher wins"
+ * merge, `LEVELS.indexOf` for the level filter, and the report's `[level/severity]` tag -- needs the
+ * level as a STRING.
+ *
+ * Found live 2026-11-29: the object form was passed through untouched, so the report printed
+ * `[[object Object]/medium]`, `order[object]` was `undefined` (so the entry could never win a merge),
+ * and `LEVELS.indexOf(object)` was -1 (so the level filter silently never excluded it).
+ * @param {string|{level?: string}|undefined} entry
+ * @returns {string|undefined}
+ */
+export function entryLevel(entry) {
+  if (typeof entry === 'string') return entry;
+  if (entry && typeof entry === 'object' && typeof entry.level === 'string') return entry.level;
+  return undefined;
+}
+
 function applicable(facet, kind, surfaces) {
   const at = facet.appliesTo ?? {};
   const kinds = at.kinds ?? ['*'];
@@ -90,6 +108,9 @@ export async function runStandard(args) {
 
     const override = standard.facets?.[facet.id] ?? {};
     const enforce = override.enforce ?? 'warn';
+    // `profileLevels` holds normalised level STRINGS (mergePreferHigher does the one conversion), so
+    // there is no second `entryLevel` call here -- having it in both places made either mutation a
+    // no-op, because each copy silently compensated for the other (found by mutation testing).
     const level = override.level ?? profileLevels[facet.id] ?? facet.level ?? 'recommended';
     const disabled = (standard.off ?? []).includes(facet.id) || enforce === 'off';
 
@@ -266,7 +287,12 @@ export function satisfies(version, range) {
 function mergePreferHigher(a, b) {
   const out = { ...a };
   const order = { core: 3, recommended: 2, advanced: 1 };
-  for (const [k, lvl] of Object.entries(b)) {
+  for (const [k, entry] of Object.entries(b)) {
+    // Normalise FIRST -- this is the ONE place the entry shape is converted, so `profileLevels` always
+    // holds level strings. An object entry compared with `order[object]` was `undefined` -> `?? 0`, so
+    // it could never win a merge, and the merged value stayed an object.
+    const lvl = entryLevel(entry);
+    if (lvl === undefined) continue;
     if (!out[k] || (order[lvl] ?? 0) > (order[out[k]] ?? 0)) out[k] = lvl;
   }
   return out;

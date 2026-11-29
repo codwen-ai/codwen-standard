@@ -6,6 +6,9 @@
   "surfaces": ["cli"],
   "facets": {
     "cli.contract": "core",
-    "distribution.stores": "advanced"
+    "distribution.stores": "advanced",
+    "release.provenance": {
+      "level": "recommended"
+    }
   }
 }

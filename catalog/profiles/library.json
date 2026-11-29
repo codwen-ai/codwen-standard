@@ -9,6 +9,9 @@
     "distribution.stores": "recommended",
     "versioning.policy": "core",
     "libs.internal": "advanced",
-    "docs.truth": "core"
+    "docs.truth": "core",
+    "release.provenance": {
+      "level": "recommended"
+    }
   }
 }

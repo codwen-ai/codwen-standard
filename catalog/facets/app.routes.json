@@ -85,7 +85,7 @@
         "**/middleware.*",
         "**/proxy.*"
       ],
-      "pattern": "(middleware|proxy\\.ts|layout.*auth|requireAuth|withAuth|[[(]auth[])]|beforeEach|navigationGuard|routeGuard)",
+      "pattern": "(middleware|proxy\\.ts|layout.*auth|requireAuth|withAuth|[\\[(]auth[\\])]|beforeEach|navigationGuard|routeGuard)",
       "mode": "any",
       "message": "no route guard / auth middleware found",
       "fix": "enforce route protection centrally (middleware / proxy / layout guard / navigation guard), not per page",

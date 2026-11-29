@@ -92,6 +92,17 @@ This facet is valid against `catalog/schema/facet.schema.json`: it has the requi
 
 ## The properties, in one place
 
+### `text-match`: `file`, `globs` and `flags`
+
+- `file` names ONE path (`"file": "CHANGELOG.md"`), `globs` names a set (`"globs": ["**/*.ts"]`). Both
+  are honoured; with neither, the check scans the whole tree.
+- `flags` is an optional JavaScript flag string (`"flags": "m"`). **Prefer `flags` over an inline-flag
+  group**: `(?m)^…` is PCRE/Python syntax and JavaScript throws `Invalid group` on it, so the check would
+  never compile and would simply FAIL forever. `codwen validate` refuses a pattern that does not compile.
+- `^` anchors to the start of the FILE unless you ask for `"flags": "m"`. A `.gitignore` rule written as
+  `"^\\.env"` without `m` only ever looks at the first line, which is why both shipped `.env` checks were
+  silently blind and had to be fixed on 2026-11-29.
+
 - `id`, `title`, `summary`, `appliesTo`, `checks` are required.
 - `why` is the cost of not having it; `version` is the facet's own version string.
 - `severity` is one of `critical` / `high` / `medium` / `low`; `level` is `core` / `recommended` /

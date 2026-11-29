@@ -4,6 +4,36 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.5.0 - 2026-11-29
+
+### Added
+
+- Facet `release.provenance` (**61 facets**): is what you say you shipped actually what shipped? A
+  release script (`templates/scripts/verify-provenance.mjs`) packs the TAGGED commit, reads the
+  registry's `dist.shasum` and refuses a version that is not tagged, not released, or published as a
+  different tarball. Wired into the `library` and `cli` profiles, and this repository runs its own copy
+  of the script (a drift test keeps the two byte-identical).
+
+### Fixed
+
+- **Four shipped checks could never pass, or could only pass by luck**, which made `codwen issues` file
+  findings that no fix could close. Found by auditing every `text-match` pattern in the catalog:
+  - `app.routes.json` `route-guard` wrote `[[(]auth[])]`; `[]` is an EMPTY character class in
+    JavaScript, so the `)` was unmatched and the pattern never compiled. Now `[\\(\\[]auth[\\])]`.
+  - `release.provenance` used `(?m)`, a PCRE/Python inline-flag group that JavaScript rejects.
+  - `repo.hygiene` `gitignore-covers-env` and `security.baseline` `gitignore-env` anchored with `^` and
+    no multiline flag, so a `.env` line anywhere but line 1 was invisible. Both now carry `"flags": "m"`.
+- `text-match` **ignored `file`**, so a check that read "CHANGELOG.md" scanned the entire tree (and could
+  be satisfied by a decoy in another directory). `file` and `globs` are now both honoured.
+- `text-match` gained a `flags` field, so `m` (and the rest) are expressible without PCRE syntax.
+- `codwen validate` now refuses a `text-match` pattern that does not compile, a `flags` value that is not
+  a JavaScript flag string, and a profile entry whose level is not `core`/`recommended`/`advanced`.
+- A profile facet entry written as `{ "level": "recommended" }` reached the report as an object: it
+  printed as `[[object Object]/medium]`, `order[object]` was `undefined` so the entry could never win the
+  "higher level wins" merge, and `LEVELS.indexOf(object)` was -1 so the level filter never excluded it.
+  The entry is now normalised to its level string in one place.
+- `docs/writing-a-facet.md` documents `file`, `globs` and `flags`, including why `(?m)` is wrong here.
+
 ## Catalog 1.5.0 - 2026-11-29
 
 ### Added

@@ -60,6 +60,7 @@
         ".gitignore"
       ],
       "pattern": "^\\s*\\*?\\.env",
+      "flags": "m",
       "mode": "any",
       "message": ".gitignore does not exclude .env files",
       "fix": "add `.env*` and `!.env.example` to .gitignore",

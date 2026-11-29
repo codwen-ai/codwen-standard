@@ -30,6 +30,7 @@
       "type": "text-match",
       "globs": [".gitignore"],
       "pattern": "^\\.env|\\.env\\*",
+      "flags": "m",
       "mode": "any",
       "message": ".env files are not ignored",
       "fix": "add `.env*` with `!.env.example` to .gitignore",
