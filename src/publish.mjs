@@ -143,32 +143,35 @@ function quoteArg(a) {
 }
 
 /**
- * Run a command. argv arrays only, never a shell string, so nothing can be injected -- except on
- * Windows, where `npm.cmd`/`gh.cmd` cannot be spawned directly at all (`spawnSync npm.cmd EINVAL`,
- * the CVE-2024-27980 mitigation) and Node insists on a shell. The values passed here are package
- * specs and temp paths this module built, never user input.
+ * How to invoke a CLI on a given platform.
  *
- * The shell form is ONE pre-joined string, not (args, {shell: true}): the latter is DEP0190, and its
- * warning is right -- Node concatenates the args without escaping them, so quoting has to be ours.
+ * On Windows `npm` is a `.cmd` and `gh` is an `.exe`, and Node refuses to spawn either by bare name
+ * without a shell (`spawnSync npm.cmd EINVAL`; asking for `gh.cmd` gives "not recognized" -- measured
+ * while releasing 1.4.0, where the tag was pushed but the GitHub release step died). So on Windows the
+ * whole command travels through the shell as ONE string and cmd.exe resolves the real file via PATHEXT.
+ * One string, never `(args, { shell: true })`: the latter is DEP0190, and its warning is right -- Node
+ * concatenates args unescaped, so the quoting has to be ours.
+ * @param {string} platform   `process.platform`
+ * @param {string} command
+ * @param {string[]} args
+ * @returns {{ command: string, args: string[], shell: boolean }}
  */
+export function shellInvocation(platform, command, args) {
+  if (platform !== 'win32') return { command, args, shell: false };
+  return { command: [command, ...args].map(quoteArg).join(' '), args: [], shell: true };
+}
+
+/** Run a command. argv arrays on POSIX, one shell string on Windows (see `shellInvocation`). */
 function defaultRun(command, args, opts = {}) {
-  const viaShell = process.platform === 'win32' && /\.cmd$/i.test(command);
-  const [cmd, cmdArgs] = viaShell ? [[command, ...args].map(quoteArg).join(' '), []] : [command, args];
-  const res = spawnSync(cmd, cmdArgs, {
+  const inv = shellInvocation(process.platform, command, args);
+  const res = spawnSync(inv.command, inv.args, {
     encoding: 'utf8',
     stdio: opts.stdio ?? 'pipe',
     windowsHide: true,
-    shell: viaShell,
+    shell: inv.shell,
     ...opts.spawn,
   });
   return { code: res.status ?? (res.error ? 1 : 0), out: `${res.stdout ?? ''}${res.stderr ?? ''}`, error: res.error?.message };
-}
-
-/** `npm` and `gh` are `.cmd` shims on Windows, and Node refuses to spawn those directly (EINVAL).
- *  `node` has no shim -- it is `node.exe` -- so never route it through `shim()`: asking for `node.cmd`
- *  fails with ENOENT and looks exactly like a failing test suite. */
-function shim(name) {
-  return process.platform === 'win32' ? `${name}.cmd` : name;
 }
 
 function git(root, args) {
@@ -190,14 +193,14 @@ function git(root, args) {
  * @param {string} spec
  */
 function npmVersion(run, spec) {
-  const res = run(shim('npm'), ['view', spec, 'version', '--json']);
+  const res = run('npm', ['view', spec, 'version', '--json']);
   const m = /"(\d+\.\d+\.\d+(?:[-+][^"]*)?)"/.exec(res.out ?? '');
   return m ? m[1] : null;
 }
 
 /** The registry's shasum for a spec, or null: same interleaving problem, same fix. */
 function npmShasum(run, spec) {
-  const res = run(shim('npm'), ['view', spec, 'dist.shasum']);
+  const res = run('npm', ['view', spec, 'dist.shasum']);
   const hits = String(res.out ?? '').match(/[0-9a-f]{40}/g);
   return hits ? hits[hits.length - 1] : null;
 }
@@ -306,7 +309,7 @@ export function runPublish(opts = {}) {
 
     // --- publish to npm, from the export, interactively (the owner may have to approve in a browser)
     log(`publishing to npm (access ${access}); a browser approval, if asked for, is yours to give`);
-    const pub = run(shim('npm'), ['publish', '--access', access], { stdio: 'inherit', spawn: { cwd: exportDir } });
+    const pub = run('npm', ['publish', '--access', access], { stdio: 'inherit', spawn: { cwd: exportDir } });
     steps.push({ step: 'npm-publish', status: pub.code === 0 ? 'ok' : 'failed', detail: `exit ${pub.code}` });
     if (pub.code !== 0) {
       log('npm publish failed; no tag and no release were created, so re-running finishes the job');
@@ -327,11 +330,11 @@ export function runPublish(opts = {}) {
       const notesFile = join(exportDir, '.release-notes.md');
       writeFileSync(notesFile, `${section}\n`, 'utf8');
       const repoArgs = opts.repo ? ['--repo', opts.repo] : [];
-      const has = run(shim('gh'), ['release', 'view', tag, ...repoArgs]);
+      const has = run('gh', ['release', 'view', tag, ...repoArgs]);
       if (has.code === 0) {
         steps.push({ step: 'release', status: 'ok', detail: 'already existed' });
       } else {
-        const created = run(shim('gh'), ['release', 'create', tag, '--title', `${pkg.name} ${tag}`, '--notes-file', notesFile, ...repoArgs]);
+        const created = run('gh', ['release', 'create', tag, '--title', `${pkg.name} ${tag}`, '--notes-file', notesFile, ...repoArgs]);
         steps.push({ step: 'release', status: created.code === 0 ? 'ok' : 'failed', detail: created.code === 0 ? 'created' : created.out.trim().split(/\r?\n/).slice(0, 2).join(' ') });
       }
     } else {
@@ -339,7 +342,7 @@ export function runPublish(opts = {}) {
     }
 
     // --- verify the registry carries THIS tarball (the replica lags, so poll briefly)
-    const local = run(shim('npm'), ['pack', '--silent'], { spawn: { cwd: exportDir } });
+    const local = run('npm', ['pack', '--silent'], { spawn: { cwd: exportDir } });
     const tgz = (local.out ?? '').trim().split(/\r?\n/).filter(Boolean).pop();
     const localShasum = tgz
       ? execFileSync(

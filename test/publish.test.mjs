@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { changelogSection, preflightProblems, scannableFiles, secretProblems } from '../src/publish.mjs';
+import { changelogSection, preflightProblems, scannableFiles, secretProblems, shellInvocation } from '../src/publish.mjs';
 
 test('a clean set of files has no secrets', () => {
   assert.deepEqual(secretProblems([{ path: 'src/a.mjs', text: 'export const a = 1;' }, { path: 'README.md', text: 'docs' }]), []);
@@ -137,4 +137,30 @@ test('the changelog section for a version is the text up to the next heading', (
 test('the last section of a changelog still resolves', () => {
   const text = '## 1.0.0 - 2026-01-01\n\nonly section\n';
   assert.equal(changelogSection(text, '1.0.0'), '## 1.0.0 - 2026-01-01\n\nonly section');
+});
+
+test('on POSIX a command stays an argv array', () => {
+  assert.deepEqual(shellInvocation('linux', 'npm', ['view', 'x']), { command: 'npm', args: ['view', 'x'], shell: false });
+});
+
+test('on Windows the command travels as one shell string, with the bare name', () => {
+  // npm is a `.cmd` and gh is an `.exe`: neither can be spawned by bare name without a shell, and
+  // asking for `gh.cmd` fails with "not recognized" -- measured while releasing 1.4.0, where the tag
+  // was pushed but the GitHub release step died. Never guess an extension: cmd.exe resolves it.
+  const inv = shellInvocation('win32', 'gh', ['release', 'view', 'v1.0.0']);
+  assert.equal(inv.shell, true);
+  assert.deepEqual(inv.args, []);
+  assert.equal(inv.command, 'gh release view v1.0.0');
+  assert.equal(/\.(cmd|exe)/i.test(inv.command), false);
+});
+
+test('an argument with a space is quoted when the command is joined', () => {
+  assert.equal(
+    shellInvocation('win32', 'npm', ['pack', '--pack-destination', 'C:\\a b\\c']).command,
+    'npm pack --pack-destination "C:\\a b\\c"',
+  );
+});
+
+test('a quoted argument is escaped the cmd.exe way (doubling the quote)', () => {
+  assert.equal(shellInvocation('win32', 'node', ['-e', 'say "hi"']).command, 'node -e "say ""hi"""');
 });
