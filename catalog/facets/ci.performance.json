@@ -6,11 +6,25 @@
   "why": "A slow gate is not a gate - it is a tax that gets bypassed ('--no-verify'), which is worse than no gate. The same change can go from minutes to seconds with staged-file filtering, parallel hook execution and a remote build cache, with no loss of coverage.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "service", "app", "site", "library", "tool", "repo"], "surfaces": ["*"] },
-  "paths": [".husky/**", "lefthook.yml", ".pre-commit-config.yaml", "turbo.json", "nx.json", "*.config.*", ".github/workflows/**"],
+  "appliesTo": {
+    "kinds": ["product", "service", "app", "site", "library", "tool", "repo"],
+    "surfaces": ["*"]
+  },
+  "paths": [
+    ".husky/**",
+    "lefthook.yml",
+    ".pre-commit-config.yaml",
+    "turbo.json",
+    "nx.json",
+    "*.config.*",
+    ".github/workflows/**"
+  ],
   "docs": [
     { "title": "Lefthook (parallel hooks)", "url": "https://lefthook.dev" },
-    { "title": "Turborepo remote caching", "url": "https://turborepo.com/docs/core-concepts/remote-caching" }
+    {
+      "title": "Turborepo remote caching",
+      "url": "https://turborepo.com/docs/core-concepts/remote-caching"
+    }
   ],
   "agent": {
     "instruction": "Never make a gate slower to make it stricter. Add the check to CI (which is parallel and cached) and keep the local hook scoped to staged files and under a few seconds.",
@@ -20,7 +34,13 @@
     {
       "id": "hooks-scoped-to-staged",
       "type": "text-match",
-      "globs": ["**/.husky/*", "lefthook.yml", "lefthook.yaml", ".lintstagedrc*", "package.json"],
+      "globs": [
+        "**/.husky/*",
+        "lefthook.yml",
+        "lefthook.yaml",
+        ".lintstagedrc*",
+        "package.json"
+      ],
       "pattern": "(lint-staged|staged_files|\\{staged_files\\}|--staged|glob:)",
       "mode": "any",
       "message": "the pre-commit hook does not scope its work to staged files",
@@ -30,7 +50,13 @@
     {
       "id": "parallel-hooks-or-gates",
       "type": "text-match",
-      "globs": ["lefthook.yml", "lefthook.yaml", "**/.husky/*", ".pre-commit-config.yaml", "package.json"],
+      "globs": [
+        "lefthook.yml",
+        "lefthook.yaml",
+        "**/.husky/*",
+        ".pre-commit-config.yaml",
+        "package.json"
+      ],
       "pattern": "(parallel:\\s*true|concurrently|npm-run-all.*--parallel|pnpm -r --parallel|turbo run)",
       "mode": "any",
       "message": "hooks/gates run serially",
@@ -40,7 +66,14 @@
     {
       "id": "remote-cache",
       "type": "text-match",
-      "globs": ["turbo.json", "turbo.jsonc", "nx.json", "package.json", ".github/workflows/*.yml", ".github/workflows/*.yaml"],
+      "globs": [
+        "turbo.json",
+        "turbo.jsonc",
+        "nx.json",
+        "package.json",
+        ".github/workflows/*.yml",
+        ".github/workflows/*.yaml"
+      ],
       "pattern": "(remoteCache|remote-cache|TURBO_TOKEN|TURBO_TEAM|nx-cloud|NX_CLOUD|actions/cache)",
       "mode": "any",
       "message": "the build/test results are not cached remotely",
@@ -50,7 +83,12 @@
     {
       "id": "affected-only",
       "type": "text-match",
-      "globs": [".github/workflows/*.yml", ".github/workflows/*.yaml", "package.json", "turbo.json"],
+      "globs": [
+        ".github/workflows/*.yml",
+        ".github/workflows/*.yaml",
+        "package.json",
+        "turbo.json"
+      ],
       "pattern": "(--filter|--affected|--since|changed-files|paths:)",
       "mode": "any",
       "message": "CI runs every task on every change",
@@ -60,7 +98,13 @@
     {
       "id": "gate-timings-recorded",
       "type": "text-match",
-      "globs": ["**/*timings*", "**/build-logs/**", "docs/**/*.md", "**/gate*.mjs", "**/gate*.ps1"],
+      "globs": [
+        "**/*timings*",
+        "**/build-logs/**",
+        "docs/**/*.md",
+        "**/gate*.mjs",
+        "**/gate*.ps1"
+      ],
       "pattern": "(timings|slowest|wall time|elapsed|gate-run: total|duration)",
       "mode": "any",
       "message": "no per-gate timing is recorded",

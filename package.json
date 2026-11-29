@@ -4,7 +4,9 @@
   "description": "Codwen Standard — the reusable, warn-by-default conformance baseline (facets, profiles, manifest and a millisecond checker) every Codwen project shares.",
   "type": "module",
   "license": "UNLICENSED",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },
