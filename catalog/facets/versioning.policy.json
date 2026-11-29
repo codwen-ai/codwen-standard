@@ -6,8 +6,18 @@
   "why": "A version that does not say what changed is a number, not a promise. A deprecation window turns a breaking change from an outage for your consumers into a scheduled migration.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["library", "service", "product", "tool"], "surfaces": ["library", "service", "cli", "web"] },
-  "paths": ["**/package.json", "**/Cargo.toml", "**/pyproject.toml", "CHANGELOG.md", "docs/**", "**/openapi*"],
+  "appliesTo": {
+    "kinds": ["library", "service", "product", "tool"],
+    "surfaces": ["library", "service", "cli", "web"]
+  },
+  "paths": [
+    "**/package.json",
+    "**/Cargo.toml",
+    "**/pyproject.toml",
+    "CHANGELOG.md",
+    "docs/**",
+    "**/openapi*"
+  ],
   "docs": [{ "title": "Semantic Versioning", "url": "https://semver.org" }],
   "agent": {
     "instruction": "A breaking change to a public surface is a major version and a deprecation note, never a silent one. Announce it before you ship it.",
@@ -37,7 +47,12 @@
     {
       "id": "deprecation-policy",
       "type": "file-exists",
-      "anyOf": ["docs/**/deprecat*.md", "docs/**/versioning*.md", "docs/**/api-lifecycle*", "DEPRECATION.md"],
+      "anyOf": [
+        "docs/**/deprecat*.md",
+        "docs/**/versioning*.md",
+        "docs/**/api-lifecycle*",
+        "DEPRECATION.md"
+      ],
       "message": "no deprecation policy",
       "fix": "state how an old version or field is announced, how long it is supported, and how it is removed",
       "level": "advanced"
@@ -55,7 +70,12 @@
     {
       "id": "migration-guides",
       "type": "file-exists",
-      "anyOf": ["docs/**/migrat*.md", "MIGRATION.md", "UPGRADING.md", "docs/**/upgrade*.md"],
+      "anyOf": [
+        "docs/**/migrat*.md",
+        "MIGRATION.md",
+        "UPGRADING.md",
+        "docs/**/upgrade*.md"
+      ],
       "message": "no migration guide for upgrading between major versions",
       "fix": "write a migration guide per major version, naming each breaking change and its replacement",
       "level": "advanced"

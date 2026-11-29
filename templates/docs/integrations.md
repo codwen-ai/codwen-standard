@@ -2,11 +2,11 @@
 
 Every third-party service the product depends on, in one place.
 
-| Service | Purpose | Criticality | Credential (name) | Where the value lives | Docs |
-|---|---|---|---|---|---|
-| e.g. Stripe | payments | high | `STRIPE_SECRET_KEY` | Secret Manager | https://docs.stripe.com |
-| e.g. Sentry | error tracking | medium | `SENTRY_DSN` | env/secret | https://docs.sentry.io |
-| e.g. Brivio | transactional email | high | `BRIVIO_API_KEY` | Secret Manager | https://api.brivio.ro |
+| Service     | Purpose             | Criticality | Credential (name)   | Where the value lives | Docs                    |
+| ----------- | ------------------- | ----------- | ------------------- | --------------------- | ----------------------- |
+| e.g. Stripe | payments            | high        | `STRIPE_SECRET_KEY` | Secret Manager        | https://docs.stripe.com |
+| e.g. Sentry | error tracking      | medium      | `SENTRY_DSN`        | env/secret            | https://docs.sentry.io  |
+| e.g. Brivio | transactional email | high        | `BRIVIO_API_KEY`    | Secret Manager        | https://api.brivio.ro   |
 
 ## Rules
 
@@ -18,5 +18,5 @@ Every third-party service the product depends on, in one place.
 ## Resilience per integration
 
 | Service | Timeout | Retries | Circuit breaker / fallback | Webhook in | Webhook out (signed) |
-|---|---|---|---|---|---|
-| | | | | | |
+| ------- | ------- | ------- | -------------------------- | ---------- | -------------------- |
+|         |         |         |                            |            |                      |

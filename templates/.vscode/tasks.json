@@ -5,21 +5,37 @@
       "label": "standard: check (warn)",
       "type": "shell",
       "command": "node",
-      "args": ["${input:standardPath}", "check", "--root", "${workspaceFolder}"],
+      "args": [
+        "${input:standardPath}",
+        "check",
+        "--root",
+        "${workspaceFolder}"
+      ],
       "problemMatcher": []
     },
     {
       "label": "standard: check (changed files only)",
       "type": "shell",
       "command": "node",
-      "args": ["${input:standardPath}", "check", "--root", "${workspaceFolder}", "--changed"],
+      "args": [
+        "${input:standardPath}",
+        "check",
+        "--root",
+        "${workspaceFolder}",
+        "--changed"
+      ],
       "problemMatcher": []
     },
     {
       "label": "standard: apply (dry run)",
       "type": "shell",
       "command": "node",
-      "args": ["${input:standardPath}", "apply", "--root", "${workspaceFolder}"],
+      "args": [
+        "${input:standardPath}",
+        "apply",
+        "--root",
+        "${workspaceFolder}"
+      ],
       "problemMatcher": []
     }
   ],

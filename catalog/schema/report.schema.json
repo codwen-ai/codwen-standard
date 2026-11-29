@@ -15,8 +15,14 @@
     },
     "generatedAt": { "type": "string" },
     "durationMs": { "type": "number" },
-    "walkMs": { "type": "number", "description": "time spent building the file list" },
-    "files": { "type": "integer", "description": "source files considered (after pruning ignore dirs)" },
+    "walkMs": {
+      "type": "number",
+      "description": "time spent building the file list"
+    },
+    "files": {
+      "type": "integer",
+      "description": "source files considered (after pruning ignore dirs)"
+    },
     "deep": { "type": "boolean" },
     "strict": { "type": "boolean" },
     "repo": {
@@ -60,8 +66,14 @@
           "severity": { "type": "string" },
           "status": { "enum": ["pass", "fail", "info", "skip", "disabled"] },
           "enforce": { "type": "string" },
-          "ms": { "type": "number", "description": "wall time this facet took" },
-          "note": { "type": ["string", "null"], "description": "why the facet was skipped (e.g. not applicable)" },
+          "ms": {
+            "type": "number",
+            "description": "wall time this facet took"
+          },
+          "note": {
+            "type": ["string", "null"],
+            "description": "why the facet was skipped (e.g. not applicable)"
+          },
           "checks": {
             "type": "array",
             "items": {

@@ -6,9 +6,21 @@
   "why": "Signup abuse, credential stuffing and a runaway client are the failures that arrive uninvited. Each has a cheap, standard mitigation; without one, the first incident is also the discovery.",
   "severity": "high",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "service", "site"], "surfaces": ["service", "web"] },
-  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/middleware.*", "**/proxy.*", "**/routes/**"],
-  "docs": [{ "title": "OWASP API security", "url": "https://owasp.org/API-Security/" }],
+  "appliesTo": {
+    "kinds": ["product", "service", "site"],
+    "surfaces": ["service", "web"]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.mjs",
+    "**/*.py",
+    "**/middleware.*",
+    "**/proxy.*",
+    "**/routes/**"
+  ],
+  "docs": [
+    { "title": "OWASP API security", "url": "https://owasp.org/API-Security/" }
+  ],
   "agent": {
     "instruction": "Every unauthenticated write and every auth endpoint has a rate limit. Expensive operations have a quota. Never rely on the client to throttle itself.",
     "recipe": "A rate limiter (token bucket in Redis/memory) keyed by user+ip on auth and writes; a per-plan quota; a time-bound, single-use token for signup/email verification."

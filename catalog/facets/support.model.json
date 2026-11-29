@@ -6,8 +6,17 @@
   "why": "Support is where trust is won or lost. A stated channel, a response window and a status page turn 'is anyone there?' into a commitment - and they are what the feedback facet points at when a user is stuck.",
   "severity": "low",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "site", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
-  "paths": ["docs/**", "**/*.tsx", "**/*.ts", "**/support/**", "codwen.platform.json"],
+  "appliesTo": {
+    "kinds": ["product", "app", "site", "service"],
+    "surfaces": ["web", "desktop", "android", "ios"]
+  },
+  "paths": [
+    "docs/**",
+    "**/*.tsx",
+    "**/*.ts",
+    "**/support/**",
+    "codwen.platform.json"
+  ],
   "agent": {
     "instruction": "Every error state and empty state links to support. Never promise a response time in the UI that is not written down here.",
     "recipe": "docs/support.md: channels (in-app, email, chat), hours, response targets per severity, the status page URL, and the escalation path."
@@ -16,7 +25,13 @@
     {
       "id": "support-doc",
       "type": "file-exists",
-      "anyOf": ["docs/**/support*.md", "SUPPORT.md", ".github/SUPPORT.md", "docs/**/help*.md", "**/support/README.md"],
+      "anyOf": [
+        "docs/**/support*.md",
+        "SUPPORT.md",
+        ".github/SUPPORT.md",
+        "docs/**/help*.md",
+        "**/support/README.md"
+      ],
       "message": "no document describing how to get support",
       "fix": "add SUPPORT.md / docs/support.md: the channels, hours, and how to reach a human",
       "level": "recommended"
@@ -34,7 +49,12 @@
     {
       "id": "status-page",
       "type": "file-exists",
-      "anyOf": ["docs/**/status*.md", "**/status/**", "**/status-page/**", "codwen.project.json"],
+      "anyOf": [
+        "docs/**/status*.md",
+        "**/status/**",
+        "**/status-page/**",
+        "codwen.project.json"
+      ],
       "message": "no status page or published uptime surface",
       "fix": "publish a status page (or declare the health components in codwen.project.json) so an outage is visible",
       "level": "advanced"
@@ -56,5 +76,7 @@
       "level": "advanced"
     }
   ],
-  "scaffold": [{ "id": "support-doc", "template": "SUPPORT.md", "to": "SUPPORT.md" }]
+  "scaffold": [
+    { "id": "support-doc", "template": "SUPPORT.md", "to": "SUPPORT.md" }
+  ]
 }

@@ -6,7 +6,10 @@
   "why": "Two apps that share a login but nothing else feel like two products with the same logo. Declaring the suite model (shared account, SSO, product switcher, shared entitlements) makes the couplings intentional.",
   "severity": "low",
   "level": "advanced",
-  "appliesTo": { "kinds": ["product", "app"], "surfaces": ["web", "desktop", "android", "ios"] },
+  "appliesTo": {
+    "kinds": ["product", "app"],
+    "surfaces": ["web", "desktop", "android", "ios"]
+  },
   "paths": ["codwen.platform.json", "docs/**", "**/*.ts", "**/*.tsx"],
   "agent": {
     "instruction": "A user who signs in to one app of the suite is signed in to the others (or the reason they are not is written down). Share identity and entitlements; do not share a database.",
@@ -16,7 +19,12 @@
     {
       "id": "suite-declared",
       "type": "file-exists",
-      "anyOf": ["docs/**/suite*.md", "docs/**/products*.md", "docs/**/ecosystem*.md", "docs/**/platform*.md"],
+      "anyOf": [
+        "docs/**/suite*.md",
+        "docs/**/products*.md",
+        "docs/**/ecosystem*.md",
+        "docs/**/platform*.md"
+      ],
       "message": "no document describing the product suite and how its apps relate",
       "fix": "add docs/product/suite.md: the apps, the shared account/identity, entitlements, and the navigation between them",
       "level": "advanced"
@@ -52,11 +60,22 @@
     {
       "id": "shared-component-layer",
       "type": "file-exists",
-      "anyOf": ["**/packages/ui/**", "**/packages/design/**", "**/shared/ui/**", "**/libs/ui/**"],
+      "anyOf": [
+        "**/packages/ui/**",
+        "**/packages/design/**",
+        "**/shared/ui/**",
+        "**/libs/ui/**"
+      ],
       "message": "no shared UI/component layer across the apps",
       "fix": "share one component layer so the suite looks consistent and is fixed once",
       "level": "advanced"
     }
   ],
-  "scaffold": [{ "id": "suite-declared", "template": "docs/product/suite.md", "to": "docs/product/suite.md" }]
+  "scaffold": [
+    {
+      "id": "suite-declared",
+      "template": "docs/product/suite.md",
+      "to": "docs/product/suite.md"
+    }
+  ]
 }

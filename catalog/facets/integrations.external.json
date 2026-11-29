@@ -7,19 +7,8 @@
   "severity": "high",
   "level": "recommended",
   "appliesTo": {
-    "kinds": [
-      "product",
-      "service",
-      "app",
-      "site"
-    ],
-    "surfaces": [
-      "service",
-      "web",
-      "desktop",
-      "android",
-      "ios"
-    ]
+    "kinds": ["product", "service", "app", "site"],
+    "surfaces": ["service", "web", "desktop", "android", "ios"]
   },
   "paths": [
     "**/*.ts",
@@ -51,12 +40,7 @@
     {
       "id": "outbound-timeout",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py",
-        "**/*.go"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.go"],
       "pattern": "(AbortSignal|timeout|Timeout|signal:|setTimeout.*reject|connectTimeout|readTimeout|httpx.*timeout|requests.*timeout)",
       "mode": "any",
       "message": "outbound calls do not set a timeout",
@@ -66,11 +50,7 @@
     {
       "id": "retry-with-backoff",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
       "pattern": "(retry|backoff|exponential|Retry-After|maxRetries|p-retry|tenacity)",
       "mode": "any",
       "message": "no bounded retry with backoff for external calls",
@@ -80,11 +60,7 @@
     {
       "id": "integration-error-mapped",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
       "pattern": "(circuit|breaker|fallback|degrade|typed.*Error|IntegrationError|ProviderError)",
       "mode": "any",
       "message": "no handling that isolates a failing vendor",
@@ -94,11 +70,7 @@
     {
       "id": "outbound-webhook-signing",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
       "pattern": "(hmac|HMAC|signature|createHmac|sign\\()",
       "mode": "any",
       "message": "webhooks/requests we send are not signed",
@@ -108,11 +80,7 @@
     {
       "id": "third-party-secrets",
       "type": "text-match",
-      "globs": [
-        "**/.env.example",
-        "codwen.platform.json",
-        "docs/**/*.md"
-      ],
+      "globs": ["**/.env.example", "codwen.platform.json", "docs/**/*.md"],
       "pattern": "(api_key|API_KEY|_TOKEN|_SECRET|client_secret)",
       "mode": "any",
       "message": "third-party credentials are not recorded (by name) anywhere",

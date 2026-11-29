@@ -7,18 +7,8 @@
   "severity": "high",
   "level": "recommended",
   "appliesTo": {
-    "kinds": [
-      "product",
-      "app",
-      "site"
-    ],
-    "surfaces": [
-      "web",
-      "desktop",
-      "android",
-      "ios",
-      "extension"
-    ]
+    "kinds": ["product", "app", "site"],
+    "surfaces": ["web", "desktop", "android", "ios", "extension"]
   },
   "paths": [
     "**/*.tsx",
@@ -43,13 +33,7 @@
     {
       "id": "consent-mechanism",
       "type": "text-match",
-      "globs": [
-        "**/*.tsx",
-        "**/*.ts",
-        "**/*.html",
-        "**/*.kt",
-        "**/*.swift"
-      ],
+      "globs": ["**/*.tsx", "**/*.ts", "**/*.html", "**/*.kt", "**/*.swift"],
       "pattern": "(cookieConsent|consentBanner|CookieBanner|gdpr|trackingConsent|hasConsent|attStatus)",
       "mode": "any",
       "message": "no consent mechanism for tracking/cookies",
@@ -67,11 +51,7 @@
     {
       "id": "withdrawal-easy",
       "type": "text-match",
-      "globs": [
-        "**/*.tsx",
-        "**/*.ts",
-        "**/*.html"
-      ],
+      "globs": ["**/*.tsx", "**/*.ts", "**/*.html"],
       "pattern": "(withdrawConsent|revokeConsent|cookie.*settings|privacySettings|manageConsent|rejectAll)",
       "mode": "any",
       "message": "no way to withdraw or change consent as easily as giving it",
@@ -81,11 +61,7 @@
     {
       "id": "consent-recorded",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
       "pattern": "(consentVersion|consentAt|consentTimestamp|policyVersion|savedConsent)",
       "mode": "any",
       "message": "the consent decision is not recorded with its scope/version",
@@ -95,12 +71,7 @@
     {
       "id": "att-for-tracking",
       "type": "text-match",
-      "globs": [
-        "**/*.swift",
-        "**/*.kt",
-        "**/Info.plist",
-        "**/*.plist"
-      ],
+      "globs": ["**/*.swift", "**/*.kt", "**/Info.plist", "**/*.plist"],
       "pattern": "(AppTrackingTransparency|NSUserTrackingUsageDescription|IDFA|advertisingIdentifier|ATTrackingManager)",
       "mode": "any",
       "message": "no App Tracking Transparency handling on a mobile surface",

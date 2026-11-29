@@ -7,16 +7,8 @@
   "severity": "medium",
   "level": "advanced",
   "appliesTo": {
-    "kinds": [
-      "product",
-      "service",
-      "app",
-      "site"
-    ],
-    "surfaces": [
-      "service",
-      "web"
-    ]
+    "kinds": ["product", "service", "app", "site"],
+    "surfaces": ["service", "web"]
   },
   "paths": [
     "**/*.tf",

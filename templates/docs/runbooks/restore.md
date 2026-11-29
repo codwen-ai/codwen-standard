@@ -31,5 +31,5 @@ How to restore state after data loss. Written to be followed under pressure.
 ## Drill log
 
 | Date | Restored | Took | Result |
-|---|---|---|---|
-| | | | |
+| ---- | -------- | ---- | ------ |
+|      |          |      |        |

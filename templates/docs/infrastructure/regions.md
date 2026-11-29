@@ -4,21 +4,21 @@ Where the product runs, and where each class of data lives.
 
 ## Runtime
 
-| Component | Region | Notes |
-|---|---|---|
-| Application | e.g. europe-west1 | primary |
-| Database | e.g. europe-west1 | primary; PITR enabled |
-| Object storage | e.g. europe-west1 | |
-| Analytics | e.g. eu | EU endpoint, no US transfer |
+| Component      | Region            | Notes                       |
+| -------------- | ----------------- | --------------------------- |
+| Application    | e.g. europe-west1 | primary                     |
+| Database       | e.g. europe-west1 | primary; PITR enabled       |
+| Object storage | e.g. europe-west1 |                             |
+| Analytics      | e.g. eu           | EU endpoint, no US transfer |
 
 ## Data residency by class
 
-| Data class | Stored in | Cross-border transfer? | Safeguard |
-|---|---|---|---|
-| Account / personal | EU | no | - |
-| Backups | EU | no | same-region snapshots |
-| Logs | EU | no | |
-| Analytics events | EU | no | pseudonymised |
+| Data class         | Stored in | Cross-border transfer? | Safeguard             |
+| ------------------ | --------- | ---------------------- | --------------------- |
+| Account / personal | EU        | no                     | -                     |
+| Backups            | EU        | no                     | same-region snapshots |
+| Logs               | EU        | no                     |                       |
+| Analytics events   | EU        | no                     | pseudonymised         |
 
 ## Topology and recovery
 

@@ -1,0 +1,11 @@
+Copyright (c) 2026 Dragos Catalin Vladulescu. All rights reserved.
+
+Codwen Standard is an internal tool of the Codwen platform. This source is
+private and confidential; it is not licensed for distribution, modification or
+use outside the projects it is applied to, except by written permission of the
+copyright holder.
+
+No part of this repository may be redistributed or published without an explicit
+decision by the owner. If it is later released publicly, this file is replaced
+with the chosen open-source license and the `license` field in package.json is
+set to its SPDX identifier.

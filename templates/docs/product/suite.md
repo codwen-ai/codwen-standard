@@ -5,8 +5,8 @@ The apps that form one product family, and what they share.
 ## The apps
 
 | App | What it does | Surface(s) | Who it is for |
-|---|---|---|---|
-| | | | |
+| --- | ------------ | ---------- | ------------- |
+|     |              |            |               |
 
 ## What the suite shares
 

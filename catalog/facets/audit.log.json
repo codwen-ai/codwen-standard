@@ -6,8 +6,18 @@
   "why": "When a permission is changed, money moves or data is exported, the only trustworthy account is one written at the time and never edited. It is also what an incident review or a customer's security team asks for first.",
   "severity": "high",
   "level": "advanced",
-  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web"] },
-  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/audit/**", "**/schema/**", "**/migrations/**"],
+  "appliesTo": {
+    "kinds": ["product", "service", "app"],
+    "surfaces": ["service", "web"]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.mjs",
+    "**/*.py",
+    "**/audit/**",
+    "**/schema/**",
+    "**/migrations/**"
+  ],
   "agent": {
     "instruction": "Write the audit record in the same transaction as the change it describes. Never update or delete an audit row - append a correcting entry instead.",
     "recipe": "An append-only audit table (actor, action, resource, before/after, at, ip), a hash chain or WORM store, and one helper every sensitive mutation calls."

@@ -6,8 +6,18 @@
   "why": "Ad-hoc emails scattered through the code produce duplicate sends, unlocalised text and, one day, a marketing mail to someone who opted out. One sending layer makes all three impossible.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web", "android", "ios", "desktop"] },
-  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/email/**", "**/templates/**", "**/notifications/**"],
+  "appliesTo": {
+    "kinds": ["product", "service", "app"],
+    "surfaces": ["service", "web", "android", "ios", "desktop"]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.mjs",
+    "**/*.py",
+    "**/email/**",
+    "**/templates/**",
+    "**/notifications/**"
+  ],
   "agent": {
     "instruction": "Never call a mail or push SDK directly from a feature. Send through the one module, which decides the template, the recipient's preferences, and whether the message may be sent at all.",
     "recipe": "A notify()/send() module with typed templates, a per-user preference record, an unsubscribe token, idempotency on the business event, and a provider (Brivio/SES/FCM/APNs) behind it."
@@ -16,7 +26,15 @@
     {
       "id": "sending-module",
       "type": "file-exists",
-      "anyOf": ["**/notify.ts", "**/notification*.ts", "**/mailer.*", "**/email/send.*", "**/lib/email.*", "**/notifications/**", "**/notify.*"],
+      "anyOf": [
+        "**/notify.ts",
+        "**/notification*.ts",
+        "**/mailer.*",
+        "**/email/send.*",
+        "**/lib/email.*",
+        "**/notifications/**",
+        "**/notify.*"
+      ],
       "message": "no single outbound-notification module",
       "fix": "route every email/push/in-app message through one module so consent, templates and idempotency live in one place",
       "level": "core"
@@ -24,7 +42,14 @@
     {
       "id": "templates",
       "type": "file-exists",
-      "anyOf": ["**/emails/**", "**/email/templates/**", "**/react-email/**", "**/*.mjml", "**/templates/emails/**", "**/messages/**/emails*"],
+      "anyOf": [
+        "**/emails/**",
+        "**/email/templates/**",
+        "**/react-email/**",
+        "**/*.mjml",
+        "**/templates/emails/**",
+        "**/messages/**/emails*"
+      ],
       "message": "no message templates",
       "fix": "keep message content as templates (one per type, localised) rather than strings in the code",
       "level": "recommended"

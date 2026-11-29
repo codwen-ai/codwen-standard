@@ -7,18 +7,8 @@
   "severity": "medium",
   "level": "advanced",
   "appliesTo": {
-    "kinds": [
-      "product",
-      "service",
-      "app"
-    ],
-    "surfaces": [
-      "web",
-      "service",
-      "desktop",
-      "android",
-      "ios"
-    ]
+    "kinds": ["product", "service", "app"],
+    "surfaces": ["web", "service", "desktop", "android", "ios"]
   },
   "paths": [
     "**/*.ts",
@@ -52,11 +42,7 @@
     {
       "id": "flag-naming-convention",
       "type": "text-match",
-      "globs": [
-        "**/features.*",
-        "**/flags.*",
-        "**/capabilities.*"
-      ],
+      "globs": ["**/features.*", "**/flags.*", "**/capabilities.*"],
       "pattern": "([a-z0-9-]+-[a-z0-9-]+|[A-Z][a-z]+[A-Z]|EVENTS|FEATURES|FLAGS)",
       "mode": "any",
       "message": "no consistent feature/flag names",
@@ -66,11 +52,7 @@
     {
       "id": "entitlement-maps-to-feature",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
       "pattern": "(entitlement|planFeature|featuresForPlan|requiresPlan|gateByPlan|canUseFeature)",
       "mode": "any",
       "message": "no mapping from plan/entitlement to feature",

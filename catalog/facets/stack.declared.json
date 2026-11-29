@@ -7,7 +7,16 @@
   "severity": "high",
   "level": "recommended",
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
-  "paths": ["**/package.json", "**/Cargo.toml", "**/pyproject.toml", "**/go.mod", "**/*.gradle*", ".nvmrc", ".tool-versions", "AGENTS.md"],
+  "paths": [
+    "**/package.json",
+    "**/Cargo.toml",
+    "**/pyproject.toml",
+    "**/go.mod",
+    "**/*.gradle*",
+    ".nvmrc",
+    ".tool-versions",
+    "AGENTS.md"
+  ],
   "agent": {
     "instruction": "Use the declared package manager and runtime version - never a second one. Before adding a dependency, check it against the allowed list.",
     "recipe": "A `.nvmrc`/`.tool-versions`/`engines` pinning the runtime, a `packageManager` field, one lockfile, and a short stack section in AGENTS.md: languages, versions, build, allowed deps."
@@ -16,7 +25,16 @@
     {
       "id": "runtime-pinned",
       "type": "file-exists",
-      "anyOf": [".nvmrc", ".node-version", ".tool-versions", "rust-toolchain.toml", "rust-toolchain", ".python-version", ".ruby-version", ".java-version"],
+      "anyOf": [
+        ".nvmrc",
+        ".node-version",
+        ".tool-versions",
+        "rust-toolchain.toml",
+        "rust-toolchain",
+        ".python-version",
+        ".ruby-version",
+        ".java-version"
+      ],
       "message": "the runtime version is not pinned",
       "fix": "pin the runtime (a .nvmrc/.tool-versions/rust-toolchain) so every machine and CI builds the same way",
       "level": "core"
@@ -44,7 +62,12 @@
     {
       "id": "stack-in-agents",
       "type": "text-match",
-      "globs": ["AGENTS.md", ".github/copilot-instructions.md", "README.md", "docs/**/*.md"],
+      "globs": [
+        "AGENTS.md",
+        ".github/copilot-instructions.md",
+        "README.md",
+        "docs/**/*.md"
+      ],
       "pattern": "(stack|runtime|Node|Python|Rust|Kotlin|Swift|Go|language|package manager|pnpm|npm|yarn|bun)",
       "mode": "any",
       "message": "the tech stack is not stated where a contributor or agent looks first",
@@ -54,7 +77,13 @@
     {
       "id": "allowed-or-forbidden-deps",
       "type": "file-exists",
-      "anyOf": ["docs/**/dependencies*.md", "docs/**/stack*.md", "docs/**/conventions*.md", ".github/**/dependencies*", "CONTRIBUTING.md"],
+      "anyOf": [
+        "docs/**/dependencies*.md",
+        "docs/**/stack*.md",
+        "docs/**/conventions*.md",
+        ".github/**/dependencies*",
+        "CONTRIBUTING.md"
+      ],
       "message": "no record of which libraries are allowed or forbidden",
       "fix": "state the rule: the blessed libraries, and the ones not to add (with the reason)",
       "level": "advanced"
