@@ -1,7 +1,7 @@
 {
   "id": "brand.identity",
   "title": "Brand identity assets",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "One source for the brand: the logo set, every platform's icon and favicon, the wordmark's rules, and a contrast proof on the palette - generated from tokens, never hand-edited per surface.",
   "why": "A brand that lives in six folders drifts into six logos. Shipping the wrong favicon or a transparent iOS icon is a visible defect that costs minutes to fix and is invisible until a user sees it.",
   "severity": "medium",
@@ -29,6 +29,7 @@
     "brand/logo/**",
     "brand/motion/**",
     "brand/templates/**",
+    "brand/fonts/**",
     "**/manifest.webmanifest",
     "**/manifest.json",
     "brand/**"
@@ -157,7 +158,11 @@
     {
       "id": "contrast-proof",
       "type": "file-exists",
-      "anyOf": ["brand/contrast-pairs.json", "**/contrast-pairs.json", "**/contrast*.json"],
+      "anyOf": [
+        "brand/contrast-pairs.json",
+        "**/contrast-pairs.json",
+        "**/contrast*.json"
+      ],
       "message": "no contrast proof for the palette",
       "fix": "record the text/background pairs the brand promises and gate them (WCAG 2.2 AA minimum); commit the file so the gate reads the pack, not a build output",
       "level": "recommended"
@@ -219,6 +224,24 @@
       "level": "advanced"
     },
     {
+      "id": "brand-fonts-licence",
+      "type": "file-exists",
+      "anyOf": ["brand/fonts/**", "brand/**/OFL*", "brand/**/*LICENSE*font*"],
+      "message": "the brand pack ships no font licence (the type it typesets in is not covered where the brand is defined)",
+      "fix": "commit the licence master(s) under brand/fonts/ (OFL 1.1 for Manrope/Commit Mono, or whatever the font requires) plus a short README naming the family, the weights, the licence and where each surface's copy lives; then sync every surface copy from that master so a shipped font can never be separated from its licence",
+      "level": "recommended"
+    },
+    {
+      "id": "brand-book-icon-sizes",
+      "type": "text-match",
+      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
+      "pattern": "(^|\\n)#{1,3} *(Icon sizes|Icon set|Platform icons|Icons)\\b|\\bico\\b.*\\b(16|20|24|30|32|40|48|64|96|128|256)\\b|targetsize|favicon\\.ico.*\\b16\\b",
+      "mode": "any",
+      "message": "the brand book does not state which icon size each platform actually asks for",
+      "fix": "add the per-platform size matrix (every size Windows Shell, the MSIX AppList, Android densities, iOS and the web favicon ask for) and the rule that a source is generated at EVERY size in it - an icon set missing a size is upscaled by the OS and looks soft",
+      "level": "recommended"
+    },
+    {
       "id": "brand-tokens-type",
       "type": "file-exists",
       "anyOf": [
@@ -244,8 +267,16 @@
     }
   ],
   "scaffold": [
-    { "id": "brand-manifest", "template": "brand/brand.json", "to": "brand/brand.json" },
-    { "id": "brand-guidelines", "template": "brand/BRAND.md", "to": "brand/BRAND.md" },
+    {
+      "id": "brand-manifest",
+      "template": "brand/brand.json",
+      "to": "brand/brand.json"
+    },
+    {
+      "id": "brand-guidelines",
+      "template": "brand/BRAND.md",
+      "to": "brand/BRAND.md"
+    },
     {
       "id": "brand-guidelines",
       "template": "brand/logo/README.md",
@@ -265,6 +296,11 @@
       "id": "brand-tokens-motion",
       "template": "brand/tokens/motion.tokens.json",
       "to": "brand/tokens/motion.tokens.json"
+    },
+    {
+      "id": "brand-fonts-licence",
+      "template": "brand/fonts/README.md",
+      "to": "brand/fonts/README.md"
     }
   ]
 }

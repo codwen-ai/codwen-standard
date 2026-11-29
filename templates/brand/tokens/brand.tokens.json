@@ -55,6 +55,9 @@
   },
   "cubicBezier": {
     "$type": "cubicBezier",
-    "logo": { "$value": [0.22, 1, 0.36, 1], "$description": "The brand curve: what the intro settles on." }
+    "logo": {
+      "$value": [0.22, 1, 0.36, 1],
+      "$description": "The brand curve: what the intro settles on."
+    }
   }
 }

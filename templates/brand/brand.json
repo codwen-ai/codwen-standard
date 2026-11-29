@@ -28,13 +28,49 @@
   "placements": {
     "note": "WHICH form at WHICH size for WHICH placement — the machine-readable half of BRAND.md § Logo placement. `minPx` is the smallest a placement may use; below it you step DOWN the form rather than scale.",
     "rows": [
-      { "placement": "browser favicon", "form": "symbol-16-pixel", "minPx": 16, "clearSpace": "n/a" },
-      { "placement": "app icon (any OS)", "form": "appIcon (plate + symbol)", "minPx": 16, "clearSpace": "in the plate margin" },
-      { "placement": "app header / nav", "form": "lockup-horizontal", "minPx": 72, "clearSpace": "0.25 mark heights" },
-      { "placement": "README / docs header", "form": "lockup-horizontal", "minPx": 24, "clearSpace": "0.25 mark heights" },
-      { "placement": "OG / social card", "form": "lockup-horizontal", "minPx": 40, "clearSpace": "0.25 mark heights" },
-      { "placement": "avatar / app tile", "form": "lockup-stacked", "minPx": 32, "clearSpace": "0.25 mark heights" },
-      { "placement": "print, one colour", "form": "mono/symbol-black|white", "minPx": 6, "unit": "mm", "clearSpace": "0.25 mark heights" }
+      {
+        "placement": "browser favicon",
+        "form": "symbol-16-pixel",
+        "minPx": 16,
+        "clearSpace": "n/a"
+      },
+      {
+        "placement": "app icon (any OS)",
+        "form": "appIcon (plate + symbol)",
+        "minPx": 16,
+        "clearSpace": "in the plate margin"
+      },
+      {
+        "placement": "app header / nav",
+        "form": "lockup-horizontal",
+        "minPx": 72,
+        "clearSpace": "0.25 mark heights"
+      },
+      {
+        "placement": "README / docs header",
+        "form": "lockup-horizontal",
+        "minPx": 24,
+        "clearSpace": "0.25 mark heights"
+      },
+      {
+        "placement": "OG / social card",
+        "form": "lockup-horizontal",
+        "minPx": 40,
+        "clearSpace": "0.25 mark heights"
+      },
+      {
+        "placement": "avatar / app tile",
+        "form": "lockup-stacked",
+        "minPx": 32,
+        "clearSpace": "0.25 mark heights"
+      },
+      {
+        "placement": "print, one colour",
+        "form": "mono/symbol-black|white",
+        "minPx": 6,
+        "unit": "mm",
+        "clearSpace": "0.25 mark heights"
+      }
     ]
   },
   "gates": {

@@ -4,6 +4,24 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## Catalog 1.4.0 - 2026-11-29
+
+### Added
+
+- `brand.identity` **1.1.0 -> 1.2.0**, now **20 checks**. The two new ones close the gaps a real pack
+  left behind:
+  - `brand-fonts-licence` — the brand pack must own the licence of the type it is set in
+    (`brand/fonts/`), not just reference a font some surface vendored. A font and its licence live in
+    six directories and drift; the licence follows the same sync-and-gate path as the icons.
+  - `brand-book-icon-sizes` — the brand book must state which icon size each platform actually asks
+    for (Windows Shell and the MSIX AppList, the Android densities, iOS, the web favicon). An icon set
+    missing a size is upscaled by the OS and looks soft, and nothing else catches it: every file is
+    present, it is simply the wrong size.
+- `templates/brand/fonts/README.md` — the font contract the new check scaffolds: the family/weight
+  table, the licence, the five rules (one master per licence, never drop a copyright line, a subset
+  carries the licence too, fallbacks are mandatory, a new family needs a licence before its first
+  commit) and the per-surface table of where each copy lives.
+
 ## 1.4.0 - 2026-11-29
 
 ### Added

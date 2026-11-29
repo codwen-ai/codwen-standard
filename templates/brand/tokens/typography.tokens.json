@@ -2,23 +2,35 @@
   "$description": "Typography tokens (DTCG 2025.10). The brand book's Typography section is the rationale; this file is the machine truth a surface consumes. VERIFY the chosen family covers every shipped locale (Romanian needs ș ț ă â î) before you ship it, and record the date + result.",
   "fontFamily": {
     "$type": "fontFamily",
-    "ui": { "$value": "<UI family>", "$description": "Licence: <OFL-1.1 / other>. Licence file: <path>." },
+    "ui": {
+      "$value": "<UI family>",
+      "$description": "Licence: <OFL-1.1 / other>. Licence file: <path>."
+    },
     "code": { "$value": "<mono family>" },
     "fallback": { "$value": ["system-ui", "sans-serif"] }
   },
   "fontWeight": {
     "$type": "fontWeight",
-    "body": { "$value": 450, "$description": "Between regular and medium reads calmer at 14 px." },
+    "body": {
+      "$value": 450,
+      "$description": "Between regular and medium reads calmer at 14 px."
+    },
     "regular": { "$value": 400 },
     "medium": { "$value": 500 },
-    "heading": { "$value": 650, "$description": "Headings and the wordmark — not bold, which closes the counters." },
+    "heading": {
+      "$value": 650,
+      "$description": "Headings and the wordmark — not bold, which closes the counters."
+    },
     "bold": { "$value": 700 }
   },
   "fontSize": {
     "$type": "dimension",
     "xs": { "$value": { "value": 12, "unit": "px" } },
     "sm": { "$value": { "value": 13, "unit": "px" } },
-    "base": { "$value": { "value": 14, "unit": "px" }, "$description": "Body; everything else scales from this." },
+    "base": {
+      "$value": { "value": 14, "unit": "px" },
+      "$description": "Body; everything else scales from this."
+    },
     "md": { "$value": { "value": 16, "unit": "px" } },
     "lg": { "$value": { "value": 20, "unit": "px" } },
     "xl": { "$value": { "value": 24, "unit": "px" } },
@@ -29,14 +41,23 @@
     "$type": "number",
     "tight": { "$value": 1.15 },
     "snug": { "$value": 1.3 },
-    "base": { "$value": 1.55, "$description": "Body; diacritics need the extra leading." },
+    "base": {
+      "$value": 1.55,
+      "$description": "Body; diacritics need the extra leading."
+    },
     "loose": { "$value": 1.7 }
   },
   "letterSpacing": {
     "$type": "dimension",
     "heading": { "$value": { "value": -0.02, "unit": "em" } },
-    "wordmark": { "$value": { "value": -0.03, "unit": "em" }, "$description": "The wordmark only." },
+    "wordmark": {
+      "$value": { "value": -0.03, "unit": "em" },
+      "$description": "The wordmark only."
+    },
     "body": { "$value": { "value": 0, "unit": "em" } },
-    "caps": { "$value": { "value": 0.08, "unit": "em" }, "$description": "All-caps labels need positive tracking." }
+    "caps": {
+      "$value": { "value": 0.08, "unit": "em" },
+      "$description": "All-caps labels need positive tracking."
+    }
   }
 }

@@ -2,24 +2,54 @@
   "$description": "Product/UI motion tokens (DTCG 2025.10). The logo's own durations live in brand.tokens.json (duration.logo.*). These are what a surface consumes, plus the reduced-motion contract. A bespoke duration in a component is a drift bug: add a token or reuse one.",
   "duration": {
     "$type": "duration",
-    "instant": { "$value": { "value": 0, "unit": "ms" }, "$description": "Reduced motion. Never a visible transition." },
+    "instant": {
+      "$value": { "value": 0, "unit": "ms" },
+      "$description": "Reduced motion. Never a visible transition."
+    },
     "xs": { "$value": { "value": 90, "unit": "ms" } },
     "sm": { "$value": { "value": 120, "unit": "ms" } },
-    "md": { "$value": { "value": 160, "unit": "ms" }, "$description": "Default UI transition." },
-    "lg": { "$value": { "value": 220, "unit": "ms" }, "$description": "Panel / popover enter." },
-    "xl": { "$value": { "value": 320, "unit": "ms" }, "$description": "Sheet, dialog, large surface move." },
-    "route": { "$value": { "value": 380, "unit": "ms" }, "$description": "Route change; matches the logo morph." }
+    "md": {
+      "$value": { "value": 160, "unit": "ms" },
+      "$description": "Default UI transition."
+    },
+    "lg": {
+      "$value": { "value": 220, "unit": "ms" },
+      "$description": "Panel / popover enter."
+    },
+    "xl": {
+      "$value": { "value": 320, "unit": "ms" },
+      "$description": "Sheet, dialog, large surface move."
+    },
+    "route": {
+      "$value": { "value": 380, "unit": "ms" },
+      "$description": "Route change; matches the logo morph."
+    }
   },
   "cubicBezier": {
     "$type": "cubicBezier",
-    "standard": { "$value": [0.2, 0, 0, 1], "$description": "Enter/exit — decelerate." },
-    "emphasized": { "$value": [0.22, 1, 0.36, 1], "$description": "The brand curve." },
-    "exit": { "$value": [0.4, 0, 1, 1], "$description": "Leaving the screen — accelerate away." },
-    "spring": { "$value": [0.34, 1.56, 0.64, 1], "$description": "Overshoot, only for a change the user caused. Never on a large surface." }
+    "standard": {
+      "$value": [0.2, 0, 0, 1],
+      "$description": "Enter/exit — decelerate."
+    },
+    "emphasized": {
+      "$value": [0.22, 1, 0.36, 1],
+      "$description": "The brand curve."
+    },
+    "exit": {
+      "$value": [0.4, 0, 1, 1],
+      "$description": "Leaving the screen — accelerate away."
+    },
+    "spring": {
+      "$value": [0.34, 1.56, 0.64, 1],
+      "$description": "Overshoot, only for a change the user caused. Never on a large surface."
+    }
   },
   "reducedMotion": {
     "$description": "Contract, not a preference: with prefers-reduced-motion (or an explicit app setting) every duration reads as instant and every transition is opacity-only. Nothing rotates, scales, travels or loops.",
     "allowedProperties": { "$value": ["opacity"] },
-    "loopPauseAfter": { "$value": { "value": 5, "unit": "s" }, "$description": "Any loop longer than this must be pausable." }
+    "loopPauseAfter": {
+      "$value": { "value": 5, "unit": "s" },
+      "$description": "Any loop longer than this must be pausable."
+    }
   }
 }

@@ -6,16 +6,16 @@ have the whole identity without running your generator.
 
 Commit at least:
 
-| File | What it is |
-| ---- | ---------- |
-| `mark.mjs` (or the master `.svg`) | **The one source.** Every asset below derives from it. |
-| `symbol-{master,small,micro}-{dark,light}.svg` | The symbol per optical cut and theme. |
-| `symbol-16-pixel.svg` | A hand-placed 16 px cut. A scaled-down master is mush at 16 px. |
-| `symbol.svg` | The generic web symbol. |
-| `mono/symbol-{black,white}.svg` | One-colour: engraving, single-ink print, busy photos. |
-| `wordmark-{dark,light}.svg` | The lettering. |
-| `lockup-{horizontal,stacked}-{dark,light}.svg` | The two lockups (side-by-side, stacked). |
-| `construction.svg` | The keyline grid with radii and strokes — what a printer or an agency asks for. |
+| File                                           | What it is                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| `mark.mjs` (or the master `.svg`)              | **The one source.** Every asset below derives from it.                          |
+| `symbol-{master,small,micro}-{dark,light}.svg` | The symbol per optical cut and theme.                                           |
+| `symbol-16-pixel.svg`                          | A hand-placed 16 px cut. A scaled-down master is mush at 16 px.                 |
+| `symbol.svg`                                   | The generic web symbol.                                                         |
+| `mono/symbol-{black,white}.svg`                | One-colour: engraving, single-ink print, busy photos.                           |
+| `wordmark-{dark,light}.svg`                    | The lettering.                                                                  |
+| `lockup-{horizontal,stacked}-{dark,light}.svg` | The two lockups (side-by-side, stacked).                                        |
+| `construction.svg`                             | The keyline grid with radii and strokes — what a printer or an agency asks for. |
 
 Rules:
 

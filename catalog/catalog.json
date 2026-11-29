@@ -2,7 +2,7 @@
   "$comment": "The Codwen Standard catalog manifest. Facets and profiles are discovered by globbing the two directories and sorted by id, so adding a capability is data-only (drop a JSON file). The catalog is versioned independently of the runner: a project pins `standard` in its codwen.standard.json and the runner reports a drift when its own catalog is older.",
   "name": "codwen-standard",
   "apiVersion": "standard.codwen.com/v1",
-  "catalogVersion": "1.3.0",
+  "catalogVersion": "1.4.0",
   "schemaVersion": 1,
   "facetsDir": "facets",
   "profilesDir": "profiles",
