@@ -219,6 +219,34 @@ function numberIn(list, facetId) {
   return hit ? hit.number : null;
 }
 
+/** The facet id carried by an issue body's marker, or null when the body has no marker. */
+export function facetIdInBody(body) {
+  const m = /<!-- codwen-standard:facet=([^\s]+) -->/.exec(String(body ?? ''));
+  return m ? m[1] : null;
+}
+
+/**
+ * The facets whose marker appears on MORE THAN ONE open issue, each with its numbers ascending.
+ * This is the shape of the replica-lag duplicate, and the only thing `--dry-run --duplicates`
+ * needs to report one.
+ * @param {Array<{number: number, body?: string}>} list
+ * @returns {Array<{facet: string, numbers: number[]}>}
+ */
+function duplicateMarkers(list) {
+  const byFacet = new Map();
+  for (const issue of list) {
+    const facet = facetIdInBody(issue?.body);
+    if (!facet) continue;
+    const numbers = byFacet.get(facet) ?? [];
+    const n = Number(issue.number);
+    if (Number.isInteger(n)) numbers.push(n);
+    byFacet.set(facet, numbers);
+  }
+  return [...byFacet.entries()]
+    .filter(([, numbers]) => numbers.length > 1)
+    .map(([facet, numbers]) => ({ facet, numbers: numbers.sort((a, b) => a - b) }));
+}
+
 /** gh issue create prints the issue URL; take the trailing number, best-effort. */
 function parseIssueNumber(stdout) {
   const m = /\/issues\/(\d+)\s*$/.exec(stdout.trim());
@@ -279,20 +307,12 @@ function syncIssue(issue, repo, view, env) {
  * @param {(message: string) => void} log
  * @returns {Array<{facet: string, number: number, kept: number}>}
  */
-function reconcileDuplicates(repo, facetIds, env, log) {
-  if (!facetIds.length) return [];
+function reconcileDuplicates(repo, env, log) {
   const res = listLabelled(repo, env);
   if (!res.ok) return [];
   const closed = [];
-  for (const facetId of facetIds) {
-    const marker = facetMarker(facetId);
-    const numbers = res.list
-      .filter((issue) => typeof issue?.body === 'string' && issue.body.includes(marker))
-      .map((issue) => Number(issue.number))
-      .filter((n) => Number.isInteger(n))
-      .sort((a, b) => a - b);
+  for (const { facet, numbers } of duplicateMarkers(res.list)) {
     const [keep, ...extras] = numbers;
-    if (keep === undefined) continue;
     for (const extra of extras) {
       const r = ghRunner(
         [
@@ -309,9 +329,50 @@ function reconcileDuplicates(repo, facetIds, env, log) {
         env,
       );
       if (r.ok) {
-        closed.push({ facet: facetId, number: extra, kept: keep });
-        log(`closed duplicate #${extra} (kept #${keep}) for ${facetId}`);
+        closed.push({ facet, number: extra, kept: keep });
+        log(`closed duplicate #${extra} (kept #${keep}) for ${facet}`);
       }
+    }
+  }
+  return closed;
+}
+
+/**
+ * The other half of the reporter: close the issues whose finding is GONE. An open issue carrying a
+ * facet marker whose facet no longer fails is closed, so a fixed finding does not stay open forever.
+ *
+ * Uses the facets' OWN statuses, never the severity floor: a facet below `minSeverity` is still
+ * failing, and closing its issue because this run chose not to render it would lose a real finding.
+ * @param {string} repo  `owner/name`
+ * @param {Set<string>} failingIds  every facet id that currently fails, floor or no floor
+ * @param {NodeJS.ProcessEnv} env
+ * @param {(message: string) => void} log
+ * @returns {Array<{facet: string, number: number}>}
+ */
+function closeResolved(repo, failingIds, env, log) {
+  const res = listLabelled(repo, env);
+  if (!res.ok) return [];
+  const closed = [];
+  for (const issue of res.list) {
+    const facet = facetIdInBody(issue?.body);
+    if (!facet || failingIds.has(facet)) continue;
+    const r = ghRunner(
+      [
+        'issue',
+        'close',
+        String(issue.number),
+        '--repo',
+        repo,
+        '--reason',
+        'completed',
+        '--comment',
+        'Closed by codwen-standard: this facet passes now, so the finding is gone. It will be filed again if it comes back.',
+      ],
+      env,
+    );
+    if (r.ok) {
+      closed.push({ facet, number: Number(issue.number) });
+      log(`closed resolved #${issue.number} (${facet} passes now)`);
     }
   }
   return closed;
@@ -328,14 +389,20 @@ function reconcileDuplicates(repo, facetIds, env, log) {
  * @param {number} [opts.settleMs]            pause before the first create when none of the run's
  *                                            markers is visible yet (default 8000; 0 disables) -- see
  *                                            the blind-view guard in the write path
+ * @param {boolean} [opts.duplicates]         dry run only: also READ the open issues and report every
+ *                                            facet whose marker appears on more than one of them
+ * @param {boolean} [opts.sync]               write only: also CLOSE the issues whose facet passes now,
+ *                                            so a fixed finding does not stay open forever
  * @param {string} [opts.token]               passed to gh as GH_TOKEN when present
  * @param {(message: string) => void} [opts.log]
- * @returns {{ dryRun: boolean, repo: string|null, created: Array<{facet: string, title: string, labels: string[], body: string}>, skipped: string[], ok: boolean, error?: string, closed?: Array<{facet: string, number: number, kept: number}> }}
+ * @returns {{ dryRun: boolean, repo: string|null, created: Array<{facet: string, title: string, labels: string[], body: string}>, skipped: string[], ok: boolean, error?: string, duplicates?: Array<{facet: string, numbers: number[]}>, closed?: Array<{facet: string, number: number, kept: number}>, resolved?: Array<{facet: string, number: number}> }}
  */
 export function emitIssues(report, opts = {}) {
   const dryRun = opts.dryRun !== false;
   const minSeverity = opts.minSeverity ?? 'low';
   const settleMs = Number.isFinite(Number(opts.settleMs)) ? Number(opts.settleMs) : 8000;
+  const wantDuplicates = opts.duplicates === true;
+  const sync = opts.sync === true;
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const token = opts.token ?? process.env.GITHUB_TOKEN;
   const repo = opts.repo ?? report?.repo?.gitRemote ?? null;
@@ -347,10 +414,29 @@ export function emitIssues(report, opts = {}) {
     labels: issueLabels(facet, opts.labels),
     body: issueBody(facet, checks),
   }));
+  // The set used by --sync. NOT `created`: that list is filtered by the severity floor, and a facet
+  // below the floor is still failing -- closing its issue would silently drop a real finding.
+  const failingIds = new Set(
+    (report?.facets ?? [])
+      .filter((f) => f.status === 'fail' && (f.checks ?? []).some((c) => c.status === 'fail'))
+      .map((f) => f.id),
+  );
 
   if (dryRun) {
+    // Read-only, and only when explicitly asked for: it looks for the duplicate a lagging replica
+    // made, so the mess is visible BEFORE anything is written.
+    let duplicates;
+    if (wantDuplicates && repo) {
+      const view = listLabelled(repo, token ? { ...process.env, GH_TOKEN: token } : process.env);
+      if (view.ok) {
+        duplicates = duplicateMarkers(view.list);
+        log(`dry-run: ${duplicates.length} duplicated marker(s) among the open issues`);
+      } else {
+        log(`dry-run: could not read the issues (${view.error})`);
+      }
+    }
     log(`dry-run: ${created.length} issue(s) rendered, nothing written`);
-    return { dryRun: true, repo, created, skipped, ok: true };
+    return { dryRun: true, repo, created, skipped, ok: true, ...(duplicates ? { duplicates } : {}) };
   }
 
   if (!repo) {
@@ -382,12 +468,11 @@ export function emitIssues(report, opts = {}) {
     log(`${res.action} #${res.number ?? '?'} ${issue.title}`);
   }
 
-  const closed = reconcileDuplicates(
-    repo,
-    created.map((issue) => issue.facet),
-    env,
-    log,
-  );
-  log(`${opened.length} issue(s) opened or refreshed in ${repo}${closed.length ? `, ${closed.length} duplicate(s) closed` : ''}`);
-  return { dryRun: false, repo, created: opened, skipped, ok: true, closed };
+  const closed = created.length ? reconcileDuplicates(repo, env, log) : [];
+  const resolved = sync ? closeResolved(repo, failingIds, env, log) : [];
+  const tail = [closed.length ? `${closed.length} duplicate(s) closed` : null, resolved.length ? `${resolved.length} resolved issue(s) closed` : null]
+    .filter(Boolean)
+    .join(', ');
+  log(`${opened.length} issue(s) opened or refreshed in ${repo}${tail ? `, ${tail}` : ''}`);
+  return { dryRun: false, repo, created: opened, skipped, ok: true, closed, ...(sync ? { resolved } : {}) };
 }

@@ -1,0 +1,43 @@
+# CI for the standard itself.
+#
+# Deliberately dependency-free: the package has zero runtime dependencies, so there is no install
+# step and a run costs seconds. Three gates, each one earned by a real incident:
+#   tests    - the behaviour tests (node:test, no framework, no install)
+#   validate - the shipped catalog parses and every facet/profile/scaffold resolves
+#   pack     - scripts/verify-pack.mjs proves the TARBALL carries a working `codwen` binary. npm 12
+#              silently removes a `bin` entry written as "./bin/x.mjs": the manifest looks fine, npm
+#              prints a warning, and every consumer installs a package with no CLI. That reached the
+#              first publish before being caught by hand (2026-11-29).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Tests
+        run: node --test
+
+      - name: Catalog validates
+        run: node bin/codwen.mjs validate
+
+      - name: The tarball carries a working CLI
+        run: node scripts/verify-pack.mjs

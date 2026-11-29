@@ -32,10 +32,12 @@ codwen — the Codwen Standard runner (advisory by default)
   codwen validate              validate the catalog and this project's document
   codwen init [--write]        print (or write) a ${STANDARD_FILENAME} for this project
   codwen apply [--facet id] [--write]   scaffold the files a missing check needs
-  codwen issues [--dry-run] [--settle-ms N]
+  codwen issues [--dry-run [--duplicates]] [--sync] [--settle-ms N]
                                open/refresh one GitHub issue per missing facet (--dry-run only
-                               previews; --settle-ms pauses before the first create when the issue
-                               list replica has not caught up yet, default 8000 ms, 0 disables)
+                               previews and --duplicates also reads back the markers filed twice;
+                               --sync also closes the issues whose facet passes now; --settle-ms
+                               pauses before the first create when the issue list replica has not
+                               caught up yet, default 8000 ms, 0 disables)
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen mcp                   run the MCP server on stdio (agents)
@@ -301,12 +303,20 @@ export async function main(argv) {
         labels: (project.standard.reporters?.issues?.labels ?? []).concat(opts.facet ?? []),
         minSeverity: opts.labelMin ?? project.standard.reporters?.issues?.minSeverity ?? 'low',
         settleMs: opts.settleMs,
+        duplicates: Boolean(opts.duplicates),
+        sync: Boolean(opts.sync),
       });
       process.stdout.write(`${res.dryRun ? '(dry-run) ' : ''}${res.created.length} issue(s) to open/refresh\n`);
       for (const i of res.created) process.stdout.write(`  • ${i.title}\n`);
       for (const s of res.skipped) process.stdout.write(`  · skipped: ${s}\n`);
+      for (const d of res.duplicates ?? []) {
+        process.stdout.write(`  ! ${d.facet} is filed ${d.numbers.length}x: ${d.numbers.map((n) => `#${n}`).join(', ')}\n`);
+      }
       for (const c of res.closed ?? []) {
         process.stdout.write(`  × closed duplicate #${c.number} (kept #${c.kept}) for ${c.facet}\n`);
+      }
+      for (const r of res.resolved ?? []) {
+        process.stdout.write(`  ✓ closed resolved #${r.number} (${r.facet} passes now)\n`);
       }
       // Silence here once cost a diagnosis round: emitIssues returns `created: []` with an error when
       // it has no repository, so "0 issue(s)" read as "nothing to report" while nothing was attempted.

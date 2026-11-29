@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import { emitIssues, facetMarker, setGhRunner, setSleepFn } from '../src/issues.mjs';
+import { emitIssues, facetIdInBody, facetMarker, setGhRunner, setSleepFn } from '../src/issues.mjs';
 
 // The blind-view guard pauses before the first create; a test must never actually wait. Install a
 // recording no-op for the whole file -- the dedicated guard test asserts on what it recorded.
@@ -286,4 +286,132 @@ test('the end-of-run reconcile closes the higher number of a duplicated marker',
   assert.ok(close?.startsWith('issue close 9 '), `the duplicate 9 must be closed, got: ${close}`);
   assert.ok(close.includes('--reason not planned'), 'a duplicate is closed as not planned');
   assert.ok(logs.some((m) => m.includes('closed duplicate #9')), 'the closure must be reported');
+});
+
+test('facetIdInBody reads the marker and refuses a body without one', () => {
+  assert.equal(facetIdInBody(`x\n${facetMarker('ci.performance')}\n`), 'ci.performance');
+  assert.equal(facetIdInBody('a plain issue body'), null);
+  assert.equal(facetIdInBody(undefined), null);
+});
+
+test('dry run touches nothing unless --duplicates asks, and the default makes no call at all', () => {
+  const calls = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    return { ok: true, stdout: '[]' };
+  });
+  try {
+    const plain = emitIssues(sampleReport(), { repo: 'owner/repo' });
+    assert.equal(plain.ok, true);
+    assert.equal(plain.duplicates, undefined);
+    assert.deepEqual(calls, [], 'a plain dry run must not talk to the network');
+
+    const asked = emitIssues(sampleReport(), { repo: 'owner/repo', duplicates: true });
+    assert.equal(asked.ok, true);
+    assert.deepEqual(asked.duplicates, [], 'no duplicate among an empty list');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(calls.some((c) => c.startsWith('issue list')), true, '--duplicates must read the issues');
+  assert.equal(calls.some((c) => c.startsWith('issue create') || c.startsWith('issue edit') || c.startsWith('issue close')), false, '--duplicates must still write nothing');
+});
+
+test('--duplicates reports a marker filed twice, without writing', () => {
+  const body = `dup\n\n${facetMarker('sec-headers')}\n`;
+  const calls = [];
+  const logs = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    return {
+      ok: true,
+      stdout: JSON.stringify([
+        { number: 3, title: 'a', body },
+        { number: 4, title: 'b', body },
+        { number: 5, title: 'c', body: `other\n\n${facetMarker('readme')}\n` },
+      ]),
+    };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { repo: 'owner/repo', duplicates: true, log: (m) => logs.push(m) });
+    assert.deepEqual(res.duplicates, [{ facet: 'sec-headers', numbers: [3, 4] }]);
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(calls.every((c) => c.startsWith('issue list')), true, 'the report is read-only');
+  assert.ok(logs.some((m) => m.includes('1 duplicated marker(s)')), 'the count must be reported');
+});
+
+test('--sync closes only the issues whose facet passes now', () => {
+  // The subtle half: a facet BELOW the severity floor is still failing. It is not rendered, but its
+  // issue must not be closed -- doing so would silently drop a real finding.
+  const report = {
+    repo: { gitRemote: null },
+    facets: [
+      {
+        id: 'sec-headers',
+        title: 'Security headers',
+        category: 'security',
+        level: 'core',
+        severity: 'high',
+        status: 'fail',
+        checks: [{ id: 'csp', status: 'fail', message: 'missing', fix: 'add it' }],
+      },
+      {
+        id: 'low-thing',
+        title: 'Quiet thing',
+        category: 'docs',
+        level: 'core',
+        severity: 'low',
+        status: 'fail',
+        checks: [{ id: 'x', status: 'fail', message: 'missing', fix: 'add it' }],
+      },
+    ],
+  };
+  const marker = (id) => `x\n\n${facetMarker(id)}\n`;
+  const calls = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      return {
+        ok: true,
+        stdout: JSON.stringify([
+          { number: 1, title: 'rendered', body: marker('sec-headers') },
+          { number: 2, title: 'quiet', body: marker('low-thing') },
+          { number: 3, title: 'fixed', body: marker('fixed-thing') },
+        ]),
+      };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(report, { dryRun: false, repo: 'owner/repo', minSeverity: 'high', sync: true });
+    assert.equal(res.ok, true, res.error ?? '');
+    assert.deepEqual(res.resolved, [{ facet: 'fixed-thing', number: 3 }]);
+  } finally {
+    setGhRunner(prev);
+  }
+  const closes = calls.filter((c) => c.startsWith('issue close'));
+  assert.equal(closes.length, 1, `exactly one issue may be closed, got: ${JSON.stringify(closes)}`);
+  assert.ok(closes[0].startsWith('issue close 3 '), 'the resolved facet is the one closed');
+  assert.ok(closes[0].includes('--reason completed'), 'a resolved finding is closed as completed');
+  assert.ok(calls.some((c) => c.startsWith('issue edit 1 ')), 'the still-failing rendered facet is refreshed');
+  assert.equal(calls.some((c) => c.includes('issue close 2 ')), false, 'a below-floor but failing facet must stay open');
+});
+
+test('without --sync no issue is closed', () => {
+  const calls = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      return { ok: true, stdout: JSON.stringify([{ number: 3, title: 'fixed', body: `x\n\n${facetMarker('fixed-thing')}\n` }]) };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo' });
+    assert.equal(res.resolved, undefined);
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(calls.some((c) => c.startsWith('issue close')), false, 'closing is opt-in');
 });
