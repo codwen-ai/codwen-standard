@@ -415,3 +415,84 @@ test('without --sync no issue is closed', () => {
   }
   assert.equal(calls.some((c) => c.startsWith('issue close')), false, 'closing is opt-in');
 });
+
+test('a transient 5xx on a readable call is retried instead of ending the run', () => {
+  // Measured live: `HTTP 504 Gateway Timeout (https://api.github.com/graphql)` ended a sweep after
+  // five of seven facets. A read is idempotent, so retrying it is safe.
+  const calls = [];
+  sleeps.length = 0;
+  let lists = 0;
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      lists += 1;
+      if (lists === 1) return { ok: false, error: 'HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)' };
+      return { ok: true, stdout: '[]' };
+    }
+    if (args[0] === 'issue' && args[1] === 'create') return { ok: true, stdout: 'https://github.com/o/r/issues/12\n' };
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo' });
+    assert.equal(res.ok, true, res.error ?? JSON.stringify(res.errors ?? []));
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.ok(lists >= 2, 'the failed read must be attempted again');
+  // The settle after a blind view may add its own pause, so pin only the retry's first backoff step.
+  assert.equal(sleeps[0], 500, 'the retry waits with the first backoff step');
+});
+
+test('a failing create is re-checked, then the run continues with the other facets', () => {
+  // Two facets: the first create fails with a 504 and the issue really is absent, the second must
+  // still be filed. ok:false reports the loss without throwing the rest of the sweep away.
+  const report = {
+    repo: { gitRemote: null },
+    facets: [
+      {
+        id: 'aaa-first',
+        title: 'First',
+        category: 'ci',
+        level: 'core',
+        severity: 'medium',
+        status: 'fail',
+        checks: [{ id: 'a', status: 'fail', message: 'm', fix: 'f' }],
+      },
+      {
+        id: 'zzz-second',
+        title: 'Second',
+        category: 'ci',
+        level: 'core',
+        severity: 'medium',
+        status: 'fail',
+        checks: [{ id: 'b', status: 'fail', message: 'm', fix: 'f' }],
+      },
+    ],
+  };
+  const calls = [];
+  const logs = [];
+  let created = 0;
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') return { ok: true, stdout: '[]' };
+    if (args[0] === 'issue' && args[1] === 'create') {
+      created += 1;
+      if (created === 1) return { ok: false, error: 'HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)' };
+      return { ok: true, stdout: 'https://github.com/o/r/issues/99\n' };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(report, { dryRun: false, repo: 'owner/repo', log: (m) => logs.push(m) });
+    assert.equal(res.ok, false, 'the lost facet must be reported');
+    assert.equal(res.errors.length, 1);
+    assert.equal(res.errors[0].facet, 'aaa-first');
+    assert.match(res.errors[0].error, /504/);
+    assert.equal(res.created.length, 1, 'the second facet is still filed');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(created, 2, 'both facets were attempted');
+  assert.ok(logs.some((m) => m.startsWith('! aaa-first:')), 'the failure is logged against its facet');
+  assert.ok(logs.some((m) => m.includes('zzz-second')), 'the run continued to the other facet');
+});

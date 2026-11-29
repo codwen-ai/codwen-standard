@@ -38,6 +38,12 @@ codwen — the Codwen Standard runner (advisory by default)
                                --sync also closes the issues whose facet passes now; --settle-ms
                                pauses before the first create when the issue list replica has not
                                caught up yet, default 8000 ms, 0 disables)
+  codwen publish [--yes] [--access public] [--skip-tests] [--repo owner/name]
+                               release this package: the whole pre-flight runs against a clean EXPORT
+                               of HEAD (tests, catalog validation, the tarball/bin gate, a secret
+                               scan, and the version must not be published yet), then npm publish,
+                               the tag, the GitHub release and a shasum check. A dry run by default;
+                               --yes performs it.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen mcp                   run the MCP server on stdio (agents)
@@ -318,12 +324,33 @@ export async function main(argv) {
       for (const r of res.resolved ?? []) {
         process.stdout.write(`  ✓ closed resolved #${r.number} (${r.facet} passes now)\n`);
       }
+      for (const e of res.errors ?? []) process.stderr.write(`codwen issues: ${e.facet}: ${e.error}\n`);
       // Silence here once cost a diagnosis round: emitIssues returns `created: []` with an error when
       // it has no repository, so "0 issue(s)" read as "nothing to report" while nothing was attempted.
+      // A per-facet failure no longer aborts the run, so it is reported per facet above.
       if (!res.ok) {
-        process.stderr.write(`codwen issues: ${res.error ?? 'failed'}\n`);
+        if (res.error) process.stderr.write(`codwen issues: ${res.error}\n`);
         process.exitCode = 1;
       }
+      return;
+    }
+
+    case 'publish': {
+      const { runPublish } = await import('./publish.mjs');
+      const res = runPublish({
+        root,
+        dryRun: !opts.yes,
+        access: opts.access,
+        skipTests: Boolean(opts.skipTests),
+        repo: opts.repo,
+        log: (m) => process.stdout.write(`${m}\n`),
+      });
+      for (const s of res.steps) {
+        const mark = s.status === 'ok' ? '✓' : s.status === 'failed' ? '✗' : '·';
+        process.stdout.write(`  ${mark} ${s.step}${s.detail ? ` - ${s.detail}` : ''}\n`);
+      }
+      process.stdout.write(`${res.ok ? 'publish: ready' : 'publish: blocked'}\n`);
+      if (!res.ok) process.exitCode = 1;
       return;
     }
 

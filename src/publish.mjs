@@ -1,0 +1,345 @@
+// The release driver: turn a committed, pushed HEAD into the four artefacts a release is -- the npm
+// tarball, the tag, the GitHub release and the CHANGELOG section -- from ONE export of the commit.
+//
+// Two things it refuses to do, both learned the hard way on 2026-11-29:
+//   - pack the WORKING TREE. `npm publish` packs what is on disk, so uncommitted work (a sibling's, in
+//     a shared clone) rides into the tarball; the export is the only content guaranteed to match the
+//     tag, so every gate runs against it and the publish happens inside it.
+//   - publish a version whose `bin` npm would strip. `npm pack --dry-run` warns about NOTHING; the
+//     entry is only removed at publish time, which is how a package with no CLI nearly shipped.
+//
+// The order is publish -> tag -> release -> verify, deliberately: if the interactive npm step is
+// refused, nothing else must exist yet. Every later step is idempotent, so re-running finishes the job.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
+
+/** Patterns that must never reach a public tarball. Deliberately few and specific: a false positive
+ *  blocks a release, so this is a backstop, not a linter. */
+const SECRET_PATTERNS = [
+  [/\b(sk-[A-Za-z0-9]{20,})\b/, 'an OpenAI-style key'],
+  [/\b(gh[pousr]_[A-Za-z0-9]{20,})\b/, 'a GitHub token'],
+  [/\b(AKIA[0-9A-Z]{16})\b/, 'an AWS access key id'],
+  [/\b(xox[baprs]-[A-Za-z0-9-]{10,})\b/, 'a Slack token'],
+  [/-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/, 'a private key block'],
+  [/\bnpm_[A-Za-z0-9]{36}\b/, 'an npm automation token'],
+];
+
+/** Files whose PRESENCE in a published tarball is itself the problem. */
+const FORBIDDEN_FILE = /(^|\/)(\.env(\..+)?|\.npmrc|\.netrc|id_rsa|id_ed25519)$/i;
+
+/** Text a secret could hide in. A tarball is scanned with a cap, so a large repo cannot stall a release. */
+const SCANNABLE = /\.(mjs|cjs|js|jsx|ts|tsx|json|jsonc|yml|yaml|md|txt|sh|ps1|psm1|py|toml|ini|cfg|conf|properties|xml|html|css)$/i;
+const MAX_SCAN_BYTES = 512 * 1024;
+
+/** A synchronous pause. Node allows `Atomics.wait` on the main thread, unlike a browser. */
+function sleepMs(ms) {
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * The secrets visible in the content that is about to be published. Pure: the caller reads the files,
+ * so a test feeds it fixtures.
+ * @param {Array<{path: string, text?: string}>} entries  every file in the pack
+ * @returns {string[]} problems, empty when the pack is clean
+ */
+export function secretProblems(entries) {
+  const problems = [];
+  for (const entry of entries) {
+    const p = String(entry?.path ?? '');
+    if (FORBIDDEN_FILE.test(p)) {
+      problems.push(`${p}: a credentials file must never be published`);
+      continue;
+    }
+    const text = entry?.text;
+    if (typeof text !== 'string') continue;
+    for (const [re, what] of SECRET_PATTERNS) {
+      const m = re.exec(text);
+      if (m) problems.push(`${p}: looks like ${what} (${m[0].slice(0, 8)}…)`);
+    }
+  }
+  return problems;
+}
+
+/** The file list that will actually be scanned: only files a secret could hide in, under the cap. */
+export function scannableFiles(files, sizeOf) {
+  return files.filter((f) => SCANNABLE.test(f) && !FORBIDDEN_FILE.test(f) && (sizeOf?.(f) ?? 0) <= MAX_SCAN_BYTES);
+}
+
+/**
+ * The problems that must block a release, from facts the caller gathers. Pure, so the release rules
+ * are pinned by tests rather than by remembering them.
+ * @param {object} f
+ * @param {boolean} f.dirty                 the working tree has uncommitted changes
+ * @param {string|null} f.head              the commit that will be tagged
+ * @param {string|null} f.upstream          the remote ref for that commit's branch
+ * @param {string|null} f.publishedVersion  the version already on the registry, if any
+ * @param {string} f.version                the version about to be released
+ * @param {number} f.testExit               0 when the suite passed in the export
+ * @param {number} f.validateExit           0 when the catalog validated in the export
+ * @param {string[]} f.packProblems         from scripts/verify-pack.mjs
+ * @param {string[]} f.secretProblems       from secretProblems()
+ * @returns {string[]}
+ */
+export function preflightProblems(f) {
+  const problems = [];
+  if (!f.head) problems.push('no HEAD');
+  if (f.head && !f.upstream) {
+    problems.push('the current branch has no upstream ref, so a tag would name a commit others cannot fetch');
+  }
+  if (f.head && f.upstream && f.head !== f.upstream) {
+    problems.push(
+      `HEAD ${f.head.slice(0, 8)} is not pushed (origin is ${f.upstream.slice(0, 8)}): commit and push first`,
+    );
+  }
+  if (f.publishedVersion === f.version) {
+    problems.push(`${f.version} is already published - a version is immutable, bump it`);
+  }
+  if (f.testExit !== 0) problems.push(`the test suite failed in the export (exit ${f.testExit})`);
+  if (f.validateExit !== 0) problems.push(`the catalog did not validate in the export (exit ${f.validateExit})`);
+  for (const p of f.packProblems ?? []) problems.push(`pack: ${p}`);
+  for (const p of f.secretProblems ?? []) problems.push(`secret: ${p}`);
+  // `dirty` is REPORTED, never fatal: the release uses the export, so uncommitted work cannot leak into
+  // it. Saying so out loud is the difference between a warning and a surprise.
+  return problems;
+}
+
+/** The CHANGELOG section for a version: from `## <version>` to the next `## `. */
+export function changelogSection(text, version) {
+  const s = String(text ?? '');
+  const start = s.indexOf(`## ${version}`);
+  if (start < 0) return null;
+  const next = s.indexOf('\n## ', start + 1);
+  return (next > 0 ? s.slice(start, next) : s.slice(start)).trim();
+}
+
+/** Quote one argument when the whole command has to travel as a single shell string. */
+function quoteArg(a) {
+  const s = String(a);
+  return /[\s"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Run a command. argv arrays only, never a shell string, so nothing can be injected -- except on
+ * Windows, where `npm.cmd`/`gh.cmd` cannot be spawned directly at all (`spawnSync npm.cmd EINVAL`,
+ * the CVE-2024-27980 mitigation) and Node insists on a shell. The values passed here are package
+ * specs and temp paths this module built, never user input.
+ *
+ * The shell form is ONE pre-joined string, not (args, {shell: true}): the latter is DEP0190, and its
+ * warning is right -- Node concatenates the args without escaping them, so quoting has to be ours.
+ */
+function defaultRun(command, args, opts = {}) {
+  const viaShell = process.platform === 'win32' && /\.cmd$/i.test(command);
+  const [cmd, cmdArgs] = viaShell ? [[command, ...args].map(quoteArg).join(' '), []] : [command, args];
+  const res = spawnSync(cmd, cmdArgs, {
+    encoding: 'utf8',
+    stdio: opts.stdio ?? 'pipe',
+    windowsHide: true,
+    shell: viaShell,
+    ...opts.spawn,
+  });
+  return { code: res.status ?? (res.error ? 1 : 0), out: `${res.stdout ?? ''}${res.stderr ?? ''}`, error: res.error?.message };
+}
+
+/** `npm` and `gh` are `.cmd` shims on Windows, and Node refuses to spawn those directly (EINVAL).
+ *  `node` has no shim -- it is `node.exe` -- so never route it through `shim()`: asking for `node.cmd`
+ *  fails with ENOENT and looks exactly like a failing test suite. */
+function shim(name) {
+  return process.platform === 'win32' ? `${name}.cmd` : name;
+}
+
+function git(root, args) {
+  try {
+    return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The version npm reports for a spec, or null when nothing is published under it.
+ *
+ * npm writes its own log lines to stderr and the VALUE to stdout, and this driver merges the two into
+ * one string, so "the last line" is an npm notice as often as it is the answer (measured: the
+ * already-published guard silently passed because of it). `--json` plus a regex over the whole output
+ * is order-independent.
+ * @param {Function} run
+ * @param {string} spec
+ */
+function npmVersion(run, spec) {
+  const res = run(shim('npm'), ['view', spec, 'version', '--json']);
+  const m = /"(\d+\.\d+\.\d+(?:[-+][^"]*)?)"/.exec(res.out ?? '');
+  return m ? m[1] : null;
+}
+
+/** The registry's shasum for a spec, or null: same interleaving problem, same fix. */
+function npmShasum(run, spec) {
+  const res = run(shim('npm'), ['view', spec, 'dist.shasum']);
+  const hits = String(res.out ?? '').match(/[0-9a-f]{40}/g);
+  return hits ? hits[hits.length - 1] : null;
+}
+
+/**
+ * Run the release. `--dry-run` (the default) performs the whole pre-flight and stops.
+ * @param {object} opts
+ * @param {string} opts.root
+ * @param {boolean} [opts.dryRun]  default true
+ * @param {string} [opts.access]   npm access, default `public`
+ * @param {boolean} [opts.skipTests]
+ * @param {string} [opts.repo]     `owner/name` for gh
+ * @param {(m: string) => void} [opts.log]
+ * @param {Function} [opts.run]    test seam
+ * @returns {{ ok: boolean, steps: Array<{step: string, status: string, detail?: string}>, problems: string[] }}
+ */
+export function runPublish(opts = {}) {
+  const root = opts.root ?? process.cwd();
+  const dryRun = opts.dryRun !== false;
+  const access = opts.access ?? 'public';
+  const log = typeof opts.log === 'function' ? opts.log : () => {};
+  const run = opts.run ?? defaultRun;
+  const steps = [];
+
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const version = pkg.version;
+  const tag = `${opts.tagPrefix ?? 'v'}${version}`;
+  log(`publishing ${pkg.name}@${version} (tag ${tag})${dryRun ? ' [dry-run]' : ''}`);
+
+  const head = git(root, ['rev-parse', 'HEAD']);
+  const branch = git(root, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const upstream = branch && branch !== 'HEAD' ? git(root, ['rev-parse', `origin/${branch}`]) : null;
+  const dirty = (git(root, ['status', '--porcelain']) ?? '') !== '';
+  steps.push({ step: 'commit', status: 'ok', detail: `${(head ?? '?').slice(0, 8)} dirty=${dirty}` });
+
+  const published = npmVersion(run, `${pkg.name}@${version}`) === version ? version : null;
+
+  const problems = [];
+  let exportDir = mkdtempSync(join(tmpdir(), 'codwen-publish-'));
+  try {
+    // Archive to a FILE: a tar stream cannot travel through a utf8 pipe without being corrupted.
+    // `core.autocrlf=false` because the system gitconfig is `true` and git archive re-applies it.
+    const archive = join(exportDir, 'src.tar');
+    const arch = run('git', ['-c', 'core.autocrlf=false', 'archive', '-o', archive, head ?? 'HEAD'], { spawn: { cwd: root } });
+    if (arch.code !== 0) problems.push(`git archive failed: ${arch.out.trim()}`);
+    const untar = run('tar', ['-xf', archive, '-C', exportDir]);
+    if (untar.code !== 0) problems.push(`tar extract failed: ${untar.out.trim()}`);
+    rmSync(archive, { force: true });
+    steps.push({ step: 'export', status: problems.length ? 'failed' : 'ok', detail: exportDir });
+
+    const testExit = opts.skipTests ? 0 : run(process.execPath, ['--test'], { spawn: { cwd: exportDir } }).code;
+    steps.push({ step: 'tests', status: testExit === 0 ? 'ok' : 'failed', detail: `exit ${testExit}` });
+
+    const validateExit = run(process.execPath, ['bin/codwen.mjs', 'validate'], { spawn: { cwd: exportDir } }).code;
+    steps.push({ step: 'validate', status: validateExit === 0 ? 'ok' : 'failed', detail: `exit ${validateExit}` });
+
+    const packRes = run(process.execPath, ['scripts/verify-pack.mjs'], { spawn: { cwd: exportDir } });
+    const packProblems =
+      packRes.code === 0
+        ? []
+        : [packRes.out
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => l.startsWith('verify-pack:') && !l.includes('FAILED'))
+            .map((l) => l.replace(/^verify-pack:\s*/, ''))
+            .join('; ') || 'verify-pack failed'];
+    steps.push({ step: 'pack', status: packRes.code === 0 ? 'ok' : 'failed', detail: packRes.code === 0 ? 'bin survives' : 'bin would be stripped' });
+
+    // Secrets: scan what npm would pack, read from the export. The export is NOT a git repository, so
+    // the file list has to come from the filesystem (`git ls-files` there prints "fatal: not a git
+    // repository" -- which split into one line and silently produced "0/1 file(s) scanned").
+    const listed = readdirSync(exportDir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => `${e.parentPath ?? e.path}${sep}${e.name}`)
+      .map((abs) => abs.slice(exportDir.length + 1).split(sep).join('/'))
+      .filter((rel) => !rel.startsWith('.git'));
+    const sizeOf = (rel) => {
+      try {
+        return statSync(join(exportDir, rel.split('/').join(sep))).size;
+      } catch {
+        return 0;
+      }
+    };
+    const scanned = scannableFiles(listed, sizeOf);
+    const entries = scanned.map((rel) => {
+      try {
+        return { path: rel, text: readFileSync(join(exportDir, rel.split('/').join(sep)), 'utf8') };
+      } catch {
+        return { path: rel };
+      }
+    });
+    const secrets = secretProblems(entries);
+    steps.push({ step: 'secrets', status: secrets.length ? 'failed' : 'ok', detail: `${entries.length}/${listed.length} file(s) scanned` });
+
+    problems.push(
+      ...preflightProblems({ dirty, head, upstream, publishedVersion: published, version, testExit, validateExit, packProblems, secretProblems: secrets }),
+    );
+
+    if (problems.length || dryRun) {
+      steps.push({ step: 'preflight', status: problems.length ? 'failed' : 'ok', detail: problems.length ? `${problems.length} problem(s)` : 'clean' });
+      for (const p of problems) log(`  ! ${p}`);
+      if (dirty) log('note: the working tree has uncommitted changes; they are NOT part of this release');
+      if (dryRun) log(problems.length ? 'dry-run: the release would be blocked' : 'dry-run: the release would go ahead');
+      return { ok: problems.length === 0, steps, problems };
+    }
+
+    // --- publish to npm, from the export, interactively (the owner may have to approve in a browser)
+    log(`publishing to npm (access ${access}); a browser approval, if asked for, is yours to give`);
+    const pub = run(shim('npm'), ['publish', '--access', access], { stdio: 'inherit', spawn: { cwd: exportDir } });
+    steps.push({ step: 'npm-publish', status: pub.code === 0 ? 'ok' : 'failed', detail: `exit ${pub.code}` });
+    if (pub.code !== 0) {
+      log('npm publish failed; no tag and no release were created, so re-running finishes the job');
+      return { ok: false, steps, problems: [`npm publish exited ${pub.code}`] };
+    }
+
+    // --- tag + release, both idempotent
+    if (!git(root, ['tag', '--list', tag])) {
+      git(root, ['tag', '-a', tag, '-m', `${pkg.name} ${version}`]);
+      git(root, ['push', 'origin', tag]);
+      steps.push({ step: 'tag', status: 'ok', detail: `${tag} created and pushed` });
+    } else {
+      steps.push({ step: 'tag', status: 'ok', detail: `${tag} already existed` });
+    }
+
+    const section = changelogSection(readFileSync(join(exportDir, 'CHANGELOG.md'), 'utf8'), version);
+    if (section) {
+      const notesFile = join(exportDir, '.release-notes.md');
+      writeFileSync(notesFile, `${section}\n`, 'utf8');
+      const repoArgs = opts.repo ? ['--repo', opts.repo] : [];
+      const has = run(shim('gh'), ['release', 'view', tag, ...repoArgs]);
+      if (has.code === 0) {
+        steps.push({ step: 'release', status: 'ok', detail: 'already existed' });
+      } else {
+        const created = run(shim('gh'), ['release', 'create', tag, '--title', `${pkg.name} ${tag}`, '--notes-file', notesFile, ...repoArgs]);
+        steps.push({ step: 'release', status: created.code === 0 ? 'ok' : 'failed', detail: created.code === 0 ? 'created' : created.out.trim().split(/\r?\n/).slice(0, 2).join(' ') });
+      }
+    } else {
+      steps.push({ step: 'release', status: 'skipped', detail: `no "## ${version}" section in CHANGELOG.md` });
+    }
+
+    // --- verify the registry carries THIS tarball (the replica lags, so poll briefly)
+    const local = run(shim('npm'), ['pack', '--silent'], { spawn: { cwd: exportDir } });
+    const tgz = (local.out ?? '').trim().split(/\r?\n/).filter(Boolean).pop();
+    const localShasum = tgz
+      ? execFileSync(
+          process.execPath,
+          ['-e', "const c=require('crypto'),f=require('fs');console.log(c.createHash('sha1').update(f.readFileSync(process.argv[1])).digest('hex'))", join(exportDir, tgz)],
+          { encoding: 'utf8' },
+        ).trim()
+      : null;
+    let remoteShasum = null;
+    for (let i = 0; i < 12 && !remoteShasum; i++) {
+      remoteShasum = npmShasum(run, `${pkg.name}@${version}`);
+      if (!remoteShasum) sleepMs(10_000);
+    }
+    const same = Boolean(remoteShasum && localShasum && remoteShasum === localShasum);
+    steps.push({ step: 'verify', status: same ? 'ok' : 'failed', detail: `remote ${remoteShasum ?? '?'} vs local ${localShasum ?? '?'}` });
+    return {
+      ok: same,
+      steps,
+      problems: same ? [] : ['the published shasum does not match the tarball that was gated'],
+    };
+  } finally {
+    rmSync(exportDir, { recursive: true, force: true });
+    exportDir = null;
+  }
+}

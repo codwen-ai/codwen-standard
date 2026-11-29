@@ -4,6 +4,38 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.4.0 - 2026-11-29
+
+### Added
+
+- `codwen publish`: the release driver. One clean **export** of HEAD goes through the whole pre-flight —
+  the tests, the catalog validation, the tarball/bin gate, a secret scan, and a version that must not
+  already be published — and only then does it publish to npm, create and push the tag, open the GitHub
+  release from the CHANGELOG section, and check the registry's `dist.shasum` against the tarball it
+  gated. A dry run by default; `--yes` performs it. The export is the point: `npm publish` packs the
+  WORKING TREE, so uncommitted work rides into the tarball.
+- `codwen issues --sync`: closes the issues whose facet passes now, so a fixed finding does not stay
+  open forever. It reads the facets' own statuses and never the severity floor — a below-floor facet is
+  still failing, and closing its issue would drop a real finding.
+- `codwen issues --dry-run --duplicates`: reads the open issues back and reports every facet whose
+  marker is filed twice, still writing nothing.
+- `scripts/verify-pack.mjs`: packs the tarball and refuses a `bin` entry npm would strip. `npm pack
+  --dry-run` warns about nothing, so this is the only pre-publish signal for the defect that nearly
+  shipped a package with no CLI.
+- CI for this repository (`.github/workflows/ci.yml`): the tests, the catalog validation and the tarball
+  gate on every push and pull request, with no install step, because the package has no dependencies.
+
+### Fixed
+
+- The reporter no longer abandons a run on one transient GitHub 5xx. Readable calls are retried with a
+  backoff, a failed create is re-checked before it is recorded (the response may have been lost after
+  GitHub accepted it), and a facet that still fails is reported per facet while the rest of the run
+  continues. Measured: a single `HTTP 504` ended a sweep after five of seven facets.
+- `npm view` output is parsed as JSON with a regex over the whole stream: npm's log lines share it, so
+  "the last line" was an npm notice as often as the answer, and the already-published guard passed
+  silently.
+- The consumer workflow template moved to actions v7.
+
 ## 1.3.1 - 2026-11-29
 
 ### Fixed
@@ -22,8 +54,8 @@ a time and is what a project pins in `codwen.standard.json`).
     (`--settle-ms`, default 8000 ms, `0` disables) and lists once more before creating anything;
   - an **end-of-run reconcile**: the run re-lists when it finishes and closes any issue that shares a
     facet marker with another, keeping the lowest number.
-  Live proof of the exact scenario (a create immediately followed by another create): before the fix it
-  produced two issues (#67 and #68), after it produces one (`updated #70`, no duplicate).
+    Live proof of the exact scenario (a create immediately followed by another create): before the fix it
+    produced two issues (#67 and #68), after it produces one (`updated #70`, no duplicate).
 
 ## 1.3.0 - 2026-11-29
 

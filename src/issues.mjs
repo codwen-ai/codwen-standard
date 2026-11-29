@@ -125,6 +125,35 @@ function runGh(args, env) {
 /** The live gh runner. Indirection only so a test can record argv instead of spawning (`setGhRunner`). */
 let ghRunner = runGh;
 
+/** A gh call that SETS a state can be repeated; one that APPENDS cannot (a lost response to a create
+ *  may still have created the issue, so retrying it is how a duplicate is born). */
+function isIdempotent(args) {
+  return !(args[0] === 'issue' && args[1] === 'create');
+}
+
+/** A failure worth retrying: GitHub's 5xx and the network flakes that appear under a burst. */
+function isTransient(res) {
+  return /(HTTP 5\d\d|504 Gateway|timed out|ETIMEDOUT|ECONNRESET|EAI_AGAIN|EPIPE|secondary rate limit)/i.test(
+    String(res?.error ?? ''),
+  );
+}
+
+/**
+ * Every gh call goes through here. A transient failure on an idempotent call is retried (twice, 500 ms
+ * then 1 s), because a sweep that aborts on one 504 across 17 repositories is useless: measured
+ * 2026-11-29, mmo's first sweep died exactly that way with `HTTP 504 ... api.github.com/graphql` after
+ * filing five of seven facets.
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} env
+ */
+function ghCall(args, env) {
+  for (let attempt = 1; ; attempt++) {
+    const res = ghRunner(args, env);
+    if (res.ok || !isIdempotent(args) || !isTransient(res) || attempt >= 3) return res;
+    sleeper(500 * attempt);
+  }
+}
+
 /**
  * Test seam: replace the gh runner for the duration of a test. The recorder receives the same argv
  * array the real runner would, so a test can pin ordering and flags without touching github.com or
@@ -149,7 +178,7 @@ export function setGhRunner(fn) {
 function ensureLabels(repo, names, env) {
   for (const name of names) {
     const color = name === BASE_LABEL ? '0e8a16' : 'ededed';
-    ghRunner(['label', 'create', name, '--repo', repo, '--force', '--color', color, '--description', 'codwen-standard conformance'], env);
+    ghCall(['label', 'create', name, '--repo', repo, '--force', '--color', color, '--description', 'codwen-standard conformance'], env);
   }
 }
 
@@ -197,7 +226,7 @@ export function setSleepFn(fn) {
  * @param {NodeJS.ProcessEnv} env
  */
 function listLabelled(repo, env) {
-  const res = ghRunner(
+  const res = ghCall(
     ['issue', 'list', '--repo', repo, '--label', BASE_LABEL, '--state', 'open', '--limit', '100', '--json', 'number,title,body'],
     env,
   );
@@ -269,12 +298,12 @@ function syncIssue(issue, repo, view, env) {
 
     const number = numberIn(view, issue.facet);
     if (number) {
-      const edit = ghRunner(['issue', 'edit', String(number), '--repo', repo, '--body-file', file], env);
+      const edit = ghCall(['issue', 'edit', String(number), '--repo', repo, '--body-file', file], env);
       return edit.ok ? { ok: true, action: 'updated', number } : edit;
     }
 
     ensureLabels(repo, issue.labels, env);
-    const create = ghRunner(
+    const create = ghCall(
       ['issue', 'create', '--repo', repo, '--title', issue.title, '--body-file', file, '--label', issue.labels.join(',')],
       env,
     );
@@ -314,7 +343,7 @@ function reconcileDuplicates(repo, env, log) {
   for (const { facet, numbers } of duplicateMarkers(res.list)) {
     const [keep, ...extras] = numbers;
     for (const extra of extras) {
-      const r = ghRunner(
+      const r = ghCall(
         [
           'issue',
           'close',
@@ -356,7 +385,7 @@ function closeResolved(repo, failingIds, env, log) {
   for (const issue of res.list) {
     const facet = facetIdInBody(issue?.body);
     if (!facet || failingIds.has(facet)) continue;
-    const r = ghRunner(
+    const r = ghCall(
       [
         'issue',
         'close',
@@ -461,11 +490,26 @@ export function emitIssues(report, opts = {}) {
   }
 
   const opened = [];
+  const errors = [];
   for (const issue of created) {
     const res = syncIssue(issue, repo, view.list, env);
-    if (!res.ok) return { dryRun: false, repo, created: opened, skipped, ok: false, error: res.error };
-    opened.push(issue);
-    log(`${res.action} #${res.number ?? '?'} ${issue.title}`);
+    if (res.ok) {
+      opened.push(issue);
+      log(`${res.action} #${res.number ?? '?'} ${issue.title}`);
+      continue;
+    }
+    // A failed create is AMBIGUOUS: GitHub may have accepted it and the response been lost. Look once
+    // more before recording a failure, then keep going -- one flaky facet must not abandon the rest of
+    // a sweep (measured 2026-11-29: a single 504 ended mmo's run after five of seven facets).
+    const again = listLabelled(repo, env);
+    const found = again.ok ? numberIn(again.list, issue.facet) : null;
+    if (found !== null) {
+      opened.push(issue);
+      log(`created #${found} ${issue.title} (the first response was lost)`);
+      continue;
+    }
+    errors.push({ facet: issue.facet, error: res.error });
+    log(`! ${issue.facet}: ${res.error}`);
   }
 
   const closed = created.length ? reconcileDuplicates(repo, env, log) : [];
@@ -474,5 +518,15 @@ export function emitIssues(report, opts = {}) {
     .filter(Boolean)
     .join(', ');
   log(`${opened.length} issue(s) opened or refreshed in ${repo}${tail ? `, ${tail}` : ''}`);
-  return { dryRun: false, repo, created: opened, skipped, ok: true, closed, ...(sync ? { resolved } : {}) };
+  if (errors.length) log(`! ${errors.length} facet(s) could not be filed`);
+  return {
+    dryRun: false,
+    repo,
+    created: opened,
+    skipped,
+    ok: errors.length === 0,
+    ...(errors.length ? { errors } : {}),
+    closed,
+    ...(sync ? { resolved } : {}),
+  };
 }
