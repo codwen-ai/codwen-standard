@@ -49,17 +49,7 @@
     },
     {
       "id": "remote-cache",
-      "type": "text-match",
-      "globs": [
-        "turbo.json",
-        "turbo.jsonc",
-        "nx.json",
-        "package.json",
-        ".github/workflows/*.yml",
-        ".github/workflows/*.yaml"
-      ],
-      "pattern": "(remoteCache|remote-cache|TURBO_TOKEN|TURBO_TEAM|nx-cloud|NX_CLOUD|actions/cache)",
-      "mode": "any",
+      "type": "cache-configured",
       "message": "the build/test results are not cached remotely",
       "fix": "enable a remote build cache (Turborepo remote cache, Nx Cloud, or actions/cache): the dominant CI saving, often 60-80% of pipeline time",
       "level": "recommended"

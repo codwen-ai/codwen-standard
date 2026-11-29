@@ -39,6 +39,47 @@ async function fixture() {
   return { root, glob, ctx: { root, glob } };
 }
 
+/** Build a fixture with a turbo.json and one workflow file, then run the cache check. */
+async function cacheFixture(workflow) {
+  const root = mkroot('codwen-cache-');
+  write(root, 'turbo.json', '{}\n');
+  write(root, '.github/workflows/ci.yml', workflow);
+  const files = await buildFileList(root);
+  const glob = createGlobber(root, { files });
+  return runCheck({ id: 'c', type: 'cache-configured', message: 'no remote cache' }, { root, glob });
+}
+
+test('cache-configured: actions/cache or TURBO_TOKEN is a pass', async () => {
+  assert.equal((await cacheFixture('steps:\n  - uses: actions/cache@v4\n')).status, 'pass');
+  assert.equal((await cacheFixture('env:\n  TURBO_TOKEN: ${{ secrets.X }}\n')).status, 'pass');
+});
+
+test('cache-configured: a reusable workflow is info, never a failure', async () => {
+  // The money shape: the cache lives inside `uses: org/repo/.github/workflows/node-ci.yml`, which this
+  // repo's tree cannot see. Reporting that as a failure is a lie, so it is `info`.
+  const res = await cacheFixture('jobs:\n  node:\n    uses: dragos-catalin/workflows/.github/workflows/node-ci.yml@v1\n');
+  assert.equal(res.status, 'info');
+  assert.match(res.message, /reusable workflow/i);
+});
+
+test('cache-configured: a deliberate cold-run opt-out is info, never a failure', async () => {
+  // The caelia shape: `CAELIA_VERIFY_NO_CACHE: '1'` means the owner wants a cold run on purpose.
+  const res = await cacheFixture('env:\n  CAELIA_VERIFY_NO_CACHE: "1"\n');
+  assert.equal(res.status, 'info');
+  assert.match(res.message, /deliberate cold-run/i);
+});
+
+test('cache-configured: no pipeline at all is info, and a pipeline with no cache is a failure', async () => {
+  const bare = mkroot('codwen-nocache-');
+  write(bare, 'package.json', '{}\n');
+  const files = await buildFileList(bare);
+  const glob = createGlobber(bare, { files });
+  const res = await runCheck({ id: 'c', type: 'cache-configured', message: 'no remote cache' }, { root: bare, glob });
+  assert.equal(res.status, 'info', 'a repo with no turbo/nx has nothing to cache remotely');
+
+  assert.equal((await cacheFixture('steps:\n  - run: pnpm build\n')).status, 'fail', 'a turbo pipeline with no cache is a real failure');
+});
+
 test('file-exists: anyOf passes when any listed path is present', async () => {
   // Mutation: requiring ALL anyOf entries (instead of any) makes this fail.
   const { ctx } = await fixture();

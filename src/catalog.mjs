@@ -52,6 +52,7 @@ export function validateCatalog(catalog) {
     'text-match',
     'hook-scoped',
     'hook-timing',
+    'cache-configured',
     'dep-present',
     'script-present',
     'manifest-field',

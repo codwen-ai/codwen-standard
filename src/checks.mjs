@@ -188,6 +188,38 @@ export async function runCheck(check, ctx) {
       };
     }
 
+    case 'cache-configured': {
+      // A glob+regex `text-match` cannot see the real mechanism, and on five repositories here it
+      // reported a failure on a repo that was correct: the cache lived in a REUSABLE workflow
+      // (`uses: org/repo/.github/workflows/x.yml`), or a deliberate cold-run was configured
+      // (`*_NO_CACHE=1`), or the repo builds nothing that caches (no turbo/nx). All three become
+      // `info` here, so only a genuine absence is a failure.
+      const cacheRe = /(actions\/cache|TURBO_TOKEN|TURBO_TEAM|TURBO_API|remoteCache|remote-cache|nx-cloud|NX_CLOUD|Swatinem\/rust-cache|rust-cache)/;
+      const reusableRe = /uses:\s+[\w.-]+\/[\w.-]+\/\.github\/workflows\//;
+      const optOutRe = /\b[A-Z_]*NO_?CACHE[A-Z_]*\s*[:=]\s*['"]?1/;
+      const files = search('.github/workflows/*');
+      const texts = files.map((f) => ({ f, text: reader.text(f) ?? '' })).filter((t) => t.text);
+      const hit = texts.filter((t) => cacheRe.test(t.text)).map((t) => t.f);
+      if (hit.length) return { status: PASS, evidence: hit.slice(0, 5) };
+      const reusable = texts.filter((t) => reusableRe.test(t.text)).map((t) => t.f);
+      if (reusable.length) {
+        return {
+          status: 'info',
+          message: 'no cache in this repo, but a reusable workflow is referenced and may carry it',
+          evidence: reusable.slice(0, 3),
+        };
+      }
+      const optOut = texts.filter((t) => optOutRe.test(t.text)).map((t) => t.f);
+      if (optOut.length) {
+        return { status: 'info', message: 'a deliberate cold-run is configured; a cache is intentionally not used', evidence: optOut.slice(0, 3) };
+      }
+      const builds = search('turbo.json').concat(search('turbo.jsonc'), search('nx.json'));
+      if (!builds.length) {
+        return { status: 'info', message: 'no turbo/nx pipeline; there is no build output to cache remotely' };
+      }
+      return { status: FAIL, message: check.message, evidence: files.slice(0, 5) };
+    }
+
     case 'hook-timing': {
       // Timing evidence usually lives where the hook lives (HIDE prints `elapsed` from
       // `.husky/pre-commit`), which the glob-only scan could not see because the file is not under the

@@ -6,22 +6,28 @@ is a lever that is missing, and the program ticks them one measured change at a 
 
 ## What the snapshot says
 
-| repo         | failing levers                                                   |
-| ------------ | ---------------------------------------------------------------- |
-| codai        | `slowest-gate-budget` (attestation)                              |
-| brivio       | `slowest-gate-budget` (attestation)                              |
-| vitals       | `slowest-gate-budget` (attestation)                              |
-| titi         | `slowest-gate-budget` (attestation)                              |
-| axiom        | `slowest-gate-budget` (attestation)                              |
-| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget`                 |
-| mmo          | `parallel-hooks-or-gates`, `slowest-gate-budget`                 |
-| HIDE         | `parallel-hooks-or-gates`, `slowest-gate-budget`                 |
-| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget`                 |
-| dashy        | `parallel-hooks-or-gates`, `remote-cache`, `slowest-gate-budget` |
-| money        | `remote-cache`, `slowest-gate-budget`                            |
-| caelia       | `remote-cache`, `slowest-gate-budget`                            |
-| afti         | `remote-cache`, `slowest-gate-budget`                            |
-| workspace-ai | `remote-cache`, `gate-timings-recorded`, `slowest-gate-budget`   |
+| repo         | failing levers                                 |
+| ------------ | ---------------------------------------------- |
+| codai        | `slowest-gate-budget` (attestation)            |
+| brivio       | `slowest-gate-budget` (attestation)            |
+| vitals       | `slowest-gate-budget` (attestation)            |
+| titi         | `slowest-gate-budget` (attestation)            |
+| axiom        | `slowest-gate-budget` (attestation)            |
+| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget` |
+| mmo          | `parallel-hooks-or-gates`, `slowest-gate-budget` |
+| HIDE         | `parallel-hooks-or-gates`, `slowest-gate-budget` |
+| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget` |
+| dashy        | `parallel-hooks-or-gates`, `slowest-gate-budget` |
+| money        | `slowest-gate-budget`                          |
+| caelia       | `slowest-gate-budget`                          |
+| afti         | `slowest-gate-budget`                          |
+| workspace-ai | `gate-timings-recorded`, `slowest-gate-budget` |
+
+`remote-cache`, `hooks-scoped-to-staged` and `parallel-hooks-or-gates` are **not** naive glob+regex
+checks any more: a global scan cannot see a cache inside a reusable workflow, a staged scope inside a
+delegate script, or the difference between "runs serially" and "does no file work". Those cases now
+report `info` instead of a false failure — the second round of fixes, after the same class of bug in the
+hook resolver (see the header of `src/hooks.mjs` and `src/checks.mjs`).
 
 `slowest-gate-budget` is a `manual-attest`: it fails until the repo states the budget for its slowest
 gate. That is a documentation line, not a missing lever — it is the one item every repo shares.
@@ -56,6 +62,20 @@ it is whether `gate:knip` needs to run on a PR that cannot change the dependency
   exactly the condition the cache step addresses — but a job that fails in the first task cannot show a
   cache win. Filed as **notai#10** with `file:line` for each error rather than fixed blind here: the
   purity fixes change render behaviour and the repository offers no green signal to verify against.
+
+- **afti** — same missing Turbo cache; `actions/cache` added to both the `checks` and `build` jobs
+   (commit `fd10996`, **local only**). `pnpm typecheck` in the pre-push hook fails on
+   `@afti/observability: src/index.ts(1,35): error TS2307: Cannot find module 'pino'` — a pre-existing
+   repository failure (that package's declared dependency is missing from the tree), unrelated to a
+   `ci.yml` change. The push is refused, so the commit stays local and is reported rather than forced
+   with `--no-verify`.
+
+- **money / caelia / workspace-ai** — no change, because the snapshot was wrong, not the repo:
+   money's cache lives in the reusable workflow `dragos-catalin/workflows/.github/workflows/node-ci.yml`
+   (it takes a `TURBO_TOKEN` secret and runs tasks through turbo — verified by fetching it); caelia
+   deliberately sets `CAELIA_VERIFY_NO_CACHE: '1'` ("CI is always a cold, complete run — the local step
+   cache must never mask a failure", `tool/verify.ps1:18`); workspace-ai has no turbo/nx pipeline at all.
+   All three now report `info`, not `fail`.
 
 ## Open (the program, one measured change at a time)
 
