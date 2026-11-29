@@ -26,12 +26,28 @@ const SECRET_PATTERNS = [
   [/\bnpm_[A-Za-z0-9]{36}\b/, 'an npm automation token'],
 ];
 
-/** Files whose PRESENCE in a published tarball is itself the problem. */
-const FORBIDDEN_FILE = /(^|\/)(\.env(\..+)?|\.npmrc|\.netrc|id_rsa|id_ed25519)$/i;
+/** Files whose PRESENCE in a published tarball is itself the problem. Never a `.env.example`: that is
+ *  the documented way to show which variables exist, and the house rule is that it carries names only. */
+const NOT_A_FILE_TO_PUBLISH = /(^|\/)(\.npmrc|\.netrc|id_rsa|id_ed25519)$/i;
+const ENV_FILE = /(^|\/)\.env(\.[^.]+)*$/i;
+const ENV_TEMPLATE = /\.(example|sample|template)$/i;
+
+/** @param {string} p @returns {boolean} */
+function isForbiddenFile(p) {
+  return NOT_A_FILE_TO_PUBLISH.test(p) || (ENV_FILE.test(p) && !ENV_TEMPLATE.test(p));
+}
 
 /** Text a secret could hide in. A tarball is scanned with a cap, so a large repo cannot stall a release. */
 const SCANNABLE = /\.(mjs|cjs|js|jsx|ts|tsx|json|jsonc|yml|yaml|md|txt|sh|ps1|psm1|py|toml|ini|cfg|conf|properties|xml|html|css)$/i;
 const MAX_SCAN_BYTES = 512 * 1024;
+
+/**
+ * A test file or a fixture is excluded from the CONTENT scan: its "key" is fake by definition, and a
+ * gate that blocks a release on its own fixtures is a gate the first user disables (measured the hard
+ * way: this package's own secret-scan test stopped its 1.4.0 release with two findings). A credentials
+ * FILE is still refused everywhere -- that rule is about presence, not content.
+ */
+const TEST_PATH = /(^|\/)(test|tests|__tests__|__mocks__|fixtures?|e2e)\/|\.(test|spec)\./i;
 
 /** A synchronous pause. Node allows `Atomics.wait` on the main thread, unlike a browser. */
 function sleepMs(ms) {
@@ -48,7 +64,7 @@ export function secretProblems(entries) {
   const problems = [];
   for (const entry of entries) {
     const p = String(entry?.path ?? '');
-    if (FORBIDDEN_FILE.test(p)) {
+    if (isForbiddenFile(p)) {
       problems.push(`${p}: a credentials file must never be published`);
       continue;
     }
@@ -64,7 +80,13 @@ export function secretProblems(entries) {
 
 /** The file list that will actually be scanned: only files a secret could hide in, under the cap. */
 export function scannableFiles(files, sizeOf) {
-  return files.filter((f) => SCANNABLE.test(f) && !FORBIDDEN_FILE.test(f) && (sizeOf?.(f) ?? 0) <= MAX_SCAN_BYTES);
+  return files.filter((f) => {
+    // A credentials file is judged by its NAME, everywhere and whatever its extension -- this must come
+    // first: filtering it here meant `secretProblems` never saw it, so the presence rule was dead code.
+    if (isForbiddenFile(f)) return true;
+    if (TEST_PATH.test(f)) return false;
+    return SCANNABLE.test(f) && (sizeOf?.(f) ?? 0) <= MAX_SCAN_BYTES;
+  });
 }
 
 /**

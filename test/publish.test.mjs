@@ -21,6 +21,16 @@ test('a credentials FILE is refused even when its content looks harmless', () =>
   assert.match(problems[0], /credentials file/);
 });
 
+test('an .env EXAMPLE is publishable: it is how a project documents its variables', () => {
+  // Found by dogfooding: the 1.4.0 release was blocked by this package's own templates/.env.example.
+  for (const p of ['templates/.env.example', '.env.sample', 'docs/.env.template']) {
+    assert.deepEqual(secretProblems([{ path: p, text: 'API_URL=replace-me' }]), [], `${p} must be publishable`);
+  }
+  for (const p of ['.env', '.env.local', 'apps/web/.env.production']) {
+    assert.match(secretProblems([{ path: p, text: 'x=1' }])[0], /credentials file/, `${p} must be refused`);
+  }
+});
+
 test('a private key block is refused', () => {
   const problems = secretProblems([{ path: 'key.pem.txt', text: '-----BEGIN RSA PRIVATE KEY-----\nMIIE' }]);
   assert.match(problems[0], /private key block/);
@@ -29,7 +39,17 @@ test('a private key block is refused', () => {
 test('only text a secret could hide in is scanned, under the size cap', () => {
   const files = ['src/a.mjs', 'assets/logo.png', '.env', 'big.md'];
   const sizes = { 'src/a.mjs': 100, 'assets/logo.png': 100, '.env': 10, 'big.md': 900 * 1024 };
-  assert.deepEqual(scannableFiles(files, (f) => sizes[f]), ['src/a.mjs']);
+  // `.env` is kept: the presence rule is checked in secretProblems, so dropping it here would hide it.
+  assert.deepEqual(scannableFiles(files, (f) => sizes[f]), ['src/a.mjs', '.env']);
+});
+
+test('test files and fixtures are not content-scanned, but a credentials file still is', () => {
+  // This package's own secret-scan test stopped its 1.4.0 release with two findings on fixtures. A
+  // gate that blocks on its own fixtures gets disabled; the presence rule stays absolute.
+  const files = ['test/publish.test.mjs', 'src/x.spec.js', 'fixtures/key.json', 'src/real.mjs', 'test/.env'];
+  assert.deepEqual(scannableFiles(files, () => 10), ['src/real.mjs', 'test/.env']);
+  const problems = secretProblems([{ path: 'test/.env', text: 'harmless=1' }]);
+  assert.match(problems[0], /credentials file/);
 });
 
 test('a pushed HEAD at an unpublished version with every gate green is releasable', () => {
