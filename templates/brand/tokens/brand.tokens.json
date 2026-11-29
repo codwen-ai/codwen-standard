@@ -1,0 +1,60 @@
+{
+  "$description": "Brand colour tokens (DTCG 2025.10). REPLACE THE HUES with your own and keep the structure: authored in OKLCH, an sRGB hex fallback computed in gamut, ink/paper for the icon plate and the two canvases. Run the contrast gate over brand/contrast-pairs.json after any change - a token that fails WCAG 2.2 AA is fixed, never the gate.",
+  "color": {
+    "mark": {
+      "primary": {
+        "$type": "color",
+        "$value": { "components": [0.5, 0.1, 212], "hex": "#017080" },
+        "$description": "The main hue: default UI accent and the first part of the mark."
+      },
+      "accent": {
+        "$type": "color",
+        "$value": { "components": [0.8, 0.15, 88], "hex": "#e6b731" },
+        "$description": "Second signal colour."
+      },
+      "alert": {
+        "$type": "color",
+        "$value": { "components": [0.6, 0.2, 28], "hex": "#de3d34" },
+        "$description": "Third signal colour. Never the only carrier of an error: pair it with an icon and text."
+      },
+      "primary-on-dark": {
+        "$type": "color",
+        "$value": { "components": [0.68, 0.11, 208], "hex": "#23abbc" }
+      },
+      "accent-on-dark": {
+        "$type": "color",
+        "$value": { "components": [0.83, 0.15, 88], "hex": "#f0c13e" }
+      },
+      "alert-on-dark": {
+        "$type": "color",
+        "$value": { "components": [0.66, 0.2, 30], "hex": "#f45340" }
+      },
+      "ink": {
+        "$type": "color",
+        "$value": { "components": [0.177, 0.009, 264], "hex": "#0f1115" },
+        "$description": "The dark canvas and the icon plate."
+      },
+      "paper": {
+        "$type": "color",
+        "$value": { "components": [0.979, 0.003, 265], "hex": "#f7f8fa" },
+        "$description": "The light canvas."
+      }
+    }
+  },
+  "duration": {
+    "$type": "duration",
+    "logo": {
+      "intro": { "$value": { "value": 900, "unit": "ms" } },
+      "stagger": { "$value": { "value": 120, "unit": "ms" } },
+      "thinking": { "$value": { "value": 1800, "unit": "ms" } },
+      "success": { "$value": { "value": 420, "unit": "ms" } },
+      "error": { "$value": { "value": 200, "unit": "ms" } },
+      "hover": { "$value": { "value": 160, "unit": "ms" } },
+      "morph": { "$value": { "value": 380, "unit": "ms" } }
+    }
+  },
+  "cubicBezier": {
+    "$type": "cubicBezier",
+    "logo": { "$value": [0.22, 1, 0.36, 1], "$description": "The brand curve: what the intro settles on." }
+  }
+}

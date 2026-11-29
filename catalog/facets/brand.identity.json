@@ -24,6 +24,11 @@
     "**/icon*.png",
     "**/logo*",
     "**/brand/**",
+    "**/BRAND.md",
+    "brand/tokens/**",
+    "brand/logo/**",
+    "brand/motion/**",
+    "brand/templates/**",
     "**/manifest.webmanifest",
     "**/manifest.json",
     "brand/**"
@@ -129,6 +134,14 @@
       "level": "core"
     },
     {
+      "id": "brand-manifest",
+      "type": "file-exists",
+      "anyOf": ["brand/brand.json", "**/brand.json", "brand/brand.yaml"],
+      "message": "the brand pack has no manifest (version, owner, tokens, outputs, gates)",
+      "fix": "add brand/brand.json naming the version, the owner, the token sources, the output folders and the gates — it is what a second repo reads to reuse the pack",
+      "level": "recommended"
+    },
+    {
       "id": "design-tokens",
       "type": "file-exists",
       "anyOf": [
@@ -204,7 +217,54 @@
       "message": "the mark has no motion specification (intro, working, success, error, reduced motion)",
       "fix": "specify the mark's states from one source with a reduced-motion fallback, and make the static mark equal the final frame of every state",
       "level": "advanced"
+    },
+    {
+      "id": "brand-tokens-type",
+      "type": "file-exists",
+      "anyOf": [
+        "brand/tokens/typography.tokens.json",
+        "**/tokens/typography*.json",
+        "**/type-scale*"
+      ],
+      "message": "the type scale lives only in prose (sizes, line heights and tracking are not tokens)",
+      "fix": "tokenise the type scale and generate the custom properties from it, so a surface cannot retype a size",
+      "level": "recommended"
+    },
+    {
+      "id": "brand-tokens-motion",
+      "type": "file-exists",
+      "anyOf": [
+        "brand/tokens/motion.tokens.json",
+        "**/tokens/motion*.json",
+        "**/motion.tokens.*"
+      ],
+      "message": "the motion has no tokens (durations and easings are retyped per component)",
+      "fix": "tokenise the durations, the easings and the reduced-motion contract; a bespoke duration inside a component is a drift bug",
+      "level": "recommended"
     }
   ],
-  "scaffold": []
+  "scaffold": [
+    { "id": "brand-manifest", "template": "brand/brand.json", "to": "brand/brand.json" },
+    { "id": "brand-guidelines", "template": "brand/BRAND.md", "to": "brand/BRAND.md" },
+    {
+      "id": "brand-guidelines",
+      "template": "brand/logo/README.md",
+      "to": "brand/logo/README.md"
+    },
+    {
+      "id": "design-tokens",
+      "template": "brand/tokens/brand.tokens.json",
+      "to": "brand/tokens/brand.tokens.json"
+    },
+    {
+      "id": "brand-tokens-type",
+      "template": "brand/tokens/typography.tokens.json",
+      "to": "brand/tokens/typography.tokens.json"
+    },
+    {
+      "id": "brand-tokens-motion",
+      "template": "brand/tokens/motion.tokens.json",
+      "to": "brand/tokens/motion.tokens.json"
+    }
+  ]
 }

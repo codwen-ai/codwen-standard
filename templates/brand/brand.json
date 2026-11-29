@@ -1,0 +1,45 @@
+{
+  "name": "<project>",
+  "version": "0.1.0",
+  "owner": "<owner>",
+  "writtenAs": "<project>",
+  "displayName": "<Project>",
+  "domain": "<project>.example",
+  "locales": ["en"],
+  "tokens": {
+    "format": "dtcg-2025.10",
+    "sources": [
+      "tokens/brand.tokens.json",
+      "tokens/typography.tokens.json",
+      "tokens/motion.tokens.json"
+    ],
+    "contrastPairs": "contrast-pairs.json",
+    "note": "contrast-pairs.json is COMMITTED (generated into dist/ as well) so the gate and a reusing repo read the pack, not a gitignored build output."
+  },
+  "outputs": {
+    "logo": "dist/logo/",
+    "masters": "logo/ (COMMITTED — the reusable SVG masters; see logo/README.md)",
+    "css": "dist/css/tokens.css",
+    "typography": "dist/css/typography.css",
+    "motion": "dist/css/motion.css",
+    "templates": "dist/templates/"
+  },
+  "platforms": ["web"],
+  "placements": {
+    "note": "WHICH form at WHICH size for WHICH placement — the machine-readable half of BRAND.md § Logo placement. `minPx` is the smallest a placement may use; below it you step DOWN the form rather than scale.",
+    "rows": [
+      { "placement": "browser favicon", "form": "symbol-16-pixel", "minPx": 16, "clearSpace": "n/a" },
+      { "placement": "app icon (any OS)", "form": "appIcon (plate + symbol)", "minPx": 16, "clearSpace": "in the plate margin" },
+      { "placement": "app header / nav", "form": "lockup-horizontal", "minPx": 72, "clearSpace": "0.25 mark heights" },
+      { "placement": "README / docs header", "form": "lockup-horizontal", "minPx": 24, "clearSpace": "0.25 mark heights" },
+      { "placement": "OG / social card", "form": "lockup-horizontal", "minPx": 40, "clearSpace": "0.25 mark heights" },
+      { "placement": "avatar / app tile", "form": "lockup-stacked", "minPx": 32, "clearSpace": "0.25 mark heights" },
+      { "placement": "print, one colour", "form": "mono/symbol-black|white", "minPx": 6, "unit": "mm", "clearSpace": "0.25 mark heights" }
+    ]
+  },
+  "gates": {
+    "drift": "node brand/scripts/build.mjs --check",
+    "contrast": "node ~/.claude/skills/brand-system/scripts/contrast-gate.mjs brand/contrast-pairs.json",
+    "glyphs": "python ~/.claude/skills/brand-system/scripts/check-glyphs.py --union <fonts>"
+  }
+}

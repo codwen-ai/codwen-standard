@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import { emitIssues, setGhRunner } from '../src/issues.mjs';
+import { emitIssues, facetMarker, setGhRunner } from '../src/issues.mjs';
 
 /** A minimal report: one failing facet with two failing checks, one passing facet. */
 function sampleReport() {
@@ -115,4 +115,81 @@ test('labels are created before the issue, because gh refuses an unknown --label
   } finally {
     setGhRunner(prev);
   }
+});
+
+test('the facet lookup does not go through the search index', () => {
+  // Pinned because `gh issue list --search` is served from an eventually-consistent index: on
+  // 2026-11-29 that produced two byte-identical issues in mmo, three minutes apart -- the second run
+  // simply could not see the first. The plain list endpoint is immediately consistent.
+  const calls = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') return { ok: true, stdout: '[]' };
+    if (args[0] === 'issue' && args[1] === 'create') return { ok: true, stdout: 'https://github.com/o/r/issues/7\n' };
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo' });
+    assert.equal(res.ok, true, res.error ?? '');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(calls.some((c) => c.includes('--search')), false, 'the lookup must not use the search index');
+  const listCall = calls.find((c) => c.startsWith('issue list'));
+  assert.ok(listCall, 'the lookup must list the labelled open issues');
+  assert.ok(listCall.includes('--label codwen-standard'), 'the list must be scoped to the house label');
+  assert.ok(listCall.includes('body'), 'the body must be fetched so the marker can be matched client-side');
+});
+
+test('an existing issue carrying the facet marker is refreshed, never duplicated', () => {
+  const body = `stale body\n\n${facetMarker('sec-headers')}\n`;
+  const calls = [];
+  const logs = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      return { ok: true, stdout: JSON.stringify([{ number: 42, title: 'old title', body }]) };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo', log: (m) => logs.push(m) });
+    assert.equal(res.ok, true, res.error ?? '');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(calls.some((c) => c.startsWith('issue create')), false, 'a marker match must not open a second issue');
+  const edit = calls.find((c) => c.startsWith('issue edit'));
+  assert.ok(edit, 'the existing issue must be refreshed');
+  assert.ok(edit.startsWith('issue edit 42 '), `the edit must target #42, got: ${edit}`);
+  assert.ok(
+    logs.some((m) => m.startsWith('updated #42')),
+    `the log must name the refreshed issue, got: ${logs.join(' | ')}`,
+  );
+});
+
+test('a foreign issue with the house label but no marker is not clobbered', () => {
+  const calls = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      return { ok: true, stdout: JSON.stringify([{ number: 7, title: 'someone else', body: 'no marker here' }]) };
+    }
+    if (args[0] === 'issue' && args[1] === 'create') return { ok: true, stdout: 'https://github.com/o/r/issues/9\n' };
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo' });
+    assert.equal(res.ok, true, res.error ?? '');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.equal(calls.some((c) => c.startsWith('issue edit')), false, 'an issue without the marker must not be edited');
+  assert.ok(calls.some((c) => c.startsWith('issue create')), 'a new issue must be opened instead');
+});
+
+test('the emitted body and the lookup share one marker definition', () => {
+  const rendered = emitIssues(sampleReport()).created[0].body;
+  assert.ok(rendered.includes(facetMarker('sec-headers')), 'the body must carry the exported marker');
+  assert.equal(facetMarker('x'), '<!-- codwen-standard:facet=x -->');
 });

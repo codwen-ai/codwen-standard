@@ -96,7 +96,7 @@ function issueBody(facet, checks) {
     lines.push(`**Agent:** ${cell(instruction)}`);
   }
   lines.push('');
-  lines.push(`<!-- ${BASE_LABEL}:facet=${facet.id} -->`);
+  lines.push(facetMarker(facet.id));
   return `${lines.join('\n')}\n`;
 }
 
@@ -153,10 +153,26 @@ function ensureLabels(repo, names, env) {
   }
 }
 
-/** Find the open issue already carrying this facet's marker, if any. */
+/** The idempotence marker a facet's issue body ends with. */
+export function facetMarker(facetId) {
+  return `<!-- ${BASE_LABEL}:facet=${facetId} -->`;
+}
+
+/**
+ * Find the open issue already carrying this facet's marker, if any.
+ *
+ * Deliberately NOT `gh issue list --search`: that endpoint is served from an eventually-consistent
+ * search index, so an issue this tool created a couple of minutes earlier is simply absent from it
+ * and the next run opens a DUPLICATE (measured 2026-11-29 in mmo: two byte-identical issues three
+ * minutes apart). The plain list endpoint is immediately consistent, so the marker is matched
+ * client-side instead of server-side.
+ * @param {string} repo      `owner/name`
+ * @param {string} facetId
+ * @param {NodeJS.ProcessEnv} env
+ */
 function findExisting(repo, facetId, env) {
   const res = ghRunner(
-    ['issue', 'list', '--repo', repo, '--label', BASE_LABEL, '--state', 'open', '--search', `${BASE_LABEL}:facet=${facetId} in:body`, '--json', 'number,title'],
+    ['issue', 'list', '--repo', repo, '--label', BASE_LABEL, '--state', 'open', '--limit', '100', '--json', 'number,title,body'],
     env,
   );
   if (!res.ok) return res;
@@ -166,8 +182,10 @@ function findExisting(repo, facetId, env) {
   } catch {
     return { ok: false, error: 'could not parse gh issue list output' };
   }
-  const number = Array.isArray(list) && list.length ? list[0].number : null;
-  return { ok: true, number };
+  if (!Array.isArray(list)) return { ok: false, error: 'unexpected gh issue list output' };
+  const marker = facetMarker(facetId);
+  const hit = list.find((issue) => typeof issue?.body === 'string' && issue.body.includes(marker));
+  return { ok: true, number: hit ? hit.number : null };
 }
 
 /** gh issue create prints the issue URL; take the trailing number, best-effort. */
