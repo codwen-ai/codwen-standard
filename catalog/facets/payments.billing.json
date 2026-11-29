@@ -1,0 +1,86 @@
+{
+  "id": "payments.billing",
+  "title": "Payments and billing",
+  "version": "1.0.0",
+  "summary": "If money moves, the plan model is declared, the payment provider is named, webhooks are verified and idempotent, entitlements are checked on the server, and refunds, tax and dunning have a defined path.",
+  "why": "Billing bugs are the ones users notice immediately and dispute. An unverified webhook, a double-charged retry or a client-side paywall are all avoidable, and each is a line you can check.",
+  "severity": "critical",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["product", "app", "site", "service"], "surfaces": ["web", "service", "desktop", "android", "ios"] },
+  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/billing/**", "**/stripe/**", "codwen.platform.json"],
+  "docs": [
+    { "title": "Stripe webhooks", "url": "https://docs.stripe.com/webhooks" },
+    { "title": "Billing", "url": "https://standard.codwen.com/facets/payments.billing" }
+  ],
+  "agent": {
+    "instruction": "Never trust the client about what was paid for. Verify every webhook signature, make every handler idempotent by event id, and gate features on a server-side entitlement read.",
+    "recipe": "A plan/price source of truth (prices in the provider, ids in config), a verified+idempotent webhook endpoint, a server-side entitlement check, and a dunning/refund path."
+  },
+  "checks": [
+    {
+      "id": "provider",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/package.json"],
+      "pattern": "(stripe|paddle|lemonsqueezy|revenuecat|@stripe/|billing-|invoic)",
+      "mode": "any",
+      "message": "no payment/billing provider found",
+      "fix": "name the provider and keep its SDK version pinned; do not hand-roll card handling",
+      "level": "core"
+    },
+    {
+      "id": "webhook-signature",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(constructEvent|verifySignature|verifyWebhook|webhook.*secret|stripe-signature|WebhookSignature)",
+      "mode": "any",
+      "message": "webhook signature verification not found",
+      "fix": "verify every webhook signature against the endpoint secret before acting on it",
+      "level": "core"
+    },
+    {
+      "id": "webhook-idempotent",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(event\\.id|idempotenc|processed_event|alreadyProcessed|ON CONFLICT|dedupe)",
+      "mode": "any",
+      "message": "webhook handling does not look idempotent",
+      "fix": "record processed event ids and ignore a repeat, so a retried webhook cannot double-charge or double-grant",
+      "level": "recommended"
+    },
+    {
+      "id": "entitlements-server-side",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(entitlement|planFromDb|hasActiveSubscription|isPro|checkQuota|canUse|featureGate)",
+      "mode": "any",
+      "message": "no server-side entitlement check found",
+      "fix": "gate features on a server-side read of the subscription state; a hidden button is not a paywall",
+      "level": "core"
+    },
+    {
+      "id": "plan-model",
+      "type": "manual-attest",
+      "key": "payments.plan-model",
+      "message": "no record of the plan, price and entitlement model",
+      "fix": "attest the plans, where prices live (the provider is the source of truth), and how an entitlement maps to a feature",
+      "level": "recommended"
+    },
+    {
+      "id": "tax-declared",
+      "type": "manual-attest",
+      "key": "payments.tax",
+      "message": "no record of how tax/VAT is handled",
+      "fix": "attest whether the provider computes tax, whether prices are VAT-inclusive, and the fiscal documents issued",
+      "level": "advanced"
+    },
+    {
+      "id": "dunning-refunds",
+      "type": "manual-attest",
+      "key": "payments.dunning",
+      "message": "no record of failed-payment and refund handling",
+      "fix": "attest what happens on a failed payment (retries, access downgrade, notice) and how a refund is issued and recorded",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

@@ -14,11 +14,13 @@
     "seo.technical": "recommended",
     "analytics.events": "recommended",
     "perf.budgets": "recommended",
+    "i18n.locales": "recommended",
     "product.visibility": "recommended",
     "product.workflows": "recommended",
     "identity.auth": "recommended",
     "authz.roles": "recommended",
     "domains.registry": "recommended",
+    "payments.billing": "advanced",
     "collab.model": "advanced",
     "seo.aeo": "advanced"
   }

@@ -1,0 +1,74 @@
+{
+  "id": "i18n.locales",
+  "title": "Internationalisation and locale coverage",
+  "version": "1.0.0",
+  "summary": "The set of locales is declared, messages exist for every one of them at parity, dates/numbers/currency are formatted per locale, the layout survives right-to-left, and no user-facing string is hard-coded.",
+  "why": "A missing translation key ships as a raw key or a silent English fallback; a hard-coded currency symbol is wrong in every other market. Parity is mechanical and cheap to check, and it is the difference between a localised product and a translated app.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv"] },
+  "paths": ["**/messages/**", "**/locales/**", "**/i18n/**", "**/*.{ro,en}.json", "**/*.tsx", "**/*.kt", "**/*.swift"],
+  "docs": [
+    { "title": "ICU message format", "url": "https://unicode-org.github.io/icu/userguide/format_parse/messages/" },
+    { "title": "Locales", "url": "https://standard.codwen.com/facets/i18n.locales" }
+  ],
+  "agent": {
+    "instruction": "Add a key in EVERY locale in the same change, never only the one you are reading. Format dates, numbers and money with the locale's formatter - never a template string.",
+    "recipe": "One message catalogue per locale (next-intl / i18next / ARB / strings.xml), an Intl/CLDR formatter for dates and currency, and a parity check in CI."
+  },
+  "checks": [
+    {
+      "id": "locales-declared",
+      "type": "file-exists",
+      "anyOf": ["**/i18n.*", "**/i18n/**", "**/locales/**", "**/messages/**", "**/*.lproj/**", "**/res/values-*/"],
+      "message": "no locale configuration found",
+      "fix": "declare the supported locales in one place and load the message catalogue per locale",
+      "level": "core"
+    },
+    {
+      "id": "messages-per-locale",
+      "type": "file-exists",
+      "anyOf": ["**/messages/*.json", "**/locales/*/*.json", "**/locales/*.json", "**/i18n/*.json", "**/values-*/strings.xml", "**/*.strings", "**/*.arb"],
+      "message": "no message catalogue files",
+      "fix": "keep one catalogue file per locale so translations are reviewable and diffable",
+      "level": "core"
+    },
+    {
+      "id": "parity-check",
+      "type": "file-exists",
+      "anyOf": ["**/check-parity*", "**/check-i18n*", "**/i18n*check*", "**/scripts/*i18n*", "**/check-*-keys*", "**/sync-i18n*"],
+      "message": "no check that every locale has every key",
+      "fix": "add a CI check that fails when a key is missing in any locale (parity), instead of discovering it in production",
+      "level": "recommended"
+    },
+    {
+      "id": "locale-formatting",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/messages/*.json", "**/*.kt", "**/*.swift"],
+      "pattern": "(Intl\\.(NumberFormat|DateTimeFormat|RelativeTimeFormat)|\\$\\{?\\bprice|formatCurrency|toLocaleString|DateTimeFormatter|NumberFormatter)",
+      "mode": "any",
+      "message": "dates, numbers or currency do not look locale-aware",
+      "fix": "format with Intl / the platform formatter per locale; never assemble a price or a date by hand",
+      "level": "recommended"
+    },
+    {
+      "id": "rtl-ready",
+      "type": "text-match",
+      "globs": ["**/*.css", "**/*.tsx", "**/*.kt", "**/*.swift"],
+      "pattern": "(dir=\"rtl\"|direction:\\s*rtl|padding-inline|margin-inline|start/end|LayoutDirection)",
+      "mode": "any",
+      "message": "no right-to-left support (only matters if an RTL locale is planned)",
+      "fix": "use logical properties and start/end alignment so an RTL locale mirrors without a second stylesheet",
+      "level": "advanced"
+    },
+    {
+      "id": "no-hardcoded-strings",
+      "type": "manual-attest",
+      "key": "i18n.no-hardcoded",
+      "message": "no record of how hard-coded user-facing strings are kept out",
+      "fix": "attest the mechanism (a lint rule, a review convention) and the locale where the product is authored",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

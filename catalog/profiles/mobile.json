@@ -16,6 +16,8 @@
     "identity.auth": "recommended",
     "authz.roles": "recommended",
     "privacy.data": "recommended",
-    "analytics.events": "advanced"
+    "i18n.locales": "recommended",
+    "analytics.events": "advanced",
+    "payments.billing": "advanced"
   }
 }

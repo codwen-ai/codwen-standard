@@ -11,6 +11,7 @@
     "app.routes": "recommended",
     "platform.boundaries": "recommended",
     "identity.auth": "recommended",
+    "i18n.locales": "recommended",
     "a11y.contract": "recommended",
     "ui.responsive": "recommended",
     "feedback.support": "recommended"
