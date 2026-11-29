@@ -6,8 +6,23 @@ a time and is what a project pins in `codwen.standard.json`).
 
 ## 1.5.1 - 2026-11-29
 
+### Added
+
+- `codwen fleet --repos <dir> …`: one verdict per repository in one document — the counts and the
+  missing facets, worst severity first — as JSON (the default, for a dashboard) or `--md` (a table for a
+  job summary or a static page). It runs in-process, so seventeen repositories cost one Node start. The
+  first version of this logic was a PowerShell script that shelled out per repository; it could not be
+  tested, lost its counters to a wrong regex, and twice swept zero repositories while reporting success.
+- This repository now onboards ITSELF: `codwen.standard.json` (profile `library`), which makes its own
+  fleet row truthful instead of "not onboarded".
+- `SECURITY.md`: a private reporting path, and what the tool does with the machine it runs on.
+
 ### Fixed
 
+- **`catalog/schema/standard.schema.json` shipped unparseable for two versions**: an inserted `perf`
+  block left the object unterminated, so every consumer of the schema (editors, validators, agents) got
+  nothing. `codwen validate` never read these files, so nothing noticed. Repaired, and a guard test now
+  parses every shipped schema and asserts the fields the tool actually writes are described.
 - `codwen publish` **created a tag and a GitHub release for a version that was never published.** When
   npm's process is killed (`spawnSync` returns `status: null`) the driver read that as exit 0 and went on
   to tag; the registry then answered 404 for `@codwen/standard@1.5.0` while `v1.5.0` existed. An unknown

@@ -31,27 +31,6 @@
       "type": "object",
       "description": "Per-facet overrides, keyed by facet id: level, enforce, waivers.",
       "additionalProperties": {
-    "perf": {
-      "type": "object",
-      "description": "The timing surface for `codwen perf`: gate/hook wall times and their tolerance.",
-      "additionalProperties": false,
-      "properties": {
-        "baseline": {
-          "type": "object",
-          "description": "gate name -> last recorded wall time in seconds. `codwen perf --update` fills it; a gate that grows past `tolerancePct` is reported as a regression.",
-          "additionalProperties": { "type": "number" }
-        },
-        "tolerancePct": {
-          "type": "number",
-          "description": "percent a gate may grow over its baseline before it is reported as a regression (default 25)."
-        },
-        "evidence": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "extra repo-relative files to parse for timing evidence (a markdown table or gate-runner log)."
-        }
-      }
-    }
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -82,6 +61,27 @@
               }
             }
           }
+        }
+      }
+    },
+    "perf": {
+      "type": "object",
+      "description": "The timing surface for `codwen perf`: gate and hook wall times, with the tolerance that turns a growth into a reported regression.",
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "type": "object",
+          "description": "gate name -> last recorded wall time in seconds. `codwen perf --update` fills it; a gate that grows past `tolerancePct` is reported as a regression.",
+          "additionalProperties": { "type": "number" }
+        },
+        "tolerancePct": {
+          "type": "number",
+          "description": "percent a gate may grow over its baseline before it is reported as a regression (default 25)."
+        },
+        "evidence": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "extra repo-relative files to parse for timing evidence (a markdown table or gate-runner log)."
         }
       }
     },

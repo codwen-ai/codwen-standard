@@ -11,7 +11,7 @@
 //     and could never win the "higher level wins" merge.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -187,4 +187,26 @@ test('the scaffolded script and this repository own copy do not drift', () => {
   const template = readFileSync(new URL('../templates/scripts/verify-provenance.mjs', import.meta.url), 'utf8');
   const installed = readFileSync(new URL('../scripts/verify-provenance.mjs', import.meta.url), 'utf8');
   assert.equal(installed, template, 'scripts/verify-provenance.mjs must be a byte-identical copy of the template');
+});
+
+test('every shipped schema parses as JSON', () => {
+  // A schema that does not parse is unusable for every consumer (editors, validators, agents) and the
+  // catalog validator does not read these files, so nothing noticed that standard.schema.json shipped
+  // unparseable for two versions: an inserted `perf` block left the object unterminated (2026-11-29).
+  const dir = new URL('../catalog/schema/', import.meta.url);
+  const names = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(names.length >= 3, `expected several schemas, saw ${names.length}`);
+  for (const name of names) {
+    const text = readFileSync(new URL(name, dir), 'utf8');
+    assert.doesNotThrow(() => JSON.parse(text), `${name} must parse`);
+  }
+});
+
+test('the standard schema allows the fields the tool actually writes', () => {
+  // `perf` is written by `codwen perf --update`; an editor told "additionalProperties: false" with no
+  // `perf` key would flag every written document as invalid.
+  const schema = JSON.parse(readFileSync(new URL('../catalog/schema/standard.schema.json', import.meta.url), 'utf8'));
+  for (const key of ['standard', 'profiles', 'surfaces', 'off', 'facets', 'perf', 'attestations', 'reporters']) {
+    assert.ok(key in schema.properties, `the schema must describe "${key}"`);
+  }
 });

@@ -44,6 +44,10 @@ codwen — the Codwen Standard runner (advisory by default)
                                scan, and the version must not be published yet), then npm publish,
                                the tag, the GitHub release and a shasum check. A dry run by default;
                                --yes performs it.
+  codwen fleet --repos <dir> [--repos <dir> ...] [--md] [--json]
+                               one verdict per repository, in one document: the counts and the missing
+                               facets, worst severity first. --md renders a table (a job summary or a
+                               static page), --json the machine form a dashboard reads.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen mcp                   run the MCP server on stdio (agents)
@@ -51,11 +55,12 @@ codwen — the Codwen Standard runner (advisory by default)
 `;
 
 function parseArgs(argv) {
-  const opts = { _: [], facet: [], profile: [], surface: [] };
+  const opts = { _: [], facet: [], profile: [], surface: [], repos: [] };
   const takesValue = new Set([
     'root',
     'base',
     'facet',
+    'repos',
     'level',
     'profile',
     'surface',
@@ -87,7 +92,9 @@ function parseArgs(argv) {
   return opts;
 }
 function push(o, key, value) {
-  if (key === 'facet' || key === 'profile' || key === 'surface') o[key].push(value);
+  // `repos` accumulates like the other list flags, so `--repos a --repos b` collects both instead of
+  // silently keeping only the last one.
+  if (key === 'facet' || key === 'profile' || key === 'surface' || key === 'repos') o[key].push(value);
   else o[camel(key)] = value;
 }
 function camel(k) {
@@ -351,6 +358,28 @@ export async function main(argv) {
       }
       process.stdout.write(`${res.ok ? 'publish: ready' : 'publish: blocked'}\n`);
       if (!res.ok) process.exitCode = 1;
+      return;
+    }
+
+    case 'fleet': {
+      const { collectFleet, renderFleetMd } = await import('./fleet.mjs');
+      const roots = (opts.repos ?? []).map((r) => resolve(r));
+      if (!roots.length) {
+        process.stderr.write('codwen fleet: pass at least one --repos <dir>\n');
+        process.exitCode = 2;
+        return;
+      }
+      const fleet = await collectFleet({
+        roots,
+        deep: Boolean(opts.deep),
+        level: opts.level,
+        facets: opts.facet,
+        log: (m) => process.stderr.write(`${m}\n`),
+      });
+      // A fleet report is for a machine first: `--json` is the default so a missing flag cannot make a
+      // dashboard parse a Markdown table.
+      if (opts.md && !opts.json) process.stdout.write(renderFleetMd(fleet));
+      else process.stdout.write(`${JSON.stringify(fleet, null, 2)}\n`);
       return;
     }
 
