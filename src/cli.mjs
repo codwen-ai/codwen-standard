@@ -395,9 +395,16 @@ export async function main(argv) {
           url: opts.push === true ? undefined : opts.push,
           token,
         });
+        // What broke since the previous push goes on stderr next to the counts: the operator is looking
+        // at a terminal, and a regression that is only visible in the panel is one nobody reads today.
+        const regressions = Array.isArray(result.regressions) ? result.regressions : [];
         process.stderr.write(
-          `codwen fleet: pushed ${fleet.repos.length} verdict(s) - ${result.repos ?? '?'} stored, ${result.removed ?? 0} removed\n`,
+          `codwen fleet: pushed ${fleet.repos.length} verdict(s) - ${result.repos ?? '?'} stored, ${result.removed ?? 0} removed${regressions.length ? `, ${regressions.length} with new failures` : ''}\n`,
         );
+        for (const r of regressions) {
+          const facets = (r.facets ?? []).map((f) => `${f.facet} (${f.severity})`).join(', ');
+          process.stderr.write(`codwen fleet: BROKE ${r.repo}: ${facets}\n`);
+        }
       }
       return;
     }

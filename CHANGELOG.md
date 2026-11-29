@@ -4,6 +4,17 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.5.2 - 2026-11-30
+
+### Added
+
+- `codwen fleet --push` now reports **what broke** as well as what was stored: the ingest endpoint
+  answers with the facets that were passing in the previous push and are failing in this one, and the
+  CLI prints them on stderr (`BROKE <repo>: <facet> (severity)`). A patch, not a minor: the reply is
+  optional, so a push to an endpoint that does not send it behaves exactly as before. The panel leads
+  with the same list, because the standard is warn-only — most repositories are red while they are being
+  onboarded, and "red" alone is not news, while a facet that just broke is.
+
 ## 1.5.1 - 2026-11-29
 
 ### Added
