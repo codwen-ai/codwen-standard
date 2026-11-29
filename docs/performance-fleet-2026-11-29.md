@@ -92,13 +92,29 @@ lane is over it — no invented numbers) plus the `ci.slowest-gate-budget` attes
 `codwen.standard.json`. A scaffold template ships it (`templates/docs/performance.md`), and the facet's
 `slowest-gate-budget` check now has a scaffold entry, so `codwen apply` writes it.
 
-| repo | state |
-| --- | --- |
-| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi | committed and **pushed** |
-| brivio | **landed** (`origin/dev` tip `c1ad1334d23`, files `[codwen.standard.json, docs/performance.md]`) |
-| dashy | committed, **local-only** — its pre-push `bindings: no drift` fails on a foreign uncommitted regeneration |
-| codai | topic **published** (`publish/term-167788-20261129062428`); the land fails on a pre-existing `gate:knip` drift on `origin/main` (`apps/gateway exports 558 -> 559`), which a doc-only change cannot cause |
-| metu, notai, afti | not written — a live sibling session holds `codwen.standard.json` (ACTIVE-OWNER) |
+**Verified end state** (both `codwen.standard.json` with the attestation AND `docs/performance.md` are on
+the repo's origin branch — checked with `git cat-file -e origin/<branch>:<path>`):
+
+| repo                                                        | state                                                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi | **on origin**                                                                                 |
+| dashy                                                       | **on origin** (`origin/main` = `2fd992c`) — the push landed once the foreign regeneration clear |
+| brivio                                                      | **landed** (`origin/dev` tip `c1ad1334d23`)                                                    |
+| afti                                                        | adoption + the CI cache are **on origin** (`fd10996`); the perf doc + attestation are not      |
+| codai                                                       | topic **published** (`publish/term-167788-20261129062428`), queued in `land:codai`; not landed |
+| metu, notai, afti                                           | perf doc + attestation NOT written — a live sibling session holds `codwen.standard.json`       |
+
+**Correction to an earlier line in this file**: codai's land did **not** fail on a knip drift of
+`origin/main`. The failing attempt had run in `scratch-3`, a slot that carried foreign untracked state,
+and the cloud land gate uploads the **working tree** — so knip counted junk (`+1` export). A re-land from
+the verified-clean slot `scratch-7` **passed the pre-gate**. The lesson: a gate that ran in a slot you
+did not verify clean can report a "main is red" that is not true.
+
+**afti's push was unblocked** by repairing a broken local install: `packages/observability`'s `pino`
+symlink pointed at `node_modules/.pnpm/pino@10.3.1/node_modules/pino`, which existed but was **empty**
+(no `package.json`), so `tsc` failed with `TS2307 Cannot find module 'pino'`. `pnpm install
+--frozen-lockfile` did NOT fix it (it re-used the empty store entry); `pnpm install --frozen-lockfile
+--force` did. The push then went through.
 
 The `refuse`-mode recipe that worked for codai and brivio: write the files into the working tree, format
 with the repo's own prettier, `agentq publish` (from the shared clone), then `agentq land` from a **leased
