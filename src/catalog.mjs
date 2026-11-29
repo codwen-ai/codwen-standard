@@ -3,12 +3,14 @@
 // The catalog is DATA (JSON files under catalog/). Adding a capability is a new file, not a code
 // change; the runner only knows how to execute the check TYPES. That split is what makes the same
 // catalog usable from any language — a port only needs to re-implement the check types.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CATALOG_DIR = join(PACKAGE_ROOT, 'catalog');
+/** Where the scaffold templates live; validated here so a broken entry fails at validate, not apply. */
+export const TEMPLATES_DIR = join(PACKAGE_ROOT, 'templates');
 export const API_VERSION = 'standard.codwen.com/v1';
 
 function readJson(file) {
@@ -85,6 +87,13 @@ export function validateCatalog(catalog) {
     }
     for (const s of f.scaffold ?? []) {
       if (!checkIds.has(s.id)) errors.push(`${where}: scaffold "${s.id}" does not answer any check`);
+      // A scaffold entry with the wrong field name fails only at apply time (a crash, not a hint), so
+      // it is refused here instead: `template` names the file under templates/, `to` the destination.
+      if (!s.template) errors.push(`${where}: scaffold "${s.id}" needs "template"`);
+      if (!s.to) errors.push(`${where}: scaffold "${s.id}" needs "to"`);
+      if (s.template && !existsSync(join(TEMPLATES_DIR, s.template))) {
+        errors.push(`${where}: scaffold "${s.id}" template ${s.template} does not exist`);
+      }
     }
     for (const d of f.docs ?? []) {
       if (typeof d?.url === 'string' && d.url.includes('standard.codwen.com/facets')) {

@@ -103,5 +103,16 @@
       "level": "advanced"
     }
   ],
-  "scaffold": []
+  "scaffold": [
+    {
+      "id": "gate-timings-recorded",
+      "template": "docs/performance.md",
+      "to": "docs/performance.md"
+    },
+    {
+      "id": "slowest-gate-budget",
+      "template": "docs/performance.md",
+      "to": "docs/performance.md"
+    }
+  ]
 }

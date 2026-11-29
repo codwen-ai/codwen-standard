@@ -18,7 +18,7 @@ import { renderHuman, renderVerdict } from './report.mjs';
 export const SERVER_NAME = 'codwen-standard';
 export const PROTOCOL_VERSION = '2025-03-26';
 
-/** The four tools, each with a JSON-Schema `inputSchema` (objects only; no positional arguments). */
+/** The five tools, each with a JSON-Schema `inputSchema` (objects only; no positional arguments). */
 const TOOLS = [
   {
     name: 'standard_list_facets',
@@ -57,6 +57,16 @@ const TOOLS = [
       type: 'object',
       properties: { facet: { type: 'string', description: 'facet id, for example observability.health' } },
       required: ['facet'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'standard_perf',
+    description:
+      'Gate/hook timing report for a repository: the resolved hook surfaces (staged-scoped? parallel?) and each gate wall time against its recorded baseline, with any regression named.',
+    inputSchema: {
+      type: 'object',
+      properties: { root: { type: 'string', description: 'repository root (defaults to the server root)' } },
       additionalProperties: false,
     },
   },
@@ -100,6 +110,9 @@ function validateToolArgs(name, args) {
     if (args.facet !== undefined && (!Array.isArray(args.facet) || args.facet.some((f) => typeof f !== 'string'))) {
       return '"facet" must be an array of strings';
     }
+  }
+  if (name === 'standard_perf') {
+    if (args.root !== undefined && typeof args.root !== 'string') return '"root" must be a string';
   }
   return null;
 }
@@ -226,6 +239,11 @@ async function dispatchTool(name, args, toolCtx) {
       return toolCheck(toolCtx, args);
     case 'standard_fix_tips':
       return toolFixTips(toolCtx, args);
+    case 'standard_perf': {
+      const { runPerf, renderPerf } = await import('./perf.mjs');
+      const root = resolve(args.root ?? toolCtx.root);
+      return textResult(renderPerf(runPerf({ root, project: loadProject({ root }) })));
+    }
     default:
       return textResult(`unknown tool ${JSON.stringify(name)}`, true);
   }
