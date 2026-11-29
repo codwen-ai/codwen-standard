@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import { emitIssues } from '../src/issues.mjs';
+import { emitIssues, setGhRunner } from '../src/issues.mjs';
 
 /** A minimal report: one failing facet with two failing checks, one passing facet. */
 function sampleReport() {
@@ -81,4 +81,38 @@ test('dryRun false without a repository returns ok:false and writes nothing', ()
   assert.equal(res.error, 'no repository (pass --repo or set a git remote)');
   assert.equal(res.created.length, 0);
   assert.deepEqual(tempIssueDirs(), before, 'no temp body file may be created');
+});
+
+test('labels are created before the issue, because gh refuses an unknown --label', () => {
+  // Record argv through the seam rather than spawning gh: deterministic, cross-platform, no network.
+  // The reason the order matters is that `gh issue create --label X` fails outright when X is absent,
+  // which made every create a silent error on a repo that had never seen the labels.
+  const calls = [];
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') return { ok: true, stdout: '[]' };
+    if (args[0] === 'issue' && args[1] === 'create') return { ok: true, stdout: 'https://github.com/o/r/issues/7\n' };
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo' });
+    assert.equal(res.ok, true, `the run must succeed, got: ${res.error ?? ''}`);
+    assert.equal(res.created[0].number, undefined, 'the created list carries the rendered issue, not the number');
+
+    const labelIdx = calls.findIndex((c) => c.startsWith('label create'));
+    const createIdx = calls.findIndex((c) => c.startsWith('issue create'));
+    assert.ok(labelIdx !== -1, 'the house label must be ensured');
+    assert.ok(createIdx !== -1, 'the failing facet must open an issue');
+    assert.ok(labelIdx < createIdx, 'labels must exist before the create, else gh errors');
+    assert.ok(calls[labelIdx].includes('--force'), 'ensuring a label must be idempotent');
+    assert.ok(calls[createIdx].includes('--label'), 'the create must carry the labels');
+
+    const everyLabelBeforeCreate = calls
+      .slice(0, createIdx)
+      .filter((c) => c.startsWith('label create'))
+      .length;
+    assert.ok(everyLabelBeforeCreate >= 3, 'the house, category and severity labels must all be ensured first');
+  } finally {
+    setGhRunner(prev);
+  }
 });

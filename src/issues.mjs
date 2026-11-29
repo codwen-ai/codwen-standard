@@ -122,9 +122,40 @@ function runGh(args, env) {
   }
 }
 
+/** The live gh runner. Indirection only so a test can record argv instead of spawning (`setGhRunner`). */
+let ghRunner = runGh;
+
+/**
+ * Test seam: replace the gh runner for the duration of a test. The recorder receives the same argv
+ * array the real runner would, so a test can pin ordering and flags without touching github.com or
+ * depending on how Windows resolves an extensionless command name.
+ * @param {(args: string[], env: NodeJS.ProcessEnv) => { ok: boolean, stdout?: string, error?: string }} fn
+ * @returns the previous runner, to restore in a `finally`
+ */
+export function setGhRunner(fn) {
+  const prev = ghRunner;
+  ghRunner = fn;
+  return prev;
+}
+
+/**
+ * `gh issue create --label X` fails outright when X does not exist in the repo, which silently
+ * turned every create into an error on a fresh repo. `gh label create` is idempotent with `--force`
+ * (it updates an existing label instead of failing), so ensuring is always safe.
+ * @param {string} repo    `owner/name`
+ * @param {string[]} names labels to guarantee
+ * @param {NodeJS.ProcessEnv} env
+ */
+function ensureLabels(repo, names, env) {
+  for (const name of names) {
+    const color = name === BASE_LABEL ? '0e8a16' : 'ededed';
+    ghRunner(['label', 'create', name, '--repo', repo, '--force', '--color', color, '--description', 'codwen-standard conformance'], env);
+  }
+}
+
 /** Find the open issue already carrying this facet's marker, if any. */
 function findExisting(repo, facetId, env) {
-  const res = runGh(
+  const res = ghRunner(
     ['issue', 'list', '--repo', repo, '--label', BASE_LABEL, '--state', 'open', '--search', `${BASE_LABEL}:facet=${facetId} in:body`, '--json', 'number,title'],
     env,
   );
@@ -157,11 +188,12 @@ function syncIssue(issue, repo, env) {
     if (!found.ok) return found;
 
     if (found.number) {
-      const edit = runGh(['issue', 'edit', String(found.number), '--repo', repo, '--body-file', file], env);
+      const edit = ghRunner(['issue', 'edit', String(found.number), '--repo', repo, '--body-file', file], env);
       return edit.ok ? { ok: true, action: 'updated', number: found.number } : edit;
     }
 
-    const create = runGh(
+    ensureLabels(repo, issue.labels, env);
+    const create = ghRunner(
       ['issue', 'create', '--repo', repo, '--title', issue.title, '--body-file', file, '--label', issue.labels.join(',')],
       env,
     );
@@ -217,6 +249,7 @@ export function emitIssues(report, opts = {}) {
   }
 
   const env = token ? { ...process.env, GH_TOKEN: token } : process.env;
+  ensureLabels(repo, [BASE_LABEL], env);
   const opened = [];
   for (const issue of created) {
     const res = syncIssue(issue, repo, env);
