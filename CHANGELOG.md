@@ -4,6 +4,18 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.5.1 - 2026-11-29
+
+### Fixed
+
+- `codwen publish` **created a tag and a GitHub release for a version that was never published.** When
+  npm's process is killed (`spawnSync` returns `status: null`) the driver read that as exit 0 and went on
+  to tag; the registry then answered 404 for `@codwen/standard@1.5.0` while `v1.5.0` existed. An unknown
+  exit code is now a failure, and the order is **publish → verify → tag → release**, so no claim is
+  created before the registry confirms the artefact. The registry poll now allows six minutes, because
+  the read replica lags a fresh publish by minutes (a two-minute window made a SUCCESSFUL publish report
+  `remote ?`).
+
 ## 1.5.0 - 2026-11-29
 
 ### Added

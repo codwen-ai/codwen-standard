@@ -3,7 +3,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { changelogSection, preflightProblems, scannableFiles, secretProblems, shellInvocation } from '../src/publish.mjs';
+import { changelogSection, exitCodeOf, preflightProblems, scannableFiles, secretProblems, shellInvocation } from '../src/publish.mjs';
+
+test('a killed command is a FAILURE, not a success', () => {
+  // This is the bug that created a tag and a GitHub release for a version that was never published
+  // (v1.5.0, 2026-11-29): `spawnSync` returns `status: null` when the child is killed by a signal, and
+  // `status ?? 0` read that as exit 0. The publish driver then tagged a 404.
+  assert.equal(exitCodeOf({ status: null, signal: 'SIGTERM' }), 1);
+  assert.equal(exitCodeOf({ status: undefined }), 1);
+  assert.equal(exitCodeOf({}), 1);
+  assert.equal(exitCodeOf(null), 1);
+  assert.equal(exitCodeOf({ status: 0 }), 0, 'a real zero stays zero');
+  assert.equal(exitCodeOf({ status: 1 }), 1);
+  assert.equal(exitCodeOf({ status: 128 }), 128);
+});
 
 test('a clean set of files has no secrets', () => {
   assert.deepEqual(secretProblems([{ path: 'src/a.mjs', text: 'export const a = 1;' }, { path: 'README.md', text: 'docs' }]), []);

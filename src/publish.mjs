@@ -55,6 +55,23 @@ function sleepMs(ms) {
 }
 
 /**
+ * The exit code of a `spawnSync` result, with "unknown" treated as failure.
+ *
+ * `status` is null when the child was killed by a signal (a cleaned-up terminal kills the publish, for
+ * instance) and `error` is set when it never started. `status ?? 0` therefore reported KILLED as
+ * SUCCESS: the driver went on to create the tag and the GitHub release for a version that had never
+ * been uploaded (measured 2026-11-29 on v1.5.0, registry 404 while the tag existed). Pure, so a test
+ * pins it.
+ * @param {{status?: number|null, signal?: string|null, error?: unknown}} res
+ * @returns {number}
+ */
+export function exitCodeOf(res) {
+  const status = res?.status;
+  if (status === null || status === undefined) return 1;
+  return status;
+}
+
+/**
  * The secrets visible in the content that is about to be published. Pure: the caller reads the files,
  * so a test feeds it fixtures.
  * @param {Array<{path: string, text?: string}>} entries  every file in the pack
@@ -171,7 +188,11 @@ function defaultRun(command, args, opts = {}) {
     shell: inv.shell,
     ...opts.spawn,
   });
-  return { code: res.status ?? (res.error ? 1 : 0), out: `${res.stdout ?? ''}${res.stderr ?? ''}`, error: res.error?.message };
+  return {
+    code: exitCodeOf(res),
+    out: `${res.stdout ?? ''}${res.stderr ?? ''}`,
+    error: res.error?.message ?? (res.signal ? `the command was killed by ${res.signal}` : undefined),
+  };
 }
 
 function git(root, args) {
@@ -316,6 +337,44 @@ export function runPublish(opts = {}) {
       return { ok: false, steps, problems: [`npm publish exited ${pub.code}`] };
     }
 
+    // --- VERIFY FIRST, then tag. The tag and the release are the claim "this version exists"; creating
+    // them before checking the registry let a false success (a killed npm, see defaultRun) publish a tag
+    // for a version that was never uploaded (measured 2026-11-29: v1.5.0 tagged + released, registry
+    // 404). Order: publish -> verify -> tag -> release.
+    const local = run('npm', ['pack', '--silent'], { spawn: { cwd: exportDir } });
+    const tgz = (local.out ?? '').trim().split(/\r?\n/).filter(Boolean).pop();
+    const localShasum = tgz
+      ? execFileSync(
+          process.execPath,
+          [
+            '-e',
+            "const c=require('crypto'),f=require('fs');console.log(c.createHash('sha1').update(f.readFileSync(process.argv[1])).digest('hex'))",
+            join(exportDir, tgz),
+          ],
+          { encoding: 'utf8' },
+        ).trim()
+      : null;
+    let remoteShasum = null;
+    // The registry's read path lags a fresh publish by minutes; poll, bounded.
+    for (let i = 0; i < 36 && !remoteShasum; i++) {
+      remoteShasum = npmShasum(run, `${pkg.name}@${version}`);
+      if (!remoteShasum) sleepMs(10_000);
+    }
+    const same = Boolean(remoteShasum && localShasum && remoteShasum === localShasum);
+    steps.push({ step: 'verify', status: same ? 'ok' : 'failed', detail: `remote ${remoteShasum ?? '?'} vs local ${localShasum ?? '?'}` });
+    if (!same) {
+      log('the registry does not show this version yet, so NO tag and NO release were created');
+      return {
+        ok: false,
+        steps,
+        problems: [
+          remoteShasum
+            ? `the published shasum (${remoteShasum}) is not the tarball that was gated (${localShasum})`
+            : `${pkg.name}@${version} is not readable on the registry after the publish; it may still be processing - re-run to tag it`,
+        ],
+      };
+    }
+
     // --- tag + release, both idempotent
     if (!git(root, ['tag', '--list', tag])) {
       git(root, ['tag', '-a', tag, '-m', `${pkg.name} ${version}`]);
@@ -341,28 +400,7 @@ export function runPublish(opts = {}) {
       steps.push({ step: 'release', status: 'skipped', detail: `no "## ${version}" section in CHANGELOG.md` });
     }
 
-    // --- verify the registry carries THIS tarball (the replica lags, so poll briefly)
-    const local = run('npm', ['pack', '--silent'], { spawn: { cwd: exportDir } });
-    const tgz = (local.out ?? '').trim().split(/\r?\n/).filter(Boolean).pop();
-    const localShasum = tgz
-      ? execFileSync(
-          process.execPath,
-          ['-e', "const c=require('crypto'),f=require('fs');console.log(c.createHash('sha1').update(f.readFileSync(process.argv[1])).digest('hex'))", join(exportDir, tgz)],
-          { encoding: 'utf8' },
-        ).trim()
-      : null;
-    let remoteShasum = null;
-    for (let i = 0; i < 12 && !remoteShasum; i++) {
-      remoteShasum = npmShasum(run, `${pkg.name}@${version}`);
-      if (!remoteShasum) sleepMs(10_000);
-    }
-    const same = Boolean(remoteShasum && localShasum && remoteShasum === localShasum);
-    steps.push({ step: 'verify', status: same ? 'ok' : 'failed', detail: `remote ${remoteShasum ?? '?'} vs local ${localShasum ?? '?'}` });
-    return {
-      ok: same,
-      steps,
-      problems: same ? [] : ['the published shasum does not match the tarball that was gated'],
-    };
+    return { ok: true, steps, problems: [] };
   } finally {
     rmSync(exportDir, { recursive: true, force: true });
     exportDir = null;
