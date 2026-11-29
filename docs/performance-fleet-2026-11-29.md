@@ -9,15 +9,15 @@ is a lever that is missing, and the program ticks them one measured change at a 
 The measured end state after this round (the `codwen check --facet ci.performance` verdict per repo —
 `slowest-gate-budget` is now GREEN everywhere, because every repo carries the budget attestation):
 
-| repo                                                          | still failing             | notes                                                  |
-| ------------------------------------------------------------- | ------------------------- | ------------------------------------------------------ |
-| codai, brivio, vitals, titi, axiom, afti                       | —                         | full lever set                                          |
-| money                                                          | — (`info` × 3)            | cache is in the reusable workflow                       |
-| caelia                                                         | — (`info`)                | `CAELIA_VERIFY_NO_CACHE=1` is deliberate (cold run)     |
-| workspace-ai                                                   | — (`info` × 3)            | no turbo/nx pipeline at all                             |
-| vmui                                                           | — (`info` × 2)            | hooks do no file work / no pipeline                     |
-| cursuri-studiai                                                | `affected-only`           | legacy Firebase/Vercel stack; the other levers are `info` |
-| mmo, HIDE, notai, dashy, metu, dragoscatalin                   | `parallel-hooks-or-gates` | the hooks run their commands in series                  |
+| repo                                         | still failing             | notes                                                     |
+| -------------------------------------------- | ------------------------- | --------------------------------------------------------- |
+| codai, brivio, vitals, titi, axiom, afti     | —                         | full lever set                                            |
+| money                                        | — (`info` × 3)            | cache is in the reusable workflow                         |
+| caelia                                       | — (`info`)                | `CAELIA_VERIFY_NO_CACHE=1` is deliberate (cold run)       |
+| workspace-ai                                 | — (`info` × 3)            | no turbo/nx pipeline at all                               |
+| vmui                                         | — (`info` × 2)            | hooks do no file work / no pipeline                       |
+| cursuri-studiai                              | `affected-only`           | legacy Firebase/Vercel stack; the other levers are `info` |
+| mmo, HIDE, notai, dashy, metu, dragoscatalin | `parallel-hooks-or-gates` | the hooks run their commands in series                    |
 
 The only lever left across the fleet is **`parallel-hooks-or-gates`**: those hooks run their commands in
 series. Each is a repository owned by another session, so it is filed as a `codwen-standard` issue rather
@@ -90,11 +90,11 @@ lane is over it — no invented numbers) plus the `ci.slowest-gate-budget` attes
 `docs/performance.md` are on the repo's origin branch; checked with
 `git cat-file -e origin/<branch>:<path>` for every repository that has a `codwen.standard.json`):
 
-| repo                                                                              | state                                                  |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi, dashy, metu, notai, afti, cursuri-studiai, dragoscatalin, vmui | **on origin**                                          |
-| brivio                                                                             | **landed** (`origin/dev`)                              |
-| codai                                                                              | **landed** (`origin/main` now carries `docs/performance.md` + the attestation) |
+| repo                                                                                                                        | state                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi, dashy, metu, notai, afti, cursuri-studiai, dragoscatalin, vmui | **on origin**                                                                  |
+| brivio                                                                                                                      | **landed** (`origin/dev`)                                                      |
+| codai                                                                                                                       | **landed** (`origin/main` now carries `docs/performance.md` + the attestation) |
 
 **Correction to an earlier line in this file**: codai's land did **not** fail on a knip drift of
 `origin/main`. The failing attempt had run in `scratch-3`, a slot that carried foreign untracked state,
@@ -125,17 +125,17 @@ the value is `info`.
 session, filed as a `codwen-standard` issue, not a change made blind:
 
 1. **`parallel-hooks-or-gates`** (metu, mmo, HIDE, notai, dashy): the hooks run their commands in series.
-  HIDE is the clearest candidate — but its two commands are `cargo fmt --check` then `cargo clippy` over
-  the **same crate graph**, which share a target-dir lock, so running them in parallel there would only
-  make cargo wait on itself. Confirm per repo that the commands are genuinely independent before
-  parallelising.
+   HIDE is the clearest candidate — but its two commands are `cargo fmt --check` then `cargo clippy` over
+   the **same crate graph**, which share a target-dir lock, so running them in parallel there would only
+   make cargo wait on itself. Confirm per repo that the commands are genuinely independent before
+   parallelising.
 2. **`remote-cache` as a real remote cache** (not `actions/cache`): prefer the free Vercel Remote Cache
-  (`npx turbo login && npx turbo link`, or `TURBO_TOKEN` + `TURBO_TEAM`) — it is shared across machines
-  and CI, which `actions/cache` is not.
+   (`npx turbo login && npx turbo link`, or `TURBO_TOKEN` + `TURBO_TEAM`) — it is shared across machines
+   and CI, which `actions/cache` is not.
 3. **Measure** the notai CI delta of the `actions/cache` step (`fda749e`) against the run before it, once
-  its lint is green (it was red on main for 7 unrelated `react-hooks` errors — filed as notai#10).
+   its lint is green (it was red on main for 7 unrelated `react-hooks` errors — filed as notai#10).
 4. **`codwen perf --update`** in each repo to record the first real baseline (the budgets are policy; the
-  measured side is still empty until a repo runs it).
+   measured side is still empty until a repo runs it).
 
 ## How to reproduce
 
