@@ -11,7 +11,7 @@
     "node": ">=22"
   },
   "bin": {
-    "codwen": "./bin/codwen.mjs"
+    "codwen": "bin/codwen.mjs"
   },
   "exports": {
     ".": "./src/index.mjs",
@@ -51,6 +51,6 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/codwen/standard.git"
+    "url": "git+https://github.com/dragoscv/codwen-standard.git"
   }
 }

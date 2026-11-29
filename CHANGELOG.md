@@ -35,6 +35,9 @@ a time and is what a project pins in `codwen.standard.json`).
 - `--dry-run` was inverted for `codwen issues`.
 - The catalog validator now forbids a scaffold entry without `template`/`to`, and a template that does not
   exist.
+- Packaging: `bin.codwen` carried a `./` prefix that npm 12 rejects (it stripped the entry, so a published
+  tarball had no `codwen` executable) and `repository.url` pointed at a repository that is not this one.
+  Both are corrected; `npm pack` now emits the bin entry and no `publish` warnings.
 
 ## 1.2.0 - 2026-11-29
 
