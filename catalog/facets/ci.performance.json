@@ -1,0 +1,80 @@
+{
+  "id": "ci.performance",
+  "title": "Fast gates and feedback loops",
+  "version": "1.0.0",
+  "summary": "The local and CI gates that stand between a change and a merge are fast, measured and cached: hooks run only on staged files and in parallel, the build reuses a remote cache, and the gate time is a number someone watches.",
+  "why": "A slow gate is not a gate - it is a tax that gets bypassed ('--no-verify'), which is worse than no gate. The same change can go from minutes to seconds with staged-file filtering, parallel hook execution and a remote build cache, with no loss of coverage.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "app", "site", "library", "tool", "repo"], "surfaces": ["*"] },
+  "paths": [".husky/**", "lefthook.yml", ".pre-commit-config.yaml", "turbo.json", "nx.json", "*.config.*", ".github/workflows/**"],
+  "docs": [
+    { "title": "Lefthook (parallel hooks)", "url": "https://lefthook.dev" },
+    { "title": "Turborepo remote caching", "url": "https://turborepo.com/docs/core-concepts/remote-caching" }
+  ],
+  "agent": {
+    "instruction": "Never make a gate slower to make it stricter. Add the check to CI (which is parallel and cached) and keep the local hook scoped to staged files and under a few seconds.",
+    "recipe": "Hooks: run only staged files (lint-staged / lefthook `{staged_files}`) and in parallel (lefthook `parallel: true`); target < 5 s. Gates: remote build cache (Turbo/Nx) + affected-only (`--filter`/`--affected`). Record per-gate timings and keep them from regressing."
+  },
+  "checks": [
+    {
+      "id": "hooks-scoped-to-staged",
+      "type": "text-match",
+      "globs": ["**/.husky/*", "lefthook.yml", "lefthook.yaml", ".lintstagedrc*", "package.json"],
+      "pattern": "(lint-staged|staged_files|\\{staged_files\\}|--staged|glob:)",
+      "mode": "any",
+      "message": "the pre-commit hook does not scope its work to staged files",
+      "fix": "run linters/formatters only on staged files (lint-staged or lefthook `{staged_files}`) so a commit stays under a few seconds",
+      "level": "core"
+    },
+    {
+      "id": "parallel-hooks-or-gates",
+      "type": "text-match",
+      "globs": ["lefthook.yml", "lefthook.yaml", "**/.husky/*", ".pre-commit-config.yaml", "package.json"],
+      "pattern": "(parallel:\\s*true|concurrently|npm-run-all.*--parallel|pnpm -r --parallel|turbo run)",
+      "mode": "any",
+      "message": "hooks/gates run serially",
+      "fix": "run independent hook commands and gates in parallel (lefthook `parallel: true`, `turbo run`, `--parallel`); sequential lint+typecheck+test multiplies the wait",
+      "level": "recommended"
+    },
+    {
+      "id": "remote-cache",
+      "type": "text-match",
+      "globs": ["turbo.json", "turbo.jsonc", "nx.json", "package.json", ".github/workflows/*.yml", ".github/workflows/*.yaml"],
+      "pattern": "(remoteCache|remote-cache|TURBO_TOKEN|TURBO_TEAM|nx-cloud|NX_CLOUD|actions/cache)",
+      "mode": "any",
+      "message": "the build/test results are not cached remotely",
+      "fix": "enable a remote build cache (Turborepo remote cache, Nx Cloud, or actions/cache): the dominant CI saving, often 60-80% of pipeline time",
+      "level": "recommended"
+    },
+    {
+      "id": "affected-only",
+      "type": "text-match",
+      "globs": [".github/workflows/*.yml", ".github/workflows/*.yaml", "package.json", "turbo.json"],
+      "pattern": "(--filter|--affected|--since|changed-files|paths:)",
+      "mode": "any",
+      "message": "CI runs every task on every change",
+      "fix": "compute the affected packages from the changed files and run only those (`--filter`, `--affected`, `--since`), keeping full runs for main",
+      "level": "recommended"
+    },
+    {
+      "id": "gate-timings-recorded",
+      "type": "text-match",
+      "globs": ["**/*timings*", "**/build-logs/**", "docs/**/*.md", "**/gate*.mjs", "**/gate*.ps1"],
+      "pattern": "(timings|slowest|wall time|elapsed|gate-run: total|duration)",
+      "mode": "any",
+      "message": "no per-gate timing is recorded",
+      "fix": "record each gate's wall time (an `agentq timings`-style artifact or a gate summary line) so a regression is visible, not felt",
+      "level": "advanced"
+    },
+    {
+      "id": "slowest-gate-budget",
+      "type": "manual-attest",
+      "key": "ci.slowest-gate-budget",
+      "message": "no stated budget for the slowest gate",
+      "fix": "state the budget for the slowest local gate and the slowest CI gate, and what happens when it is exceeded",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

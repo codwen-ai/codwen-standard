@@ -24,7 +24,7 @@ a time and is what a project pins in `codwen.standard.json`).
   (`src/run.mjs`), the report renderers, the ratchet (`src/ratchet.mjs`), and the catalog loader and
   validator (`src/catalog.mjs`).
 - The CLI: `check` (`--json --md --quiet --deep --changed --facet --level --all --strict --timing
-  --report --update-baseline --write-baseline`), `facets`, `explain`, `validate`, `init`, `apply`,
+--report --update-baseline --write-baseline`), `facets`, `explain`, `validate`, `init`, `apply`,
   `issues`, `mcp`, `version`, `help`.
 - An MCP server (stdio) exposing `standard_check`, `standard_list_facets`, `standard_explain` and
   `standard_fix_tips` so an agent reads the catalog and the verdict as tools.

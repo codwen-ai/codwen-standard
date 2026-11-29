@@ -97,7 +97,7 @@ the runner derives when nothing is declared.
 | `cli`     | Command-line tool    | `tool`                   | `cli.contract` (core), `distribution.stores` (advanced)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `lab`     | Research lab         | `research`               | `research.hygiene` (core), `test.strategy` (recommended)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
-## The 59 facets, by category
+## The 60 facets, by category
 
 The id prefix is the category. Run `codwen facets` for the live list, or `codwen explain <id>` for one
 facet in full.
@@ -112,6 +112,7 @@ facet in full.
 | `audit`         | `audit.log`                                                  |
 | `authz`         | `authz.roles`                                                |
 | `brand`         | `brand.identity`                                             |
+| `ci`            | `ci.performance`                                             |
 | `cli`           | `cli.contract`                                               |
 | `collab`        | `collab.model`                                               |
 | `config`        | `config.env`                                                 |

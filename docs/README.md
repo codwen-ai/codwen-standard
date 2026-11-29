@@ -15,6 +15,8 @@ dates, so they are listed in reading order (newest added last).
   path, index, bounded reader, scan caps) that produce it.
 - `platform-document.md` - `codwen.platform.json`, the product shape as structured facts
   (visibility, identity, roles, tenancy, domains, stores, routes) and which facets read it.
+- `optimisation.md` - the standing brief for fast gates and hooks: measure first, then the four levers
+  (remote cache, affected-only, staged scope, parallel), with the local-fast / CI-strict scale.
 
 Start with `adopting.md` if you are wiring the standard into a project; start with `architecture.md`
 if you are changing the runner or the catalog.

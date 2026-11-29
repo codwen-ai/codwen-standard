@@ -32,7 +32,7 @@ codwen — the Codwen Standard runner (advisory by default)
   codwen validate              validate the catalog and this project's document
   codwen init [--write]        print (or write) a ${STANDARD_FILENAME} for this project
   codwen apply [--facet id] [--write]   scaffold the files a missing check needs
-  codwen issues [--dry-run]    open/refresh one GitHub issue per missing facet
+  codwen issues [--dry-run]    open/refresh one GitHub issue per missing facet (--dry-run only previews)
   codwen mcp                   run the MCP server on stdio (agents)
   codwen version | help
 `;
@@ -291,7 +291,7 @@ export async function main(argv) {
         expandUrl: makeExpandUrl(project),
       });
       const res = emitIssues(report, {
-        dryRun: opts.dryRun !== false,
+        dryRun: Boolean(opts.dryRun),
         repo: opts.repo ?? project.gitRemote,
         labels: (project.standard.reporters?.issues?.labels ?? []).concat(opts.facet ?? []),
         minSeverity: opts.labelMin ?? project.standard.reporters?.issues?.minSeverity ?? 'low',
