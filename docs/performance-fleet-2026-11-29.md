@@ -49,6 +49,14 @@ it is whether `gate:knip` needs to run on a PR that cannot change the dependency
   (commit `fda749e`). The facet's `remote-cache` check now passes. The CI time delta is the next
   measurement (see Open).
 
+   The measurement did not land as a speed-up: notai's `ci` workflow is **red on main, before and after**
+   (47 s → 50 s, both `failure`). The failure is the `Lint` step (`@notai/web#lint`), 7 errors:
+   `react-hooks/purity` on a `Date.now()` read during render in four components, `react-hooks/refs` twice
+   in `sidebar-bulk.tsx`, and one `prefer-const`. Turbo also printed `Cached: 0 cached, 1 total`, which is
+   exactly the condition the cache step addresses — but a job that fails in the first task cannot show a
+   cache win. Filed as **notai#10** with `file:line` for each error rather than fixed blind here: the
+   purity fixes change render behaviour and the repository offers no green signal to verify against.
+
 ## Open (the program, one measured change at a time)
 
 1. **Remote cache** where it is missing (money, caelia, afti, dashy, workspace-ai): prefer the free
