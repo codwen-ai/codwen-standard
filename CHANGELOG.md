@@ -4,6 +4,38 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.3.0 - 2026-11-29
+
+### Added
+
+- Facet `ci.performance` (catalog **1.3.0**, **60 facets**): six checks for a fast feedback loop — hooks
+  scoped to staged files, parallel hooks or gates, a remote build cache, affected-only CI, recorded gate
+  timings, and a stated budget for the slowest gate.
+- `codwen perf`: the timing surface. It resolves a repository's real hook surfaces (through
+  `core.hooksPath`, `.husky`, `.githooks`, `tool/hooks/bin` and one level of delegate script) and reads the
+  timings the repo already records (`docs/performance.md`'s `| gate | seconds |` table, or a gate runner's
+  `gate-run: X took Ns` lines). `--update` records them in `codwen.standard.json` → `perf.baseline`; a gate
+  that grows past `perf.tolerancePct` (default 25) is reported as a REGRESSION, and `--strict` exits 1.
+- MCP tool `standard_perf` (five tools now): the hook facts and the gate table for a repository.
+- Three check types: `hook-scoped` (which resolves the real hook surfaces rather than globbing
+  `.husky/pre-commit`, so a `core.hooksPath`, a `.githooks` shell hook or a delegate script is found),
+  `hook-timing` (timing evidence looks where the hook lives), and `cache-configured` (a cache inside a
+  reusable workflow, or a deliberate cold run, is `info`, not a failure).
+- `templates/docs/performance.md`: the per-repo budget policy, wired into the facet's scaffold.
+- Docs: `docs/optimisation.md` (the measure-first method and the four levers) and
+  `docs/performance-fleet-2026-11-29.md` (the measured snapshot across the active repositories).
+
+### Fixed
+
+- `readGitRemote` JSON-parsed a git config (it is INI), so it always returned `null` and the `issues`
+  reporter silently reported "0 issues" on every repository. It now uses `git remote get-url` with an INI
+  fallback that follows a `.git` FILE and its `commondir` (the linked-worktree layout).
+- `gh issue create` fails when a label does not exist; the reporter now ensures its labels first.
+- The `issues` CLI printed nothing on an `ok: false` run (an error looked like a clean result).
+- `--dry-run` was inverted for `codwen issues`.
+- The catalog validator now forbids a scaffold entry without `template`/`to`, and a template that does not
+  exist.
+
 ## 1.2.0 - 2026-11-29
 
 ### Added
