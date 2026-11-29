@@ -14,6 +14,8 @@
     "security.baseline": "core",
     "release.ripple": "core",
     "config.env": "recommended",
+    "stack.declared": "recommended",
+    "versioning.policy": "recommended",
     "observability.health": "recommended",
     "observability.telemetry": "recommended",
     "legal.licensing": "recommended",

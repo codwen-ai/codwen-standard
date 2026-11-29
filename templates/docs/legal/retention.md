@@ -2,14 +2,14 @@
 
 How long each category of data is kept and what happens when the period expires.
 
-| Data category | Retention period | Trigger | Action at expiry | Basis |
-|---|---|---|---|---|
-| Account | account + 30 days | account deletion | hard delete | contract |
-| Session / logs | 90 days | rolling | delete | security |
-| Billing / invoices | 10 years | legal | archive | legal obligation (accounting) |
-| Analytics events | 14 months | rolling | delete or aggregate | legitimate interest |
-| Backups | 35 days | rolling | overwrite | operations |
-| Support tickets | 24 months | last activity | delete | contract |
+| Data category      | Retention period  | Trigger          | Action at expiry    | Basis                         |
+| ------------------ | ----------------- | ---------------- | ------------------- | ----------------------------- |
+| Account            | account + 30 days | account deletion | hard delete         | contract                      |
+| Session / logs     | 90 days           | rolling          | delete              | security                      |
+| Billing / invoices | 10 years          | legal            | archive             | legal obligation (accounting) |
+| Analytics events   | 14 months         | rolling          | delete or aggregate | legitimate interest           |
+| Backups            | 35 days           | rolling          | overwrite           | operations                    |
+| Support tickets    | 24 months         | last activity    | delete              | contract                      |
 
 ## Rules that matter
 

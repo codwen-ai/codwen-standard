@@ -13,8 +13,19 @@
     "authz.roles": "recommended",
     "tenancy.model": "recommended",
     "privacy.data": "recommended",
+    "privacy.consent": "recommended",
     "product.visibility": "recommended",
     "domains.registry": "recommended",
-    "payments.billing": "advanced"
+    "integrations.external": "recommended",
+    "notifications.channels": "recommended",
+    "infra.regions": "recommended",
+    "security.abuse": "recommended",
+    "ops.backup": "recommended",
+    "cost.model": "recommended",
+    "payments.billing": "advanced",
+    "audit.log": "advanced",
+    "realtime.contract": "advanced",
+    "features.registry": "advanced",
+    "libs.internal": "advanced"
   }
 }

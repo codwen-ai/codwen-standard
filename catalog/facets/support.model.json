@@ -1,0 +1,60 @@
+{
+  "id": "support.model",
+  "title": "Support model",
+  "version": "1.0.0",
+  "summary": "How a user gets help and how fast: the channels, the response expectations, a status page for outages, a way to reach a human from inside the product, and an escalation path for anything critical.",
+  "why": "Support is where trust is won or lost. A stated channel, a response window and a status page turn 'is anyone there?' into a commitment - and they are what the feedback facet points at when a user is stuck.",
+  "severity": "low",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "site", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
+  "paths": ["docs/**", "**/*.tsx", "**/*.ts", "**/support/**", "codwen.platform.json"],
+  "agent": {
+    "instruction": "Every error state and empty state links to support. Never promise a response time in the UI that is not written down here.",
+    "recipe": "docs/support.md: channels (in-app, email, chat), hours, response targets per severity, the status page URL, and the escalation path."
+  },
+  "checks": [
+    {
+      "id": "support-doc",
+      "type": "file-exists",
+      "anyOf": ["docs/**/support*.md", "SUPPORT.md", ".github/SUPPORT.md", "docs/**/help*.md", "**/support/README.md"],
+      "message": "no document describing how to get support",
+      "fix": "add SUPPORT.md / docs/support.md: the channels, hours, and how to reach a human",
+      "level": "recommended"
+    },
+    {
+      "id": "contact-channel",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.ts", "**/*.html", "**/*.kt", "**/*.swift"],
+      "pattern": "(mailto:|support@|contact@|/contact|/support|helpdesk|intercom|zendesk|crisp)",
+      "mode": "any",
+      "message": "no contact/support channel reachable from the product",
+      "fix": "add a support contact reachable from the shell and from error states",
+      "level": "recommended"
+    },
+    {
+      "id": "status-page",
+      "type": "file-exists",
+      "anyOf": ["docs/**/status*.md", "**/status/**", "**/status-page/**", "codwen.project.json"],
+      "message": "no status page or published uptime surface",
+      "fix": "publish a status page (or declare the health components in codwen.project.json) so an outage is visible",
+      "level": "advanced"
+    },
+    {
+      "id": "response-targets",
+      "type": "manual-attest",
+      "key": "support.response-targets",
+      "message": "no response-time targets recorded per severity",
+      "fix": "attest the response target for each severity and the hours it applies",
+      "level": "advanced"
+    },
+    {
+      "id": "escalation-path",
+      "type": "manual-attest",
+      "key": "support.escalation",
+      "message": "no escalation path for critical issues",
+      "fix": "attest who is paged for a critical issue and how a user or an agent reaches them",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [{ "id": "support-doc", "template": "SUPPORT.md", "to": "SUPPORT.md" }]
+}

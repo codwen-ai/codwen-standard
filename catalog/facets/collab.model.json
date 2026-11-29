@@ -6,8 +6,18 @@
   "why": "Collaboration bugs are permission bugs with a social face: a stale invite, a removed member who still sees data, a shared link that never expires. Naming the model once makes each of those checkable.",
   "severity": "medium",
   "level": "advanced",
-  "appliesTo": { "kinds": ["product", "app", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
-  "paths": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "codwen.platform.json", "docs/**"],
+  "appliesTo": {
+    "kinds": ["product", "app", "service"],
+    "surfaces": ["web", "desktop", "android", "ios"]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.py",
+    "**/*.kt",
+    "codwen.platform.json",
+    "docs/**"
+  ],
   "agent": {
     "instruction": "Removing a member revokes access everywhere at once - not on their next login. A share link carries an expiry and can be revoked.",
     "recipe": "Model membership as a row (subject, resource, role, invited_by, accepted_at) and derive every permission from it. Never store a permission on the client."
@@ -26,7 +36,14 @@
     {
       "id": "membership-model",
       "type": "file-exists",
-      "anyOf": ["**/membership*.ts", "**/members*.ts", "**/members/**", "**/organizations/**", "**/workspaces/**", "**/teams/**"],
+      "anyOf": [
+        "**/membership*.ts",
+        "**/members*.ts",
+        "**/members/**",
+        "**/organizations/**",
+        "**/workspaces/**",
+        "**/teams/**"
+      ],
       "message": "no membership/workspace model in code",
       "fix": "model membership explicitly (who belongs to which resource, in which role) and derive permissions from it",
       "level": "recommended"

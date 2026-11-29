@@ -1,0 +1,62 @@
+{
+  "id": "notifications.channels",
+  "title": "Outbound communication",
+  "version": "1.0.0",
+  "summary": "Every message the product sends a person - email, push, in-app - comes from one sender, uses a template, respects consent and preferences, is idempotent, and has an unsubscribe path where the law requires one.",
+  "why": "Ad-hoc emails scattered through the code produce duplicate sends, unlocalised text and, one day, a marketing mail to someone who opted out. One sending layer makes all three impossible.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web", "android", "ios", "desktop"] },
+  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/email/**", "**/templates/**", "**/notifications/**"],
+  "agent": {
+    "instruction": "Never call a mail or push SDK directly from a feature. Send through the one module, which decides the template, the recipient's preferences, and whether the message may be sent at all.",
+    "recipe": "A notify()/send() module with typed templates, a per-user preference record, an unsubscribe token, idempotency on the business event, and a provider (Brivio/SES/FCM/APNs) behind it."
+  },
+  "checks": [
+    {
+      "id": "sending-module",
+      "type": "file-exists",
+      "anyOf": ["**/notify.ts", "**/notification*.ts", "**/mailer.*", "**/email/send.*", "**/lib/email.*", "**/notifications/**", "**/notify.*"],
+      "message": "no single outbound-notification module",
+      "fix": "route every email/push/in-app message through one module so consent, templates and idempotency live in one place",
+      "level": "core"
+    },
+    {
+      "id": "templates",
+      "type": "file-exists",
+      "anyOf": ["**/emails/**", "**/email/templates/**", "**/react-email/**", "**/*.mjml", "**/templates/emails/**", "**/messages/**/emails*"],
+      "message": "no message templates",
+      "fix": "keep message content as templates (one per type, localised) rather than strings in the code",
+      "level": "recommended"
+    },
+    {
+      "id": "preferences-or-consent",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(unsubscribe|notificationPreferences|emailOptOut|marketingConsent|optIn|preferences)",
+      "mode": "any",
+      "message": "no consent or preference gate on outbound messages",
+      "fix": "record per-channel preferences and honour an unsubscribe link in every non-transactional message",
+      "level": "recommended"
+    },
+    {
+      "id": "idempotent-send",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(alreadySent|sentAt|notificationLog|dedupe|idempotenc|message.*sent|lastNotif)",
+      "mode": "any",
+      "message": "messages are not guarded against duplicate sends",
+      "fix": "record that a message was sent for its business event, so a retry does not send it twice",
+      "level": "recommended"
+    },
+    {
+      "id": "provider-behind-module",
+      "type": "manual-attest",
+      "key": "notifications.provider",
+      "message": "no record of the delivery provider(s) and the sending identity",
+      "fix": "attest the provider (email, push) and the verified sending domain, and that no feature calls it directly",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

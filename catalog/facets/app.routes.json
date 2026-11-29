@@ -6,9 +6,31 @@
   "why": "Routes are the app's public skeleton - bookmarked, linked, indexed, deep-linked from other apps. When there is no stated structure, every new screen invents one and the URL surface drifts.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "app", "site", "service"], "surfaces": ["web", "desktop", "android", "ios", "extension"] },
-  "paths": ["**/app/**", "**/pages/**", "**/routes/**", "**/src/routes/**", "codwen.platform.json", "**/*.tsx", "**/*.kt", "**/*.swift"],
-  "docs": [{ "title": "Routes", "url": "https://standard.codwen.com/facets/app.routes" }],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "site",
+      "service"
+    ],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "extension"
+    ]
+  },
+  "paths": [
+    "**/app/**",
+    "**/pages/**",
+    "**/routes/**",
+    "**/src/routes/**",
+    "codwen.platform.json",
+    "**/*.tsx",
+    "**/*.kt",
+    "**/*.swift"
+  ],
   "agent": {
     "instruction": "Name a route for the resource, not the screen. A protected route is protected in the server and the client, from the same list.",
     "recipe": "Declare routes.convention and routes.protectedGlob in codwen.platform.json; keep a route registry or a filesystem tree; list deep links and the fallback route."
@@ -17,7 +39,16 @@
     {
       "id": "route-structure",
       "type": "file-exists",
-      "anyOf": ["**/app/**/page.tsx", "**/app/**/page.ts", "**/pages/**/*.tsx", "**/pages/**/*.vue", "**/routes/**", "**/src/routes/**", "**/app/routes/**", "**/navigation/**"],
+      "anyOf": [
+        "**/app/**/page.tsx",
+        "**/app/**/page.ts",
+        "**/pages/**/*.tsx",
+        "**/pages/**/*.vue",
+        "**/routes/**",
+        "**/src/routes/**",
+        "**/app/routes/**",
+        "**/navigation/**"
+      ],
       "message": "no identifiable route/page structure",
       "fix": "keep routes in one discoverable place (filesystem app-router, a routes/ directory, or a navigation graph)",
       "level": "core"
@@ -45,7 +76,15 @@
     {
       "id": "route-guard",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "**/*.swift", "**/middleware.*", "**/proxy.*"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.py",
+        "**/*.kt",
+        "**/*.swift",
+        "**/middleware.*",
+        "**/proxy.*"
+      ],
       "pattern": "(middleware|proxy\\.ts|layout.*auth|requireAuth|withAuth|[[(]auth[])]|beforeEach|navigationGuard|routeGuard)",
       "mode": "any",
       "message": "no route guard / auth middleware found",
@@ -55,7 +94,13 @@
     {
       "id": "deep-links",
       "type": "text-match",
-      "globs": ["**/*.json", "**/*.plist", "**/AndroidManifest.xml", "**/*.kt", "codwen.platform.json"],
+      "globs": [
+        "**/*.json",
+        "**/*.plist",
+        "**/AndroidManifest.xml",
+        "**/*.kt",
+        "codwen.platform.json"
+      ],
       "pattern": "(intent-filter|scheme|CFBundleURLTypes|applinks|universal-link|deeplink|universalLink)",
       "mode": "any",
       "message": "no deep links / universal links declared",
@@ -65,7 +110,14 @@
     {
       "id": "not-found-and-redirects",
       "type": "text-match",
-      "globs": ["**/not-found.*", "**/404.*", "**/middleware.*", "**/proxy.*", "**/next.config.*", "**/*.ts"],
+      "globs": [
+        "**/not-found.*",
+        "**/404.*",
+        "**/middleware.*",
+        "**/proxy.*",
+        "**/next.config.*",
+        "**/*.ts"
+      ],
       "pattern": "(not-found|notFound|404|redirect|permanentRedirect|rewrites)",
       "mode": "any",
       "message": "no 404 handling or redirect rules",

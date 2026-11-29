@@ -7,6 +7,8 @@
   "facets": {
     "library.packaging": "core",
     "distribution.stores": "recommended",
+    "versioning.policy": "core",
+    "libs.internal": "advanced",
     "docs.truth": "core"
   }
 }

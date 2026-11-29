@@ -17,9 +17,27 @@
     "issuer": null
   },
   "roles": [
-    { "key": "owner", "label": "Owner", "screens": ["*"], "permissions": ["*"], "enforcedBy": "server" },
-    { "key": "member", "label": "Member", "screens": ["/app/*"], "permissions": ["read", "write"], "enforcedBy": "server" },
-    { "key": "viewer", "label": "Viewer", "screens": ["/app/*"], "permissions": ["read"], "enforcedBy": "server" }
+    {
+      "key": "owner",
+      "label": "Owner",
+      "screens": ["*"],
+      "permissions": ["*"],
+      "enforcedBy": "server"
+    },
+    {
+      "key": "member",
+      "label": "Member",
+      "screens": ["/app/*"],
+      "permissions": ["read", "write"],
+      "enforcedBy": "server"
+    },
+    {
+      "key": "viewer",
+      "label": "Viewer",
+      "screens": ["/app/*"],
+      "permissions": ["read"],
+      "enforcedBy": "server"
+    }
   ],
   "tenancy": {
     "model": "shared-schema",
@@ -28,9 +46,25 @@
     "leakTest": null
   },
   "domains": [
-    { "host": "app.example.com", "purpose": "console", "env": "prod", "canonical": true },
-    { "host": "api.example.com", "purpose": "api", "env": "prod", "canonical": true },
-    { "host": "example.com", "purpose": "marketing", "env": "prod", "canonical": true, "redirectFrom": ["www.example.com"] }
+    {
+      "host": "app.example.com",
+      "purpose": "console",
+      "env": "prod",
+      "canonical": true
+    },
+    {
+      "host": "api.example.com",
+      "purpose": "api",
+      "env": "prod",
+      "canonical": true
+    },
+    {
+      "host": "example.com",
+      "purpose": "marketing",
+      "env": "prod",
+      "canonical": true,
+      "redirectFrom": ["www.example.com"]
+    }
   ],
   "stores": [],
   "routes": {

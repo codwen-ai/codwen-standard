@@ -6,11 +6,32 @@
   "why": "Client-side role checks are decoration; the real boundary is the server. A declared role-to-screen matrix makes missing enforcement - the classic broken-access-control bug - a diff you can see.",
   "severity": "critical",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
-  "paths": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "codwen.project.json"],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "service"
+    ],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios"
+    ]
+  },
+  "paths": [
+    "codwen.platform.json",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.py",
+    "**/*.kt",
+    "codwen.project.json"
+  ],
   "docs": [
-    { "title": "Broken access control (OWASP A01)", "url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/" },
-    { "title": "Roles", "url": "https://standard.codwen.com/facets/authz.roles" }
+    {
+      "title": "Broken access control (OWASP A01)",
+      "url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+    }
   ],
   "agent": {
     "instruction": "Every mutation re-checks the role on the server. A hidden button is not a permission. Prefer one authorize(subject, action, resource) call over scattered role string comparisons.",
@@ -30,7 +51,12 @@
     {
       "id": "roles-enumerated",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.py",
+        "**/*.kt"
+      ],
       "pattern": "(enum (Role|UserRole|UserType)|ROLES\\s*=|type Role|Role =|PERMISSIONS\\s*=|type Permission)",
       "mode": "any",
       "message": "roles and permissions are scattered as string literals",
@@ -40,7 +66,12 @@
     {
       "id": "server-side-enforcement",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.py"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.py"
+      ],
       "pattern": "(authorize|requireRole|hasPermission|can\\(|assertCan|checkPermission|requireAuth|withAuth|guard)",
       "mode": "any",
       "message": "no server-side authorization helper found",
@@ -60,7 +91,13 @@
     {
       "id": "negative-authorization-test",
       "type": "file-exists",
-      "anyOf": ["**/*authz*.test.*", "**/*permission*.test.*", "**/*rbac*.test.*", "**/*access*.test.*", "**/tests/**/authorization*"],
+      "anyOf": [
+        "**/*authz*.test.*",
+        "**/*permission*.test.*",
+        "**/*rbac*.test.*",
+        "**/*access*.test.*",
+        "**/tests/**/authorization*"
+      ],
       "message": "no test proving a role cannot reach what it must not",
       "fix": "add a test that a lower role is refused an admin action/route (the negative case is the one that leaks)",
       "level": "recommended"

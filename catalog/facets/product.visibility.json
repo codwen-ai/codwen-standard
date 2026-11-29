@@ -6,9 +6,31 @@
   "why": "The most expensive leak is a screen nobody meant to publish. A visibility matrix turns 'is this public?' from a guess into a lookup, and it is the input every other privacy decision needs.",
   "severity": "high",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "service", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
-  "paths": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.kt", "docs/**"],
-  "docs": [{ "title": "Visibility", "url": "https://standard.codwen.com/facets/product.visibility" }],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "service",
+      "site"
+    ],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "wear",
+      "google-tv",
+      "tizen-tv",
+      "extension"
+    ]
+  },
+  "paths": [
+    "codwen.platform.json",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.kt",
+    "docs/**"
+  ],
   "agent": {
     "instruction": "Before adding a screen or a field, decide its class (public / internal / personal / special-category) and record it. A personal field must never reach a shared response.",
     "recipe": "In codwen.platform.json: surface.public, surface.private, surface.individual, surface.shared and surface.classification. Mirror it as a data-classification table in docs."
@@ -57,7 +79,13 @@
     {
       "id": "classification-doc",
       "type": "file-exists",
-      "anyOf": ["docs/**/classification*.md", "docs/**/data-map*.md", "docs/**/visibility*.md", "docs/**/privacy*.md", "**/DATA-CLASSIFICATION.md"],
+      "anyOf": [
+        "docs/**/classification*.md",
+        "docs/**/data-map*.md",
+        "docs/**/visibility*.md",
+        "docs/**/privacy*.md",
+        "**/DATA-CLASSIFICATION.md"
+      ],
       "message": "no document mapping screens and fields to data classes",
       "fix": "add docs/product/classification.md: each data class, where it appears, and what protects it",
       "level": "advanced"

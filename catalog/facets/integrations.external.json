@@ -1,0 +1,130 @@
+{
+  "id": "integrations.external",
+  "title": "External integrations",
+  "version": "1.0.0",
+  "summary": "Every third-party service the product talks to is listed, its credential lives in a secret store, and each outbound call has a timeout, a bounded retry and a way to fail safe - including the webhooks it sends.",
+  "why": "A vendor outage should degrade one feature, not take down the app; a missing timeout ties up a worker; a retry without idempotency double-charges. Each is a line you can check, and each has caused a real incident.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "service",
+      "app",
+      "site"
+    ],
+    "surfaces": [
+      "service",
+      "web",
+      "desktop",
+      "android",
+      "ios"
+    ]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.mjs",
+    "**/*.py",
+    "**/integrations/**",
+    "**/clients/**",
+    "codwen.platform.json"
+  ],
+  "agent": {
+    "instruction": "Every outbound call needs a timeout and a bounded retry with backoff. Every write needs an idempotency key. Every third-party failure must be handled, never propagated raw to the user.",
+    "recipe": "List each vendor, its purpose and its credential source; wrap the SDK in a thin client with a timeout, jittered retry, circuit breaker and a typed error."
+  },
+  "checks": [
+    {
+      "id": "integrations-documented",
+      "type": "file-exists",
+      "anyOf": [
+        "docs/**/integrations*.md",
+        "docs/**/dependencies-external*.md",
+        "docs/**/third-party*.md",
+        "docs/**/vendors*.md",
+        "**/INTEGRATIONS.md"
+      ],
+      "message": "no list of the external services the product depends on",
+      "fix": "add docs/integrations.md: each vendor, what it is used for, where its credential lives, its criticality",
+      "level": "core"
+    },
+    {
+      "id": "outbound-timeout",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py",
+        "**/*.go"
+      ],
+      "pattern": "(AbortSignal|timeout|Timeout|signal:|setTimeout.*reject|connectTimeout|readTimeout|httpx.*timeout|requests.*timeout)",
+      "mode": "any",
+      "message": "outbound calls do not set a timeout",
+      "fix": "give every external call an explicit timeout (a call that waits forever ties up a worker)",
+      "level": "recommended"
+    },
+    {
+      "id": "retry-with-backoff",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
+      "pattern": "(retry|backoff|exponential|Retry-After|maxRetries|p-retry|tenacity)",
+      "mode": "any",
+      "message": "no bounded retry with backoff for external calls",
+      "fix": "retry transient failures with exponential backoff and jitter, capped in attempts, honouring Retry-After",
+      "level": "recommended"
+    },
+    {
+      "id": "integration-error-mapped",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
+      "pattern": "(circuit|breaker|fallback|degrade|typed.*Error|IntegrationError|ProviderError)",
+      "mode": "any",
+      "message": "no handling that isolates a failing vendor",
+      "fix": "map vendor errors to a typed result and isolate a sustained failure (circuit breaker / fallback), never surface a raw vendor error",
+      "level": "recommended"
+    },
+    {
+      "id": "outbound-webhook-signing",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
+      "pattern": "(hmac|HMAC|signature|createHmac|sign\\()",
+      "mode": "any",
+      "message": "webhooks/requests we send are not signed",
+      "fix": "sign outbound webhooks (HMAC over the raw body) with a per-endpoint secret, and send a unique event id",
+      "level": "advanced"
+    },
+    {
+      "id": "third-party-secrets",
+      "type": "text-match",
+      "globs": [
+        "**/.env.example",
+        "codwen.platform.json",
+        "docs/**/*.md"
+      ],
+      "pattern": "(api_key|API_KEY|_TOKEN|_SECRET|client_secret)",
+      "mode": "any",
+      "message": "third-party credentials are not recorded (by name) anywhere",
+      "fix": "name each credential in .env.example (names only) and state where the real value lives (secret manager)",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    {
+      "id": "integrations-documented",
+      "template": "docs/integrations.md",
+      "to": "docs/integrations.md"
+    }
+  ]
+}

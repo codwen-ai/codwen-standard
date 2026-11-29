@@ -6,11 +6,39 @@
   "why": "A store rejection costs days, and the common causes are mechanical: a missing privacy policy URL, a data-safety form that disagrees with the binary, an unsigned installer, release notes that describe the previous version. Listing the channels and their obligations turns each into a checklist item.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "app", "tool", "library", "site"], "surfaces": ["android", "ios", "desktop", "web", "wear", "google-tv", "tizen-tv", "vscode", "extension", "library"] },
-  "paths": ["codwen.platform.json", "**/store/**", "**/fastlane/**", "**/.vscodeignore", "**/manifest.json", "**/tauri.conf.json", "**/package.json"],
+  "appliesTo": {
+    "kinds": ["product", "app", "tool", "library", "site"],
+    "surfaces": [
+      "android",
+      "ios",
+      "desktop",
+      "web",
+      "wear",
+      "google-tv",
+      "tizen-tv",
+      "vscode",
+      "extension",
+      "library"
+    ]
+  },
+  "paths": [
+    "codwen.platform.json",
+    "**/store/**",
+    "**/fastlane/**",
+    "**/.vscodeignore",
+    "**/manifest.json",
+    "**/tauri.conf.json",
+    "**/package.json"
+  ],
   "docs": [
-    { "title": "App Store privacy manifests", "url": "https://developer.apple.com/documentation/bundleresources/privacy_manifest_files" },
-    { "title": "Play data safety", "url": "https://support.google.com/googleplay/android-developer/answer/10787469" }
+    {
+      "title": "App Store privacy manifests",
+      "url": "https://developer.apple.com/documentation/bundleresources/privacy_manifest_files"
+    },
+    {
+      "title": "Play data safety",
+      "url": "https://support.google.com/googleplay/android-developer/answer/10787469"
+    }
   ],
   "agent": {
     "instruction": "A release updates every surface that names the version AND every store's listing text. Cross-check the declared data collection against the actual SDKs before submitting.",
@@ -30,7 +58,14 @@
     {
       "id": "listing-metadata",
       "type": "file-exists",
-      "anyOf": ["**/store/**/*.md", "**/store/**/*.json", "**/fastlane/metadata/**", "**/play/**/*.md", "**/app-store/**", "**/listing/**"],
+      "anyOf": [
+        "**/store/**/*.md",
+        "**/store/**/*.json",
+        "**/fastlane/metadata/**",
+        "**/play/**/*.md",
+        "**/app-store/**",
+        "**/listing/**"
+      ],
       "message": "no store listing metadata in the repo",
       "fix": "keep listing text, screenshots and release notes under store/<channel>/ so a submission is reproducible",
       "level": "recommended"
@@ -38,7 +73,13 @@
     {
       "id": "privacy-manifest",
       "type": "file-exists",
-      "anyOf": ["**/PrivacyInfo.xcprivacy", "**/PrivacyInfo.*", "**/data-safety*.json", "**/data_safety*.json", "**/privacy-manifest.*"],
+      "anyOf": [
+        "**/PrivacyInfo.xcprivacy",
+        "**/PrivacyInfo.*",
+        "**/data-safety*.json",
+        "**/data_safety*.json",
+        "**/privacy-manifest.*"
+      ],
       "message": "no privacy manifest for the mobile/desktop stores",
       "fix": "add the manifest each store requires: Apple PrivacyInfo.xcprivacy (and per-SDK manifests) and the Play data-safety source",
       "level": "recommended"
@@ -46,7 +87,12 @@
     {
       "id": "release-notes",
       "type": "text-match",
-      "globs": ["**/store/**/*.md", "**/fastlane/metadata/**/*.txt", "**/CHANGELOG.md", "codwen.platform.json"],
+      "globs": [
+        "**/store/**/*.md",
+        "**/fastlane/metadata/**/*.txt",
+        "**/CHANGELOG.md",
+        "codwen.platform.json"
+      ],
       "pattern": "(what's new|whats new|release notes|releaseNotes|changelog)",
       "mode": "any",
       "message": "no release-notes surface for the stores",
@@ -56,7 +102,14 @@
     {
       "id": "package-ids",
       "type": "text-match",
-      "globs": ["codwen.platform.json", "**/build.gradle*", "**/tauri.conf.json", "**/package.json", "**/*.csproj", "**/Cargo.toml"],
+      "globs": [
+        "codwen.platform.json",
+        "**/build.gradle*",
+        "**/tauri.conf.json",
+        "**/package.json",
+        "**/*.csproj",
+        "**/Cargo.toml"
+      ],
       "pattern": "(applicationId|bundleId|bundle_id|identifier|packageId|appId|productId)",
       "mode": "any",
       "message": "the store-level application identifier is not declared or found",
@@ -66,7 +119,14 @@
     {
       "id": "signing-declared",
       "type": "text-match",
-      "globs": ["**/.github/workflows/*.yml", "**/build.gradle*", "**/*.ps1", "**/*.mjs", "**/*.json", "**/*.toml"],
+      "globs": [
+        "**/.github/workflows/*.yml",
+        "**/build.gradle*",
+        "**/*.ps1",
+        "**/*.mjs",
+        "**/*.json",
+        "**/*.toml"
+      ],
       "pattern": "(signingConfig|keystore|signtool|notariz|codesign|osslsigncode|provisioningProfile)",
       "mode": "any",
       "message": "no code-signing / notarisation step declared",
@@ -74,5 +134,11 @@
       "level": "advanced"
     }
   ],
-  "scaffold": [{ "id": "channels-declared", "template": "store/README.md", "to": "store/README.md" }]
+  "scaffold": [
+    {
+      "id": "channels-declared",
+      "template": "store/README.md",
+      "to": "store/README.md"
+    }
+  ]
 }

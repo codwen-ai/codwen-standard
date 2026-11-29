@@ -1,0 +1,65 @@
+{
+  "id": "versioning.policy",
+  "title": "Versioning and deprecation",
+  "version": "1.0.0",
+  "summary": "What a version number means, how the public surface changes across versions, and how a breaking change is announced and retired - so a consumer can upgrade on purpose, not by surprise.",
+  "why": "A version that does not say what changed is a number, not a promise. A deprecation window turns a breaking change from an outage for your consumers into a scheduled migration.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["library", "service", "product", "tool"], "surfaces": ["library", "service", "cli", "web"] },
+  "paths": ["**/package.json", "**/Cargo.toml", "**/pyproject.toml", "CHANGELOG.md", "docs/**", "**/openapi*"],
+  "docs": [{ "title": "Semantic Versioning", "url": "https://semver.org" }],
+  "agent": {
+    "instruction": "A breaking change to a public surface is a major version and a deprecation note, never a silent one. Announce it before you ship it.",
+    "recipe": "SemVer for artifacts, a version in the API path or header, a deprecation policy with a window, and a CHANGELOG that states breaking changes explicitly."
+  },
+  "checks": [
+    {
+      "id": "semver",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/version",
+      "exists": true,
+      "message": "no version declared in the manifest",
+      "fix": "declare a SemVer version and bump it per release (major for a breaking change)",
+      "level": "recommended"
+    },
+    {
+      "id": "api-versioning",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.py", "**/*.go", "**/openapi*", "**/routes/**"],
+      "pattern": "(\"/v\\\\d|/v1/|/v2/|apiVersion|API_VERSION|Accept-Version)",
+      "mode": "any",
+      "message": "no API versioning scheme for a service surface",
+      "fix": "version the base path or send an explicit version header so breaking changes get a migration window",
+      "level": "recommended"
+    },
+    {
+      "id": "deprecation-policy",
+      "type": "file-exists",
+      "anyOf": ["docs/**/deprecat*.md", "docs/**/versioning*.md", "docs/**/api-lifecycle*", "DEPRECATION.md"],
+      "message": "no deprecation policy",
+      "fix": "state how an old version or field is announced, how long it is supported, and how it is removed",
+      "level": "advanced"
+    },
+    {
+      "id": "changelog-breaking",
+      "type": "text-match",
+      "globs": ["CHANGELOG.md", "CHANGELOG", "releases/**/*.md"],
+      "pattern": "(BREAKING|Breaking|breaking change|Removed|Deprecated)",
+      "mode": "any",
+      "message": "the changelog does not mark breaking changes",
+      "fix": "mark breaking changes explicitly (a BREAKING section) so an upgrade is a decision",
+      "level": "advanced"
+    },
+    {
+      "id": "migration-guides",
+      "type": "file-exists",
+      "anyOf": ["docs/**/migrat*.md", "MIGRATION.md", "UPGRADING.md", "docs/**/upgrade*.md"],
+      "message": "no migration guide for upgrading between major versions",
+      "fix": "write a migration guide per major version, naming each breaking change and its replacement",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

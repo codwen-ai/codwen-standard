@@ -1,0 +1,69 @@
+{
+  "id": "security.abuse",
+  "title": "Abuse, rate limiting and quotas",
+  "version": "1.0.0",
+  "summary": "The public surfaces are defended against abuse: rate limits on auth and writes, bot protection on signup, per-user quotas, and a cap on expensive operations - so one actor cannot exhaust the service.",
+  "why": "Signup abuse, credential stuffing and a runaway client are the failures that arrive uninvited. Each has a cheap, standard mitigation; without one, the first incident is also the discovery.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "site"], "surfaces": ["service", "web"] },
+  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/middleware.*", "**/proxy.*", "**/routes/**"],
+  "docs": [{ "title": "OWASP API security", "url": "https://owasp.org/API-Security/" }],
+  "agent": {
+    "instruction": "Every unauthenticated write and every auth endpoint has a rate limit. Expensive operations have a quota. Never rely on the client to throttle itself.",
+    "recipe": "A rate limiter (token bucket in Redis/memory) keyed by user+ip on auth and writes; a per-plan quota; a time-bound, single-use token for signup/email verification."
+  },
+  "checks": [
+    {
+      "id": "rate-limiting",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.go"],
+      "pattern": "(rateLimit|rate-limit|ratelimit|RateLimiter|throttle|tokenBucket|@upstash/ratelimit|slowapi)",
+      "mode": "any",
+      "message": "no rate limiting found",
+      "fix": "rate-limit the auth endpoints and unauthenticated writes (token bucket, per ip+user)",
+      "level": "core"
+    },
+    {
+      "id": "auth-throttled",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/auth/**", "**/routes/**", "**/*.py"],
+      "pattern": "(loginAttempt|failedAttempts|lockout|backoff.*auth|accountLocked|tooManyRequests)",
+      "mode": "any",
+      "message": "no defence against credential stuffing on the auth path",
+      "fix": "throttle repeated failed sign-ins and add a lockout or exponential backoff",
+      "level": "recommended"
+    },
+    {
+      "id": "bot-protection",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.py"],
+      "pattern": "(captcha|hcaptcha|recaptcha|turnstile|proofOfWork|botProtection)",
+      "mode": "any",
+      "message": "no bot protection on public signup/forms",
+      "fix": "protect signup and public writes with a captcha/turnstile or a proof-of-work/email-verification step",
+      "level": "recommended"
+    },
+    {
+      "id": "quotas",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(quota|usageLimit|monthlyLimit|maxRequests|budget|spendCap|limitPer)",
+      "mode": "any",
+      "message": "no per-user/plan quota on expensive operations",
+      "fix": "cap usage per plan/user (a quota or spend cap) so one account cannot exhaust a shared resource",
+      "level": "recommended"
+    },
+    {
+      "id": "input-size-limits",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(maxBody|bodyLimit|maxSize|contentLength|maxUpload|limit:\\s*'|max_length)",
+      "mode": "any",
+      "message": "no payload/upload size limit on the public surface",
+      "fix": "set a maximum body/upload size so a single request cannot allocate unbounded memory",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

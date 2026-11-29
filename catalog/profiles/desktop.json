@@ -12,6 +12,9 @@
     "platform.boundaries": "recommended",
     "identity.auth": "recommended",
     "i18n.locales": "recommended",
+    "brand.identity": "recommended",
+    "notifications.channels": "recommended",
+    "privacy.consent": "recommended",
     "a11y.contract": "recommended",
     "ui.responsive": "recommended",
     "feedback.support": "recommended"

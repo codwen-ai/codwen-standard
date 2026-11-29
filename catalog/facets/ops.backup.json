@@ -1,0 +1,95 @@
+{
+  "id": "ops.backup",
+  "title": "Backup and recovery",
+  "version": "1.0.0",
+  "summary": "Stateful data is backed up on a schedule, the restore is tested, the recovery objectives are stated, and the procedure is written down - so an incident is a known drill, not a first attempt.",
+  "why": "A backup nobody has restored is a hope. The moment you need it is the worst moment to discover the restore does not work, or that nobody kept the procedure.",
+  "severity": "high",
+  "level": "advanced",
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "service",
+      "app"
+    ],
+    "surfaces": [
+      "service",
+      "web"
+    ]
+  },
+  "paths": [
+    "**/*.tf",
+    "**/migrations/**",
+    "docs/**",
+    "**/backup*",
+    "**/scripts/*backup*",
+    "**/restore*"
+  ],
+  "agent": {
+    "instruction": "A schema or data change updates the backup and restore procedure in the same change. Never assume point-in-time recovery exists - check it is enabled.",
+    "recipe": "Scheduled backups (PITR where available), a scripted restore, a documented RTO/RPO, and a periodic restore drill with its date recorded."
+  },
+  "checks": [
+    {
+      "id": "backup-configured",
+      "type": "text-match",
+      "globs": [
+        "**/*.tf",
+        "**/*.yaml",
+        "**/*.yml",
+        "**/*.json",
+        "docs/**/*.md"
+      ],
+      "pattern": "(backup|snapshot|pitr|point-in-time|retention.*backup|automated.*backup)",
+      "mode": "any",
+      "message": "no backup configuration or record",
+      "fix": "configure scheduled backups (and PITR where the database offers it) and record where they live",
+      "level": "recommended"
+    },
+    {
+      "id": "restore-runbook",
+      "type": "file-exists",
+      "anyOf": [
+        "docs/**/restore*.md",
+        "docs/**/recovery*.md",
+        "docs/**/disaster*.md",
+        "docs/runbooks/**/*backup*",
+        "docs/runbooks/**/*restore*"
+      ],
+      "message": "no restore/recovery runbook",
+      "fix": "write the restore procedure step by step, with the commands and the expected outcome",
+      "level": "recommended"
+    },
+    {
+      "id": "rto-rpo",
+      "type": "manual-attest",
+      "key": "ops.rto-rpo",
+      "message": "no recovery objectives stated",
+      "fix": "state the recovery time and recovery point objectives (RTO/RPO) and that the backup schedule meets them",
+      "level": "advanced"
+    },
+    {
+      "id": "restore-drill",
+      "type": "manual-attest",
+      "key": "ops.restore-drill",
+      "message": "no record of a tested restore",
+      "fix": "run a restore drill on a schedule and record the date and result (an untested backup is a hypothesis)",
+      "level": "advanced"
+    },
+    {
+      "id": "offsite-or-immutable",
+      "type": "manual-attest",
+      "key": "ops.backup-isolation",
+      "message": "no record that backups survive the failure they protect against",
+      "fix": "attest that a backup copy is offsite and/or immutable (ransomware and account-deletion both defeat an in-place backup)",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    {
+      "id": "restore-runbook",
+      "template": "docs/runbooks/restore.md",
+      "to": "docs/runbooks/restore.md"
+    }
+  ]
+}

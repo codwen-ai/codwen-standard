@@ -7,7 +7,11 @@
   "severity": "high",
   "level": "core",
   "appliesTo": {
-    "kinds": ["product", "app", "site"],
+    "kinds": [
+      "product",
+      "app",
+      "site"
+    ],
     "surfaces": [
       "web",
       "desktop",
@@ -30,10 +34,9 @@
     "**/*.swift"
   ],
   "docs": [
-    { "title": "WCAG 2.2", "url": "https://www.w3.org/TR/WCAG22/" },
     {
-      "title": "European Accessibility Act",
-      "url": "https://standard.codwen.com/facets/a11y.contract"
+      "title": "WCAG 2.2",
+      "url": "https://www.w3.org/TR/WCAG22/"
     }
   ],
   "agent": {
@@ -59,7 +62,13 @@
     {
       "id": "labels",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.html"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.html"
+      ],
       "pattern": "(aria-label|htmlFor=|aria-labelledby|<label)",
       "mode": "any",
       "message": "no labelled form controls found",
@@ -86,7 +95,13 @@
     {
       "id": "skip-link",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.html"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.html"
+      ],
       "pattern": "(skip-to|skipToContent|skip-link|skipLink)",
       "mode": "any",
       "message": "no skip-to-content link",
@@ -96,7 +111,13 @@
     {
       "id": "alternative-text",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.html"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.html"
+      ],
       "pattern": "(alt=|aria-hidden|role=\"img\"|contentDescription)",
       "mode": "any",
       "message": "images carry no alternative text",

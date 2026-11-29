@@ -9,16 +9,16 @@ The Codwen Standard has two per-project documents:
 This page is about the second one. It exists because six facets ask questions that a prose document
 answers differently every time:
 
-| facet | what it reads | the question it answers |
-|---|---|---|
-| `product.model` | the whole document | does the product shape exist as facts at all |
-| `product.visibility` | `surface` | what is public, private, per-user, shared; which data classes |
-| `identity.auth` | `identity` | which sign-in methods, providers, MFA, session strategy |
-| `authz.roles` | `roles` | which roles exist, what each may do, which screens each reaches |
-| `tenancy.model` | `tenancy` | single or multi tenant, the isolation key, how it is enforced |
-| `domains.registry` | `domains` | each host and its purpose, the canonical one, the redirects |
-| `distribution.stores` | `stores` | which store each app ships to, its listing and privacy manifest |
-| `app.routes` | `routes` | the route convention, which routes are protected, the deep links |
+| facet                 | what it reads      | the question it answers                                          |
+| --------------------- | ------------------ | ---------------------------------------------------------------- |
+| `product.model`       | the whole document | does the product shape exist as facts at all                     |
+| `product.visibility`  | `surface`          | what is public, private, per-user, shared; which data classes    |
+| `identity.auth`       | `identity`         | which sign-in methods, providers, MFA, session strategy          |
+| `authz.roles`         | `roles`            | which roles exist, what each may do, which screens each reaches  |
+| `tenancy.model`       | `tenancy`          | single or multi tenant, the isolation key, how it is enforced    |
+| `domains.registry`    | `domains`          | each host and its purpose, the canonical one, the redirects      |
+| `distribution.stores` | `stores`           | which store each app ships to, its listing and privacy manifest  |
+| `app.routes`          | `routes`           | the route convention, which routes are protected, the deep links |
 
 ## Shape
 

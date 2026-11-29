@@ -5,19 +5,19 @@ fallback), or `n/a`. This is the answer to "does the TV app support this?".
 
 Surfaces: web, desktop, Android, iOS, Wear, Google TV, Tizen TV, VS Code, browser extension.
 
-| Capability | web | desktop | Android | iOS | Wear | TV | Notes |
-|---|---|---|---|---|---|---|---|
-| Sign in | yes | yes | yes | yes | partial | partial | TV/Wear use a device-code or QR flow |
-| Offline use | partial | yes | yes | yes | no | no | web: service worker cache |
-| File upload | yes | yes | yes | yes | no | no | |
-| Camera | partial | no | yes | yes | no | no | browser camera only |
-| Push notifications | yes | yes | yes | yes | yes | no | |
-| Background sync | no | yes | partial | partial | no | no | |
-| Pointer input | yes | yes | no | no | no | no | |
-| Touch input | partial | partial | yes | yes | yes | no | |
-| D-pad / remote | no | no | no | no | no | yes | focus order is the navigation model |
-| Rotary input | no | no | no | no | yes | no | |
-| Voice input | partial | partial | yes | yes | yes | partial | |
+| Capability         | web     | desktop | Android | iOS     | Wear    | TV      | Notes                                |
+| ------------------ | ------- | ------- | ------- | ------- | ------- | ------- | ------------------------------------ |
+| Sign in            | yes     | yes     | yes     | yes     | partial | partial | TV/Wear use a device-code or QR flow |
+| Offline use        | partial | yes     | yes     | yes     | no      | no      | web: service worker cache            |
+| File upload        | yes     | yes     | yes     | yes     | no      | no      |                                      |
+| Camera             | partial | no      | yes     | yes     | no      | no      | browser camera only                  |
+| Push notifications | yes     | yes     | yes     | yes     | yes     | no      |                                      |
+| Background sync    | no      | yes     | partial | partial | no      | no      |                                      |
+| Pointer input      | yes     | yes     | no      | no      | no      | no      |                                      |
+| Touch input        | partial | partial | yes     | yes     | yes     | no      |                                      |
+| D-pad / remote     | no      | no      | no      | no      | no      | yes     | focus order is the navigation model  |
+| Rotary input       | no      | no      | no      | no      | yes     | no      |                                      |
+| Voice input        | partial | partial | yes     | yes     | yes     | partial |                                      |
 
 ## Rules
 

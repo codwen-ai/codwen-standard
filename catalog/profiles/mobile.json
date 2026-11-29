@@ -16,7 +16,10 @@
     "identity.auth": "recommended",
     "authz.roles": "recommended",
     "privacy.data": "recommended",
+    "privacy.consent": "recommended",
     "i18n.locales": "recommended",
+    "brand.identity": "recommended",
+    "notifications.channels": "recommended",
     "analytics.events": "advanced",
     "payments.billing": "advanced"
   }

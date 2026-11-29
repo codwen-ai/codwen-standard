@@ -84,6 +84,11 @@ export function validateCatalog(catalog) {
     for (const s of f.scaffold ?? []) {
       if (!checkIds.has(s.id)) errors.push(`${where}: scaffold "${s.id}" does not answer any check`);
     }
+    for (const d of f.docs ?? []) {
+      if (typeof d?.url === 'string' && d.url.includes('standard.codwen.com/facets')) {
+        errors.push(`${where}: doc link uses the placeholder domain (${d.url}) - point at a real page or omit it`);
+      }
+    }
   }
   for (const [name, p] of Object.entries(catalog.profiles)) {
     for (const parent of p.extends ?? []) {

@@ -1,0 +1,102 @@
+{
+  "id": "infra.regions",
+  "title": "Regions and data residency",
+  "version": "1.0.0",
+  "summary": "Where the product runs and where data lives, stated per environment and per data class - so residency questions have an answer and a single-region default is a decision, not an accident.",
+  "why": "Data residency is contractual as often as it is legal, and it is decided by a hundred small choices (bucket region, failover region, analytics endpoint). Naming them once prevents the question 'where is this data?' from taking a day to answer.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "service",
+      "app",
+      "site"
+    ],
+    "surfaces": [
+      "service",
+      "web"
+    ]
+  },
+  "paths": [
+    "**/*.tf",
+    "**/*.tfvars",
+    "**/docker-compose*.y*ml",
+    "**/k8s/**",
+    "codwen.platform.json",
+    "docs/**"
+  ],
+  "docs": [
+    {
+      "title": "GDPR Chapter V (transfers)",
+      "url": "https://gdpr-info.eu/chapter-5/"
+    }
+  ],
+  "agent": {
+    "instruction": "Never introduce a new region, bucket or third-party endpoint without recording it here. A cross-region copy of personal data is a transfer - say so.",
+    "recipe": "Declare the primary region, any failover region, and per data class where it is stored. Name the mechanism for any transfer outside the EEA (SCCs, adequacy)."
+  },
+  "checks": [
+    {
+      "id": "regions-declared",
+      "type": "file-exists",
+      "anyOf": [
+        "docs/**/regions*.md",
+        "docs/**/infrastructure*.md",
+        "docs/**/deployment*.md",
+        "docs/**/architecture*.md",
+        "**/REGIONS.md"
+      ],
+      "message": "no record of which regions the product runs in",
+      "fix": "add docs/infrastructure/regions.md: the primary region, the failover region, and what lives where",
+      "level": "recommended"
+    },
+    {
+      "id": "region-in-iac",
+      "type": "text-match",
+      "globs": [
+        "**/*.tf",
+        "**/*.tfvars",
+        "**/cloudbuild*.y*ml",
+        "**/*.service.yaml",
+        "**/wrangler.toml"
+      ],
+      "pattern": "(region|location|europe-|us-|eu-|zone)",
+      "mode": "any",
+      "message": "no region configured in the infrastructure",
+      "fix": "set the region explicitly in IaC/config rather than relying on a provider default",
+      "level": "recommended"
+    },
+    {
+      "id": "data-class-per-region",
+      "type": "manual-attest",
+      "key": "infra.data-residency",
+      "message": "no record of which data class lives in which region",
+      "fix": "attest the mapping: personal data, backups, analytics and logs each anchored to a region",
+      "level": "advanced"
+    },
+    {
+      "id": "multi-region-or-single",
+      "type": "manual-attest",
+      "key": "infra.topology",
+      "message": "no record of the deployment topology across regions",
+      "fix": "state single-region or multi-region, the failover behaviour, and the recovery objective (RTO/RPO)",
+      "level": "advanced"
+    },
+    {
+      "id": "transfer-mechanism",
+      "type": "manual-attest",
+      "key": "infra.transfer-mechanism",
+      "message": "no record of the mechanism for any cross-border data transfer",
+      "fix": "if personal data leaves the EEA, name the safeguard (SCCs, adequacy decision) and where it is documented",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    {
+      "id": "regions-declared",
+      "template": "docs/infrastructure/regions.md",
+      "to": "docs/infrastructure/regions.md"
+    }
+  ]
+}

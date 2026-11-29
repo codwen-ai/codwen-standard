@@ -224,10 +224,11 @@ export async function main(argv) {
     }
 
     case 'init': {
+      const catalog = loadCatalog(catalogDir);
       const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
       const doc = {
         $schema: 'https://standard.codwen.com/schema/codwen.standard.json',
-        standard: '^1.0.0',
+        standard: `^${catalog.manifest.catalogVersion}`,
         profiles: project.profiles,
         surfaces: project.surfaces,
         facets: {},
@@ -355,11 +356,9 @@ export async function main(argv) {
       if (opts.report) writeFileSync(resolve(opts.report), `${renderJson(report)}\n`, 'utf8');
       process.stdout.write(text);
 
-      if (process.env.CODWEN_STANDARD_STRICT === '1' || opts.strict) {
-        process.exitCode = report.summary.blocking > 0 ? 1 : 0;
-      } else {
-        process.exitCode = report.summary.blocking > 0 ? 1 : 0;
-      }
+      // The exit code is driven only by blocking findings, which exist only under an explicit
+      // `enforce: error`/`new` or `--strict`. Warn-only runs always exit 0.
+      process.exitCode = report.summary.blocking > 0 ? 1 : 0;
       return;
     }
   }

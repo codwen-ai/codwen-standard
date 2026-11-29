@@ -31,7 +31,7 @@ Add `--strict` only in CI, when you want those warnings to fail a build.
 Example (abridged) against a small library:
 
 ```text
-Codwen Standard v1.1.0 - media-tools
+Codwen Standard v1.2.0 - media-tools
 kind=library profiles=[core, library] surfaces=[library] 11ms
 
 Missing (1 facet)
@@ -86,58 +86,72 @@ There are 8 profiles. `core` is added to every project; the rest come from the p
 (`codwen.project.json` `kind`) or from `codwen.standard.json`. The "implied by kind" column is what
 the runner derives when nothing is declared.
 
-| profile   | title                | implied by kind          | adds facets (level)                                                                                                                                                                                                                                                                       |
-| --------- | -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core`    | Core (every project) | every project            | `repo.hygiene` (core), `agent.knowledge` (core), `docs.truth` (core), `docs.freshness` (core), `product.model` (core), `test.strategy` (core), `security.baseline` (core), `release.ripple` (core), `config.env` (recommended), `observability.health` (recommended), `observability.telemetry` (recommended), `legal.licensing` (recommended), `legal.baseline` (advanced) |
-| `web`     | Web surface          | `site`, `product`, `app` | `web.app-shell` (core), `app.routes` (core), `ui.ux-contract` (core), `a11y.contract` (core), `ui.responsive` (recommended), `feedback.support` (recommended), `seo.technical` (recommended), `analytics.events` (recommended), `perf.budgets` (recommended), `i18n.locales` (recommended), `product.visibility` (recommended), `product.workflows` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `domains.registry` (recommended), `payments.billing` (advanced), `collab.model` (advanced), `seo.aeo` (advanced) |
-| `service` | Backend service      | `service`, `product`     | `api.contract` (core), `observability.health` (core), `data.migrations` (recommended), `jobs.scheduling` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `tenancy.model` (recommended), `privacy.data` (recommended), `product.visibility` (recommended), `domains.registry` (recommended), `payments.billing` (advanced) |
-| `desktop` | Desktop surface      | `app`                    | `platform.desktop` (core), `ui.ux-contract` (core), `distribution.stores` (recommended), `app.routes` (recommended), `platform.boundaries` (recommended), `identity.auth` (recommended), `i18n.locales` (recommended), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended) |
-| `mobile`  | Mobile surface       | `app`                    | `platform.mobile` (core), `distribution.stores` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended), `app.routes` (recommended), `platform.boundaries` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `privacy.data` (recommended), `i18n.locales` (recommended), `analytics.events` (advanced), `payments.billing` (advanced) |
-| `library` | Published library    | `library`                | `library.packaging` (core), `docs.truth` (core), `distribution.stores` (recommended)                                                                                                                                                                                                      |
-| `cli`     | Command-line tool    | `tool`                   | `cli.contract` (core), `distribution.stores` (advanced)                                                                                                                                                                                                                                   |
-| `lab`     | Research lab         | `research`               | `research.hygiene` (core), `test.strategy` (recommended)                                                                                                                                                                                                                                  |
+| profile   | title                | implied by kind          | adds facets (level)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------- | -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core`    | Core (every project) | every project            | `repo.hygiene` (core), `agent.knowledge` (core), `docs.truth` (core), `docs.freshness` (core), `product.model` (core), `test.strategy` (core), `security.baseline` (core), `release.ripple` (core), `config.env` (recommended), `stack.declared` (recommended), `versioning.policy` (recommended), `observability.health` (recommended), `observability.telemetry` (recommended), `legal.licensing` (recommended), `legal.baseline` (advanced)                                                                                                                                                                     |
+| `web`     | Web surface          | `site`, `product`, `app` | `web.app-shell` (core), `app.routes` (core), `brand.identity` (core), `ui.ux-contract` (core), `a11y.contract` (core), `ui.responsive` (recommended), `feedback.support` (recommended), `support.model` (recommended), `notifications.channels` (recommended), `privacy.consent` (recommended), `integrations.external` (recommended), `seo.technical` (recommended), `analytics.events` (recommended), `perf.budgets` (recommended), `i18n.locales` (recommended), `product.visibility` (recommended), `product.workflows` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `domains.registry` (recommended), `payments.billing` (advanced), `collab.model` (advanced), `features.registry` (advanced), `suite.model` (advanced), `infra.regions` (advanced), `security.abuse` (advanced), `libs.internal` (advanced), `seo.aeo` (advanced) |
+| `service` | Backend service      | `service`, `product`     | `api.contract` (core), `observability.health` (core), `data.migrations` (recommended), `jobs.scheduling` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `tenancy.model` (recommended), `privacy.data` (recommended), `privacy.consent` (recommended), `product.visibility` (recommended), `domains.registry` (recommended), `integrations.external` (recommended), `notifications.channels` (recommended), `infra.regions` (recommended), `security.abuse` (recommended), `ops.backup` (recommended), `cost.model` (recommended), `payments.billing` (advanced), `audit.log` (advanced), `realtime.contract` (advanced), `features.registry` (advanced), `libs.internal` (advanced)                                                                                                                                                                                            |
+| `desktop` | Desktop surface      | `app`                    | `platform.desktop` (core), `ui.ux-contract` (core), `distribution.stores` (recommended), `app.routes` (recommended), `platform.boundaries` (recommended), `identity.auth` (recommended), `i18n.locales` (recommended), `brand.identity` (recommended), `notifications.channels` (recommended), `privacy.consent` (recommended), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended)                                                                                                                                                                                                                           |
+| `mobile`  | Mobile surface       | `app`                    | `platform.mobile` (core), `distribution.stores` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended), `app.routes` (recommended), `platform.boundaries` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `privacy.data` (recommended), `privacy.consent` (recommended), `i18n.locales` (recommended), `brand.identity` (recommended), `notifications.channels` (recommended), `analytics.events` (advanced), `payments.billing` (advanced)                                                                                                          |
+| `library` | Published library    | `library`                | `library.packaging` (core), `docs.truth` (core), `versioning.policy` (core), `distribution.stores` (recommended), `libs.internal` (advanced)                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `cli`     | Command-line tool    | `tool`                   | `cli.contract` (core), `distribution.stores` (advanced)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `lab`     | Research lab         | `research`               | `research.hygiene` (core), `test.strategy` (recommended)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-## The 43 facets, by category
+## The 59 facets, by category
 
 The id prefix is the category. Run `codwen facets` for the live list, or `codwen explain <id>` for one
 facet in full.
 
-| category        | facets                                            |
-| --------------- | ------------------------------------------------- |
-| `a11y`         | `a11y.contract`                                          |
-| `agent`        | `agent.knowledge`                                        |
-| `analytics`    | `analytics.events`                                       |
-| `api`          | `api.contract`                                           |
-| `app`          | `app.routes`                                             |
-| `authz`        | `authz.roles`                                            |
-| `cli`          | `cli.contract`                                           |
-| `collab`       | `collab.model`                                           |
-| `config`       | `config.env`                                             |
-| `data`         | `data.migrations`                                        |
-| `distribution` | `distribution.stores`                                    |
-| `docs`         | `docs.freshness`, `docs.truth`                           |
-| `domains`      | `domains.registry`                                       |
-| `feedback`     | `feedback.support`                                       |
-| `i18n`         | `i18n.locales`                                           |
-| `identity`     | `identity.auth`                                          |
-| `jobs`         | `jobs.scheduling`                                        |
-| `legal`        | `legal.baseline`, `legal.licensing`                      |
-| `library`      | `library.packaging`                                      |
-| `observability`| `observability.health`, `observability.telemetry`        |
-| `payments`     | `payments.billing`                                       |
-| `perf`         | `perf.budgets`                                           |
-| `platform`     | `platform.boundaries`, `platform.desktop`, `platform.mobile` |
-| `privacy`      | `privacy.data`                                           |
-| `product`      | `product.model`, `product.visibility`, `product.workflows` |
-| `release`      | `release.ripple`                                         |
-| `repo`         | `repo.hygiene`                                           |
-| `research`     | `research.hygiene`                                       |
-| `security`     | `security.baseline`                                      |
-| `seo`          | `seo.aeo`, `seo.technical`                               |
-| `tenancy`      | `tenancy.model`                                          |
-| `test`         | `test.strategy`                                          |
-| `ui`           | `ui.responsive`, `ui.ux-contract`                        |
-| `web`          | `web.app-shell`                                          |
+| category        | facets                                                       |
+| --------------- | ------------------------------------------------------------ |
+| `a11y`          | `a11y.contract`                                              |
+| `agent`         | `agent.knowledge`                                            |
+| `analytics`     | `analytics.events`                                           |
+| `api`           | `api.contract`                                               |
+| `app`           | `app.routes`                                                 |
+| `audit`         | `audit.log`                                                  |
+| `authz`         | `authz.roles`                                                |
+| `brand`         | `brand.identity`                                             |
+| `cli`           | `cli.contract`                                               |
+| `collab`        | `collab.model`                                               |
+| `config`        | `config.env`                                                 |
+| `cost`          | `cost.model`                                                 |
+| `data`          | `data.migrations`                                            |
+| `distribution`  | `distribution.stores`                                        |
+| `docs`          | `docs.freshness`, `docs.truth`                               |
+| `domains`       | `domains.registry`                                           |
+| `features`      | `features.registry`                                          |
+| `feedback`      | `feedback.support`                                           |
+| `i18n`          | `i18n.locales`                                               |
+| `identity`      | `identity.auth`                                              |
+| `infra`         | `infra.regions`                                              |
+| `integrations`  | `integrations.external`                                      |
+| `jobs`          | `jobs.scheduling`                                            |
+| `legal`         | `legal.baseline`, `legal.licensing`                          |
+| `libs`          | `libs.internal`                                              |
+| `library`       | `library.packaging`                                          |
+| `notifications` | `notifications.channels`                                     |
+| `observability` | `observability.health`, `observability.telemetry`            |
+| `ops`           | `ops.backup`                                                 |
+| `payments`      | `payments.billing`                                           |
+| `perf`          | `perf.budgets`                                               |
+| `platform`      | `platform.boundaries`, `platform.desktop`, `platform.mobile` |
+| `privacy`       | `privacy.consent`, `privacy.data`                            |
+| `product`       | `product.model`, `product.visibility`, `product.workflows`   |
+| `realtime`      | `realtime.contract`                                          |
+| `release`       | `release.ripple`                                             |
+| `repo`          | `repo.hygiene`                                               |
+| `research`      | `research.hygiene`                                           |
+| `security`      | `security.abuse`, `security.baseline`                        |
+| `seo`           | `seo.aeo`, `seo.technical`                                   |
+| `stack`         | `stack.declared`                                             |
+| `suite`         | `suite.model`                                                |
+| `support`       | `support.model`                                              |
+| `tenancy`       | `tenancy.model`                                              |
+| `test`          | `test.strategy`                                              |
+| `ui`            | `ui.responsive`, `ui.ux-contract`                            |
+| `versioning`    | `versioning.policy`                                          |
+| `web`           | `web.app-shell`                                              |
 
 ## CLI
 

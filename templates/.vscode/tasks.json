@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "standard: check (warn)",
+      "type": "shell",
+      "command": "node",
+      "args": ["${input:standardPath}", "check", "--root", "${workspaceFolder}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "standard: check (changed files only)",
+      "type": "shell",
+      "command": "node",
+      "args": ["${input:standardPath}", "check", "--root", "${workspaceFolder}", "--changed"],
+      "problemMatcher": []
+    },
+    {
+      "label": "standard: apply (dry run)",
+      "type": "shell",
+      "command": "node",
+      "args": ["${input:standardPath}", "apply", "--root", "${workspaceFolder}"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "standardPath",
+      "type": "promptString",
+      "description": "Path to bin/codwen.mjs (the @codwen/standard checkout)",
+      "default": "E:/gh/standard/bin/codwen.mjs"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "realtime.contract",
+  "title": "Realtime and sync",
+  "version": "1.0.0",
+  "summary": "If the product pushes live updates, the connection contract is declared: how it authenticates, how it reconnects, how it behaves on backpressure, and what it guarantees about ordering.",
+  "why": "A websocket that reconnects without backoff becomes a thundering herd; one that drops messages silently corrupts shared state. Naming the contract turns each into a reviewed decision.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web", "desktop", "android", "ios"] },
+  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.rs", "**/ws/**", "**/realtime/**", "**/socket*"],
+  "agent": {
+    "instruction": "Authenticate on connect, reconnect with jittered backoff, and never assume a message arrived - reconcile on resume. Prefer a CRDT or a server-authoritative ordering over last-write-wins.",
+    "recipe": "Declare the transport, auth-on-connect, heartbeat, reconnect policy, and the conflict-resolution rule. Read the rules from codwen.project.json where they exist."
+  },
+  "checks": [
+    {
+      "id": "transport-declared",
+      "type": "file-exists",
+      "anyOf": ["**/ws/**", "**/realtime/**", "**/socket*.ts", "**/ws.ts", "**/*socket*.py", "**/*websocket*.*", "docs/**/realtime*.md"],
+      "message": "no realtime transport identified",
+      "fix": "keep the realtime code in one place and document the transport (websocket, SSE, WebRTC)",
+      "level": "recommended"
+    },
+    {
+      "id": "auth-on-connect",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.rs"],
+      "pattern": "(onConnect|verifyToken|upgrade.*auth|bearer.*ws|subscribe.*auth|handshake.*token)",
+      "mode": "any",
+      "message": "the realtime connection does not authenticate on connect",
+      "fix": "authenticate and authorise the subscription when the connection is established, not per message",
+      "level": "recommended"
+    },
+    {
+      "id": "reconnect-backoff",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.kt", "**/*.swift", "**/*.rs"],
+      "pattern": "(reconnect|ReconnectingWebSocket|backoff|onclose|resubscribe|heartbeat|ping)",
+      "mode": "any",
+      "message": "no reconnect/backoff strategy for the live connection",
+      "fix": "reconnect with exponential backoff and jitter, re-subscribe, and heartbeat to detect a dead socket",
+      "level": "recommended"
+    },
+    {
+      "id": "backpressure-handling",
+      "type": "manual-attest",
+      "key": "realtime.backpressure",
+      "message": "no record of how the stream behaves under backpressure",
+      "fix": "attest what happens when a client or server is slow: drop, queue with a bound, or disconnect",
+      "level": "advanced"
+    },
+    {
+      "id": "conflict-rule",
+      "type": "manual-attest",
+      "key": "realtime.conflict",
+      "message": "no record of the conflict/ordering guarantee",
+      "fix": "state the guarantee: server-authoritative order, a CRDT, or last-write-wins (and its consequences)",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

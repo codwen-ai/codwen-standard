@@ -6,11 +6,29 @@
   "why": "A cross-tenant leak is the failure that ends a B2B product. Isolation that lives only in developer discipline (a WHERE clause someone may forget) is not isolation; the model and its enforcement must be named and tested.",
   "severity": "critical",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web"] },
-  "paths": ["codwen.platform.json", "**/*.ts", "**/*.sql", "**/schema/**", "**/migrations/**"],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "service",
+      "app"
+    ],
+    "surfaces": [
+      "service",
+      "web"
+    ]
+  },
+  "paths": [
+    "codwen.platform.json",
+    "**/*.ts",
+    "**/*.sql",
+    "**/schema/**",
+    "**/migrations/**"
+  ],
   "docs": [
-    { "title": "Multi-tenant data isolation", "url": "https://standard.codwen.com/facets/tenancy.model" },
-    { "title": "PostgreSQL row-level security", "url": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html" }
+    {
+      "title": "PostgreSQL row-level security",
+      "url": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
+    }
   ],
   "agent": {
     "instruction": "Every tenant-scoped query goes through the org-scoped helper; never a bare table read. If you add a table that holds tenant data, it gets the isolation column and the policy in the same change.",
@@ -50,7 +68,12 @@
     {
       "id": "scoping-in-code",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.sql"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.py",
+        "**/*.sql"
+      ],
       "pattern": "(organizationId|organization_id|orgId|org_id|tenantId|tenant_id|workspaceId|workspace_id|accountId)",
       "mode": "any",
       "message": "no tenant scoping visible in the data layer",
@@ -60,7 +83,13 @@
     {
       "id": "leak-test",
       "type": "file-exists",
-      "anyOf": ["**/*tenant*.test.*", "**/*isolation*.test.*", "**/*cross-tenant*.*", "**/tests/**/tenancy*", "**/*multi-tenant*.test.*"],
+      "anyOf": [
+        "**/*tenant*.test.*",
+        "**/*isolation*.test.*",
+        "**/*cross-tenant*.*",
+        "**/tests/**/tenancy*",
+        "**/*multi-tenant*.test.*"
+      ],
       "message": "no test proving one tenant cannot read another's data",
       "fix": "add a cross-tenant leak test: authenticate as tenant A, request tenant B's id, assert 404/403",
       "level": "recommended"
@@ -68,7 +97,10 @@
     {
       "id": "rls-policy",
       "type": "text-match",
-      "globs": ["**/*.sql", "**/migrations/**"],
+      "globs": [
+        "**/*.sql",
+        "**/migrations/**"
+      ],
       "pattern": "(ENABLE ROW LEVEL SECURITY|CREATE POLICY|rls|SET LOCAL app\\.)",
       "mode": "any",
       "message": "no row-level security policy (if the model relies on the database)",

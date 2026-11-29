@@ -1,0 +1,67 @@
+{
+  "id": "brand.identity",
+  "title": "Brand identity assets",
+  "version": "1.0.0",
+  "summary": "One source for the brand: the logo set, every platform's icon and favicon, the wordmark's rules, and a contrast proof on the palette - generated from tokens, never hand-edited per surface.",
+  "why": "A brand that lives in six folders drifts into six logos. Shipping the wrong favicon or a transparent iOS icon is a visible defect that costs minutes to fix and is invisible until a user sees it.",
+  "severity": "medium",
+  "level": "core",
+  "appliesTo": { "kinds": ["product", "app", "site", "tool"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
+  "paths": ["**/favicon.*", "**/icon*.png", "**/logo*", "**/brand/**", "**/manifest.webmanifest", "**/manifest.json", "brand/**"],
+  "docs": [{ "title": "Favicons and app icons", "url": "https://evilmartians.com/chronicles/how-to-favicon-in-2021-six-files-that-fit-most-needs" }],
+  "agent": {
+    "instruction": "Generate the icon set from the one logo source; never hand-edit a derived asset. Do not stretch, recolour or restyle the mark.",
+    "recipe": "A brand/ directory holding the source (SVG) and a build script that emits favicon.ico (16/32/48), icon.svg, apple-touch-icon.png (180, opaque), icon-192/512 + maskable, and og-image (1200x630). A contrast test on the palette."
+  },
+  "checks": [
+    {
+      "id": "logo-source",
+      "type": "file-exists",
+      "anyOf": ["**/logo.svg", "brand/**/logo*", "**/logo*.svg", "**/brand/**", "**/assets/logo*"],
+      "message": "no logo source (a single mark the icon set derives from)",
+      "fix": "add the logo as one source file (SVG) and generate every platform asset from it",
+      "level": "core"
+    },
+    {
+      "id": "favicon-or-icon",
+      "type": "file-exists",
+      "anyOf": ["**/favicon.ico", "**/favicon.svg", "**/app/icon.*", "**/public/icon*", "**/apple-touch-icon.png"],
+      "message": "no favicon or app icon",
+      "fix": "ship favicon.ico, icon.svg and apple-touch-icon.png (opaque, 180x180)",
+      "level": "core"
+    },
+    {
+      "id": "pwa-or-platform-manifest",
+      "type": "file-exists",
+      "anyOf": ["**/manifest.webmanifest", "**/manifest.json", "**/site.webmanifest"],
+      "message": "no web app manifest for installed/PWA icons",
+      "fix": "add a web app manifest with 192x192 and 512x512 icons plus a maskable 512",
+      "level": "recommended"
+    },
+    {
+      "id": "social-image",
+      "type": "file-exists",
+      "anyOf": ["**/opengraph-image.*", "**/twitter-image.*", "**/og-image*", "**/social-card*", "**/og.png"],
+      "message": "no social preview image",
+      "fix": "add a 1200x630 Open Graph image so links unfurl with the brand, not a blank box",
+      "level": "recommended"
+    },
+    {
+      "id": "brand-guidelines",
+      "type": "file-exists",
+      "anyOf": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md", "**/brand-guidelines*"],
+      "message": "no written brand guidance (clear space, misuse, colour)",
+      "fix": "record the mark's rules: minimum clear space, forbidden treatments, palette, type",
+      "level": "recommended"
+    },
+    {
+      "id": "brand-generation-script",
+      "type": "file-exists",
+      "anyOf": ["**/scripts/*brand*", "**/brand/**/*.mjs", "**/brand/**/*.ps1", "**/gen-icons*", "**/*favicon*.mjs"],
+      "message": "the icon set is not generated from the source",
+      "fix": "add a script that regenerates every icon from the logo source, so the set cannot drift",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

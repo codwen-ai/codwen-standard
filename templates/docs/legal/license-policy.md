@@ -8,11 +8,11 @@
 
 ## Dependency licenses
 
-| Bucket | Licenses | Action |
-|---|---|---|
-| **Allowed** | MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0 | use freely |
-| **Review** | MPL-2.0, LGPL-2.1, LGPL-3.0, EPL-2.0, CDDL-1.0 | ask before adding |
-| **Forbidden** | GPL-2.0, GPL-3.0, AGPL-3.0, SSPL, BUSL-1.1, proprietary "no redistribution" | do not add |
+| Bucket        | Licenses                                                                    | Action            |
+| ------------- | --------------------------------------------------------------------------- | ----------------- |
+| **Allowed**   | MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0             | use freely        |
+| **Review**    | MPL-2.0, LGPL-2.1, LGPL-3.0, EPL-2.0, CDDL-1.0                              | ask before adding |
+| **Forbidden** | GPL-2.0, GPL-3.0, AGPL-3.0, SSPL, BUSL-1.1, proprietary "no redistribution" | do not add        |
 
 ## Obligations we carry
 

@@ -6,9 +6,25 @@
   "why": "'api.example.com returns 404' or 'the cookie is on the wrong host' are hour-long bugs caused by nobody writing down which host does what. A short registry ends them.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "service", "site"], "surfaces": ["*"] },
-  "paths": ["codwen.platform.json", "**/*.tf", "**/dns/**", "**/CNAME", "**/*.ts", "docs/**"],
-  "docs": [{ "title": "Domains", "url": "https://standard.codwen.com/facets/domains.registry" }],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "service",
+      "site"
+    ],
+    "surfaces": [
+      "*"
+    ]
+  },
+  "paths": [
+    "codwen.platform.json",
+    "**/*.tf",
+    "**/dns/**",
+    "**/CNAME",
+    "**/*.ts",
+    "docs/**"
+  ],
   "agent": {
     "instruction": "One purpose per host. The canonical host is the only one that serves; the others 301 into it. Never hard-code a host in the app - read it from configuration.",
     "recipe": "List hosts+purpose+env+canonical under `domains` in codwen.platform.json; keep DNS as code (Terraform/Cloudflare) in the repo; record the base URL per environment."
@@ -27,7 +43,9 @@
     {
       "id": "domain-purpose",
       "type": "text-match",
-      "globs": ["codwen.platform.json"],
+      "globs": [
+        "codwen.platform.json"
+      ],
       "pattern": "\"purpose\"",
       "mode": "any",
       "message": "domains are listed without a purpose",
@@ -37,7 +55,14 @@
     {
       "id": "dns-as-code",
       "type": "file-exists",
-      "anyOf": ["**/*.tf", "**/terraform/**", "**/cloudflare/**", "**/dns/**", "**/dnsconfig*.json", "**/zones.tf"],
+      "anyOf": [
+        "**/*.tf",
+        "**/terraform/**",
+        "**/cloudflare/**",
+        "**/dns/**",
+        "**/dnsconfig*.json",
+        "**/zones.tf"
+      ],
       "message": "DNS is not managed as code",
       "fix": "keep DNS records in the repo (Terraform or a provider config) so a host change is reviewable and reversible",
       "level": "recommended"
@@ -45,7 +70,13 @@
     {
       "id": "canonical-host",
       "type": "text-match",
-      "globs": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.astro", "**/*.html"],
+      "globs": [
+        "codwen.platform.json",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.astro",
+        "**/*.html"
+      ],
       "pattern": "(canonical|redirectFrom|redirect|301|308|www\\.)",
       "mode": "any",
       "message": "no canonical host or redirect rule declared",
@@ -55,7 +86,12 @@
     {
       "id": "no-hardcoded-host",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.js"
+      ],
       "pattern": "https?://[a-z0-9.-]+\\.(com|ro|dev|io|app|net)\\b",
       "mode": "none",
       "message": "a production host appears hard-coded in source",
@@ -65,7 +101,11 @@
     {
       "id": "email-domain",
       "type": "text-match",
-      "globs": ["**/*.tf", "docs/**/*.md", "codwen.platform.json"],
+      "globs": [
+        "**/*.tf",
+        "docs/**/*.md",
+        "codwen.platform.json"
+      ],
       "pattern": "(MX|SPF|spf1|DKIM|DMARC|_dmarc)",
       "mode": "any",
       "message": "no email/DNS authentication records referenced (SPF/DKIM/DMARC)",

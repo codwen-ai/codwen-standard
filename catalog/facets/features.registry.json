@@ -1,0 +1,98 @@
+{
+  "id": "features.registry",
+  "title": "Feature and capability registry",
+  "version": "1.0.0",
+  "summary": "Features, modules and capabilities have stable, human-readable identifiers declared once, used by entitlements, feature flags and analytics - so 'the same feature' means the same string everywhere.",
+  "why": "When a plan gate, a flag and an analytics event each invent their own name for one feature, they silently drift. One registry makes the name the contract, and makes a flag or an entitlement reference checkable.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "service",
+      "app"
+    ],
+    "surfaces": [
+      "web",
+      "service",
+      "desktop",
+      "android",
+      "ios"
+    ]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.py",
+    "**/features.*",
+    "**/flags.*",
+    "**/capabilities.*"
+  ],
+  "agent": {
+    "instruction": "A new feature, flag or entitlement starts by adding its identifier to the registry. Names are kebab-case, describe the feature, and are never reused.",
+    "recipe": "One module exporting the feature/flag ids as a typed union; entitlements, flags and analytics all import from it. Flags are short-lived and archived when the rollout finishes."
+  },
+  "checks": [
+    {
+      "id": "feature-registry",
+      "type": "file-exists",
+      "anyOf": [
+        "**/features.ts",
+        "**/features/**",
+        "**/capabilities.*",
+        "**/entitlements.*",
+        "**/flags.ts",
+        "**/flags.json",
+        "**/features.json"
+      ],
+      "message": "no central registry of features/capabilities",
+      "fix": "declare the feature/capability ids once (a typed union or a JSON registry) and import it everywhere",
+      "level": "recommended"
+    },
+    {
+      "id": "flag-naming-convention",
+      "type": "text-match",
+      "globs": [
+        "**/features.*",
+        "**/flags.*",
+        "**/capabilities.*"
+      ],
+      "pattern": "([a-z0-9-]+-[a-z0-9-]+|[A-Z][a-z]+[A-Z]|EVENTS|FEATURES|FLAGS)",
+      "mode": "any",
+      "message": "no consistent feature/flag names",
+      "fix": "use one naming convention (human-readable, kebab or prefixed) and keep every id in the registry",
+      "level": "recommended"
+    },
+    {
+      "id": "entitlement-maps-to-feature",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
+      "pattern": "(entitlement|planFeature|featuresForPlan|requiresPlan|gateByPlan|canUseFeature)",
+      "mode": "any",
+      "message": "no mapping from plan/entitlement to feature",
+      "fix": "map each plan to the feature ids it grants, read server-side, so the paywall and the registry agree",
+      "level": "advanced"
+    },
+    {
+      "id": "flag-cleanup",
+      "type": "manual-attest",
+      "key": "features.flag-lifecycle",
+      "message": "no record of how feature flags are retired",
+      "fix": "attest the lifecycle: a flag is short-lived, archived after the rollout, and its default is the shipped behaviour",
+      "level": "advanced"
+    },
+    {
+      "id": "modules-categorized",
+      "type": "manual-attest",
+      "key": "features.modules",
+      "message": "no record of the module/category structure",
+      "fix": "attest the top-level modules/categories of the product and how features are grouped by them",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

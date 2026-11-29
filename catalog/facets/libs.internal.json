@@ -1,0 +1,60 @@
+{
+  "id": "libs.internal",
+  "title": "Internal libraries and packages",
+  "version": "1.0.0",
+  "summary": "The shared code across a workspace lives in named packages with a single source, a declared versioning, and no copy-paste duplication - so a fix happens once and reaches every consumer.",
+  "why": "Three copies of a validation function means three chances to fix a bug and two chances to miss it. Declaring the package boundaries and forbidding duplication turns 'we should extract this' into a rule.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["product", "service", "app", "library", "repo"], "surfaces": ["*"] },
+  "paths": ["**/package.json", "**/pnpm-workspace.yaml", "**/packages/**", "**/libs/**", "**/Cargo.toml"],
+  "agent": {
+    "instruction": "Before copying code, check whether a package already owns it. A shared behaviour moves into a package, never into a second copy.",
+    "recipe": "A workspace (pnpm/cargo) with named packages under packages/, one owner per concern, a versioning policy, and an internal-dependencies graph."
+  },
+  "checks": [
+    {
+      "id": "workspace-declared",
+      "type": "file-exists",
+      "anyOf": ["**/pnpm-workspace.yaml", "**/lerna.json", "**/turbo.json", "**/nx.json", "**/Cargo.toml", "**/package.json"],
+      "message": "no workspace definition",
+      "fix": "declare the workspace (pnpm-workspace, cargo workspace, turbo/nx) so packages share tooling and deps",
+      "level": "recommended"
+    },
+    {
+      "id": "shared-packages",
+      "type": "file-exists",
+      "anyOf": ["**/packages/**/package.json", "**/libs/**/project.json", "**/crates/**/Cargo.toml", "**/packages/*/pyproject.toml"],
+      "message": "no shared internal packages",
+      "fix": "extract shared code into named packages under packages/ with one concern each",
+      "level": "recommended"
+    },
+    {
+      "id": "workspace-deps-used",
+      "type": "text-match",
+      "globs": ["**/package.json", "**/*.toml"],
+      "pattern": "(\"workspace:\\*\"|\"workspace:\\^|path\\s*=\\s*\"\\.\\./|\\{ workspace = true)",
+      "mode": "any",
+      "message": "workspace packages are not linked through the workspace protocol",
+      "fix": "reference internal packages through the workspace protocol (workspace:*) so versions stay coherent",
+      "level": "advanced"
+    },
+    {
+      "id": "internal-deps-documented",
+      "type": "manual-attest",
+      "key": "libs.internal-map",
+      "message": "no record of which package owns what",
+      "fix": "attest the ownership map: each package, its concern, and who depends on it",
+      "level": "advanced"
+    },
+    {
+      "id": "duplication-check",
+      "type": "file-exists",
+      "anyOf": ["**/knip.json", "**/jscpd*", "**/.config/jscpd/**", ".github/workflows/*dup*", "**/scripts/*duplicate*"],
+      "message": "no check for duplicated code across packages",
+      "fix": "add a duplication/lint check (knip, jscpd) so a second copy of a shared behaviour is caught",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

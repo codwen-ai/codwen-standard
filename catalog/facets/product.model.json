@@ -6,8 +6,18 @@
   "why": "Every one of those questions is answered somewhere today - a wiki page, a chat, a migration - and the answer differs by who you ask. A committed document makes them facts an agent can read and a reviewer can diff.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "app", "service", "site", "tool"], "surfaces": ["*"] },
-  "docs": [{ "title": "Product model", "url": "https://standard.codwen.com/facets/product.model" }],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "service",
+      "site",
+      "tool"
+    ],
+    "surfaces": [
+      "*"
+    ]
+  },
   "agent": {
     "instruction": "Declare the product surface once in codwen.platform.json. Never guess: if a section does not apply to this project, remove it and the owning facet reports it as disabled, not as absent.",
     "recipe": "Start from templates/codwen.platform.json, keep only the sections this project has, and fill each from the code (routes from the router, roles from the middleware, hosts from DNS)."
@@ -16,7 +26,9 @@
     {
       "id": "platform-document",
       "type": "file-exists",
-      "anyOf": ["codwen.platform.json"],
+      "anyOf": [
+        "codwen.platform.json"
+      ],
       "message": "no codwen.platform.json - the product shape exists only in prose",
       "fix": "add codwen.platform.json at the root (start from `codwen apply --facet product.model`) declaring the surface, identity, roles, tenancy, domains and stores this project has",
       "level": "core"
@@ -40,5 +52,11 @@
       "level": "advanced"
     }
   ],
-  "scaffold": [{ "id": "platform-document", "template": "codwen.platform.json", "to": "codwen.platform.json" }]
+  "scaffold": [
+    {
+      "id": "platform-document",
+      "template": "codwen.platform.json",
+      "to": "codwen.platform.json"
+    }
+  ]
 }

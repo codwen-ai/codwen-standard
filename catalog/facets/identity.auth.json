@@ -6,9 +6,27 @@
   "why": "Sign-in is the one flow every user walks and the one an attacker probes first. A declared policy makes accidental regressions (a session that never expires, a provider added without consent) visible in review.",
   "severity": "high",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
-  "paths": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "**/*.swift"],
-  "docs": [{ "title": "Authentication", "url": "https://standard.codwen.com/facets/identity.auth" }],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "service"
+    ],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios"
+    ]
+  },
+  "paths": [
+    "codwen.platform.json",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.py",
+    "**/*.kt",
+    "**/*.swift"
+  ],
   "agent": {
     "instruction": "Add a sign-in method in the allow-list and the session policy together. Prefer passkeys; never store a password you can hash with argon2/bcrypt instead.",
     "recipe": "Declare methods+providers+MFA+session in codwen.platform.json; implement with an OIDC provider or a maintained library; store sessions in httpOnly cookies with rotation."
@@ -27,7 +45,14 @@
     {
       "id": "auth-implemented",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.py", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.py",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(better-auth|next-auth|auth\\.js|AuthProvider|oidc-provider|passport|supabase\\.auth|clerk|keycloak|lucia|firebase auth|supabaseAuth)",
       "mode": "any",
       "message": "no authentication library or provider found in the code",
@@ -57,7 +82,11 @@
     {
       "id": "session-mechanics",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
       "pattern": "(httpOnly|SameSite|rotate|refresh_token|refreshToken|maxAge|session.*expir)",
       "mode": "any",
       "message": "session cookie flags or rotation not visible",
@@ -77,7 +106,13 @@
     {
       "id": "passkey-or-sso",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(passkey|webauthn|WebAuthn|PublicKeyCredential|passkeys)",
       "mode": "any",
       "message": "no passkey / WebAuthn support",

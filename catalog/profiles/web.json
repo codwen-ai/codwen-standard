@@ -7,10 +7,15 @@
   "facets": {
     "web.app-shell": "core",
     "app.routes": "core",
+    "brand.identity": "core",
     "ui.ux-contract": "core",
     "a11y.contract": "core",
     "ui.responsive": "recommended",
     "feedback.support": "recommended",
+    "support.model": "recommended",
+    "notifications.channels": "recommended",
+    "privacy.consent": "recommended",
+    "integrations.external": "recommended",
     "seo.technical": "recommended",
     "analytics.events": "recommended",
     "perf.budgets": "recommended",
@@ -22,6 +27,11 @@
     "domains.registry": "recommended",
     "payments.billing": "advanced",
     "collab.model": "advanced",
+    "features.registry": "advanced",
+    "suite.model": "advanced",
+    "infra.regions": "advanced",
+    "security.abuse": "advanced",
+    "libs.internal": "advanced",
     "seo.aeo": "advanced"
   }
 }

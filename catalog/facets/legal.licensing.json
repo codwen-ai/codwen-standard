@@ -7,7 +7,15 @@
   "severity": "medium",
   "level": "recommended",
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
-  "paths": ["LICENSE", "**/LICENSE*", "**/NOTICE*", "**/package.json", "**/Cargo.toml", "**/pyproject.toml", "docs/**"],
+  "paths": [
+    "LICENSE",
+    "**/LICENSE*",
+    "**/NOTICE*",
+    "**/package.json",
+    "**/Cargo.toml",
+    "**/pyproject.toml",
+    "docs/**"
+  ],
   "docs": [
     { "title": "SPDX license list", "url": "https://spdx.org/licenses/" },
     { "title": "CycloneDX", "url": "https://cyclonedx.org" }
@@ -20,7 +28,13 @@
     {
       "id": "license-file",
       "type": "file-exists",
-      "anyOf": ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "COPYING.md"],
+      "anyOf": [
+        "LICENSE",
+        "LICENSE.md",
+        "LICENSE.txt",
+        "COPYING",
+        "COPYING.md"
+      ],
       "message": "no license file",
       "fix": "add LICENSE with the terms you actually grant (or NOTICE for a proprietary project)",
       "level": "core"
@@ -38,7 +52,12 @@
     {
       "id": "license-policy",
       "type": "file-exists",
-      "anyOf": ["docs/**/license-policy*.md", "docs/legal/**/licens*.md", "LICENSE-POLICY.md", "docs/**/oss*.md"],
+      "anyOf": [
+        "docs/**/license-policy*.md",
+        "docs/legal/**/licens*.md",
+        "LICENSE-POLICY.md",
+        "docs/**/oss*.md"
+      ],
       "message": "no stated policy on which dependency licenses are acceptable",
       "fix": "write the policy: which licenses are allowed, which need review, which are forbidden",
       "level": "recommended"
@@ -46,7 +65,14 @@
     {
       "id": "third-party-notices",
       "type": "file-exists",
-      "anyOf": ["NOTICE", "NOTICE.md", "THIRD-PARTY-NOTICES.md", "third-party-notices.txt", "docs/legal/third-party.md", "**/licenses.txt"],
+      "anyOf": [
+        "NOTICE",
+        "NOTICE.md",
+        "THIRD-PARTY-NOTICES.md",
+        "third-party-notices.txt",
+        "docs/legal/third-party.md",
+        "**/licenses.txt"
+      ],
       "message": "no third-party notices",
       "fix": "generate a notices file from the lockfile and keep it current (license-checker / cargo-about / pip-licenses)",
       "level": "recommended"
@@ -54,7 +80,14 @@
     {
       "id": "sbom",
       "type": "file-exists",
-      "anyOf": ["**/sbom*.json", "**/sbom*.xml", "**/*.spdx.json", "**/*.cdx.json", "**/bom.json", ".github/workflows/sbom*.yml"],
+      "anyOf": [
+        "**/sbom*.json",
+        "**/sbom*.xml",
+        "**/*.spdx.json",
+        "**/*.cdx.json",
+        "**/bom.json",
+        ".github/workflows/sbom*.yml"
+      ],
       "message": "no software bill of materials",
       "fix": "generate an SBOM (SPDX for license compliance, CycloneDX for security) in CI and commit or publish it",
       "level": "advanced"
@@ -70,7 +103,11 @@
     {
       "id": "contribution-policy",
       "type": "file-exists",
-      "anyOf": ["CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/contributing*.md"],
+      "anyOf": [
+        "CONTRIBUTING.md",
+        ".github/CONTRIBUTING.md",
+        "docs/**/contributing*.md"
+      ],
       "message": "no contribution policy for an open-source-facing project",
       "fix": "add CONTRIBUTING.md and, if you accept outside code, a DCO or CLA statement",
       "level": "advanced"
@@ -78,6 +115,10 @@
   ],
   "scaffold": [
     { "id": "license-file", "template": "LICENSE", "to": "LICENSE" },
-    { "id": "license-policy", "template": "docs/legal/license-policy.md", "to": "docs/legal/license-policy.md" }
+    {
+      "id": "license-policy",
+      "template": "docs/legal/license-policy.md",
+      "to": "docs/legal/license-policy.md"
+    }
   ]
 }

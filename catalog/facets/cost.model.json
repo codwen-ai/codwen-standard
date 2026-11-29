@@ -1,0 +1,72 @@
+{
+  "id": "cost.model",
+  "title": "Cost, quota and limits",
+  "version": "1.0.0",
+  "summary": "The paid resources are named, their cost is visible, there is a per-user/plan limit, a spend cap, and an alert - so a runaway job or a heavy user is a number you set, not a bill you discover.",
+  "why": "Inference, GPU time, storage and egress are the costs that scale with behaviour. A cap and an alert turn 'we found out at month end' into a threshold that holds.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": {
+    "kinds": ["product", "service"],
+    "surfaces": ["service", "web"]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.mjs",
+    "**/*.py",
+    "**/*.tf",
+    "docs/**",
+    "codwen.project.json"
+  ],
+  "agent": {
+    "instruction": "Any feature that spends money needs a per-user cap and an alert before it ships. Record the unit cost so a decision can be priced.",
+    "recipe": "Declare the metered resources and their unit cost; enforce a per-plan quota and a spend cap; alert on a budget threshold."
+  },
+  "checks": [
+    {
+      "id": "cost-declared",
+      "type": "file-exists",
+      "anyOf": [
+        "docs/**/cost*.md",
+        "docs/**/pricing*.md",
+        "docs/**/unit-economics*",
+        "**/COSTS.md",
+        "docs/**/budget*"
+      ],
+      "message": "no record of the metered/costly resources",
+      "fix": "list the resources that cost money (inference, GPU, storage, egress) and their unit cost",
+      "level": "recommended"
+    },
+    {
+      "id": "spend-cap",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.sql"],
+      "pattern": "(spendCap|budget|maxCost|costLimit|monthlyBudget|hardLimit|quotaUsd)",
+      "mode": "any",
+      "message": "no spend cap on metered usage",
+      "fix": "enforce a spend cap per user/plan so a runaway job stops at a threshold, not at month end",
+      "level": "recommended"
+    },
+    {
+      "id": "cost-alert",
+      "type": "text-match",
+      "globs": ["**/*.tf", "codwen.project.json", "docs/**/*.md", "**/*.yaml"],
+      "pattern": "(budget.*alert|cost.*alert|billing.*alert|quota.*alert)",
+      "mode": "any",
+      "message": "no alert on cost/budget thresholds",
+      "fix": "add a budget alert (cloud budget or an application metric) so a spike is noticed the day it happens",
+      "level": "advanced"
+    },
+    {
+      "id": "usage-metered",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.sql"],
+      "pattern": "(usage_event|usage_events|meter|usageRecord|recordUsage|cost_micro|tokensUsed)",
+      "mode": "any",
+      "message": "usage is not recorded per user/resource",
+      "fix": "record usage per user and per resource, so cost is attributable and a quota can be enforced",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

@@ -12,23 +12,79 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "public": { "type": "array", "items": { "type": "string" }, "description": "Paths or screens anyone can reach unauthenticated." },
-        "private": { "type": "array", "items": { "type": "string" }, "description": "Paths that require a signed-in user." },
-        "individual": { "type": "array", "items": { "type": "string" }, "description": "Data or screens scoped to a single user." },
-        "shared": { "type": "array", "items": { "type": "string" }, "description": "Data or screens shared inside a tenant/org/team." },
-        "classification": { "type": "array", "items": { "type": "string" }, "description": "Data classes: public, internal, confidential, personal, special-category." }
+        "public": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths or screens anyone can reach unauthenticated."
+        },
+        "private": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths that require a signed-in user."
+        },
+        "individual": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Data or screens scoped to a single user."
+        },
+        "shared": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Data or screens shared inside a tenant/org/team."
+        },
+        "classification": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Data classes: public, internal, confidential, personal, special-category."
+        }
       }
     },
     "identity": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "methods": { "type": "array", "items": { "enum": ["password", "passkey", "oidc", "oauth", "magic-link", "saml", "otp", "device", "anonymous", "apikey", "mtls", "none"] } },
-        "providers": { "type": "array", "items": { "type": "string" }, "description": "Social/enterprise identity providers, e.g. google, github, apple, microsoft, okta." },
-        "mfa": { "type": "array", "items": { "enum": ["totp", "webauthn", "sms", "email", "recovery-codes"] } },
-        "session": { "type": ["string", "null"], "description": "Session strategy, e.g. httpOnly-cookie, jwt+refresh." },
-        "recovery": { "type": ["string", "null"], "description": "Account recovery channel." },
-        "issuer": { "type": ["string", "null"], "description": "OIDC issuer when the project is an identity provider." }
+        "methods": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "password",
+              "passkey",
+              "oidc",
+              "oauth",
+              "magic-link",
+              "saml",
+              "otp",
+              "device",
+              "anonymous",
+              "apikey",
+              "mtls",
+              "none"
+            ]
+          }
+        },
+        "providers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Social/enterprise identity providers, e.g. google, github, apple, microsoft, okta."
+        },
+        "mfa": {
+          "type": "array",
+          "items": {
+            "enum": ["totp", "webauthn", "sms", "email", "recovery-codes"]
+          }
+        },
+        "session": {
+          "type": ["string", "null"],
+          "description": "Session strategy, e.g. httpOnly-cookie, jwt+refresh."
+        },
+        "recovery": {
+          "type": ["string", "null"],
+          "description": "Account recovery channel."
+        },
+        "issuer": {
+          "type": ["string", "null"],
+          "description": "OIDC issuer when the project is an identity provider."
+        }
       }
     },
     "roles": {
@@ -39,11 +95,17 @@
         "required": ["key"],
         "additionalProperties": false,
         "properties": {
-          "key": { "type": "string", "description": "e.g. owner, admin, member, viewer, guest." },
+          "key": {
+            "type": "string",
+            "description": "e.g. owner, admin, member, viewer, guest."
+          },
           "label": { "type": "string" },
           "screens": { "type": "array", "items": { "type": "string" } },
           "permissions": { "type": "array", "items": { "type": "string" } },
-          "enforcedBy": { "type": "string", "description": "Where the role is enforced: server, db-rls, client, none." }
+          "enforcedBy": {
+            "type": "string",
+            "description": "Where the role is enforced: server, db-rls, client, none."
+          }
         }
       }
     },
@@ -51,10 +113,37 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "model": { "enum": ["single-tenant", "shared-schema", "schema-per-tenant", "database-per-tenant", "hybrid", "none"] },
-        "isolateBy": { "type": ["string", "null"], "description": "The column or key that scopes every row, e.g. organization_id." },
-        "enforcedBy": { "type": "array", "items": { "enum": ["app-query-helper", "db-rls", "schema", "database", "middleware", "none"] } },
-        "leakTest": { "type": ["string", "null"], "description": "Path to the test that proves one tenant cannot read another's data." }
+        "model": {
+          "enum": [
+            "single-tenant",
+            "shared-schema",
+            "schema-per-tenant",
+            "database-per-tenant",
+            "hybrid",
+            "none"
+          ]
+        },
+        "isolateBy": {
+          "type": ["string", "null"],
+          "description": "The column or key that scopes every row, e.g. organization_id."
+        },
+        "enforcedBy": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "app-query-helper",
+              "db-rls",
+              "schema",
+              "database",
+              "middleware",
+              "none"
+            ]
+          }
+        },
+        "leakTest": {
+          "type": ["string", "null"],
+          "description": "Path to the test that proves one tenant cannot read another's data."
+        }
       }
     },
     "domains": {
@@ -66,9 +155,27 @@
         "additionalProperties": false,
         "properties": {
           "host": { "type": "string" },
-          "purpose": { "enum": ["api", "console", "marketing", "docs", "auth", "cdn", "status", "webhook", "email", "realtime", "download", "legacy"] },
+          "purpose": {
+            "enum": [
+              "api",
+              "console",
+              "marketing",
+              "docs",
+              "auth",
+              "cdn",
+              "status",
+              "webhook",
+              "email",
+              "realtime",
+              "download",
+              "legacy"
+            ]
+          },
           "env": { "enum": ["prod", "staging", "dev", "preview", "all"] },
-          "canonical": { "type": "boolean", "description": "True when this is the primary host and others redirect here." },
+          "canonical": {
+            "type": "boolean",
+            "description": "True when this is the primary host and others redirect here."
+          },
           "redirectFrom": { "type": "array", "items": { "type": "string" } }
         }
       }
@@ -81,12 +188,45 @@
         "required": ["surface", "store"],
         "additionalProperties": false,
         "properties": {
-          "surface": { "enum": ["android", "ios", "macos", "windows", "linux", "web", "wear", "google-tv", "tizen-tv", "vscode", "npm", "pypi", "crates", "docker", "chrome", "firefox"] },
-          "store": { "type": "string", "description": "play, app-store, microsoft-store, winget, brew, snap, flatpak, marketplace, npm, pypi, crates, ghcr..." },
-          "listing": { "type": ["string", "null"], "description": "Repo path holding the listing text and screenshots." },
-          "status": { "enum": ["live", "in-review", "draft", "planned", "delisted"] },
-          "id": { "type": ["string", "null"], "description": "The bundle id / package id / product id on that store." },
-          "privacyManifest": { "type": ["string", "null"], "description": "Path to the privacy manifest (Apple PrivacyInfo.xcprivacy) or the Play data-safety source." }
+          "surface": {
+            "enum": [
+              "android",
+              "ios",
+              "macos",
+              "windows",
+              "linux",
+              "web",
+              "wear",
+              "google-tv",
+              "tizen-tv",
+              "vscode",
+              "npm",
+              "pypi",
+              "crates",
+              "docker",
+              "chrome",
+              "firefox"
+            ]
+          },
+          "store": {
+            "type": "string",
+            "description": "play, app-store, microsoft-store, winget, brew, snap, flatpak, marketplace, npm, pypi, crates, ghcr..."
+          },
+          "listing": {
+            "type": ["string", "null"],
+            "description": "Repo path holding the listing text and screenshots."
+          },
+          "status": {
+            "enum": ["live", "in-review", "draft", "planned", "delisted"]
+          },
+          "id": {
+            "type": ["string", "null"],
+            "description": "The bundle id / package id / product id on that store."
+          },
+          "privacyManifest": {
+            "type": ["string", "null"],
+            "description": "Path to the privacy manifest (Apple PrivacyInfo.xcprivacy) or the Play data-safety source."
+          }
         }
       }
     },
@@ -94,10 +234,24 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "manifest": { "type": ["string", "null"], "description": "Repo path of the route registry (a routes file or a generated list)." },
-        "convention": { "type": ["string", "null"], "description": "How routes are named, e.g. filesystem app-router, /v1/<resource>." },
-        "protectedGlob": { "type": "array", "items": { "type": "string" }, "description": "Route globs that require authentication." },
-        "deepLinks": { "type": "array", "items": { "type": "string" }, "description": "Custom schemes and universal/app links." }
+        "manifest": {
+          "type": ["string", "null"],
+          "description": "Repo path of the route registry (a routes file or a generated list)."
+        },
+        "convention": {
+          "type": ["string", "null"],
+          "description": "How routes are named, e.g. filesystem app-router, /v1/<resource>."
+        },
+        "protectedGlob": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Route globs that require authentication."
+        },
+        "deepLinks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Custom schemes and universal/app links."
+        }
       }
     }
   }

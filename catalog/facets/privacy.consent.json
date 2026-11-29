@@ -1,0 +1,112 @@
+{
+  "id": "privacy.consent",
+  "title": "Consent and tracking",
+  "version": "1.0.0",
+  "summary": "Nothing non-essential runs before consent: no analytics cookie, no tracking pixel, no ad identifier. Consent is explicit, recorded, withdrawable, and the answer carries into the app on every platform.",
+  "why": "Pre-consent tracking is the most common ePrivacy complaint in the EU and it is technically detectable. Doing it right is a banner, a store, and a check that nothing fires early.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "site"
+    ],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "extension"
+    ]
+  },
+  "paths": [
+    "**/*.tsx",
+    "**/*.ts",
+    "**/*.html",
+    "**/*.kt",
+    "**/*.swift",
+    "**/cookie*",
+    "**/consent*"
+  ],
+  "docs": [
+    {
+      "title": "ePrivacy and consent",
+      "url": "https://www.edpb.europa.eu/our-work-tools/documents/public-consultations/2024/guidelines-022023-technical-scope-art-5_en"
+    }
+  ],
+  "agent": {
+    "instruction": "Nothing non-essential (analytics, ads, third-party embeds) may start before an explicit consent decision. A 'reject' must be as easy as an 'accept', and withdrawal must take effect at once.",
+    "recipe": "A consent store (cookie/local) consulted before loading any tracker; a banner with accept/reject/configure; a settings page to withdraw; ATT for iOS tracking."
+  },
+  "checks": [
+    {
+      "id": "consent-mechanism",
+      "type": "text-match",
+      "globs": [
+        "**/*.tsx",
+        "**/*.ts",
+        "**/*.html",
+        "**/*.kt",
+        "**/*.swift"
+      ],
+      "pattern": "(cookieConsent|consentBanner|CookieBanner|gdpr|trackingConsent|hasConsent|attStatus)",
+      "mode": "any",
+      "message": "no consent mechanism for tracking/cookies",
+      "fix": "add a consent banner/store and gate every non-essential tracker on it",
+      "level": "core"
+    },
+    {
+      "id": "no-tracker-before-consent",
+      "type": "manual-attest",
+      "key": "privacy.pre-consent-storage",
+      "message": "no record that nothing runs before consent",
+      "fix": "attest (or prove with a cloud capture) that no non-essential cookie or request fires before an explicit decision",
+      "level": "recommended"
+    },
+    {
+      "id": "withdrawal-easy",
+      "type": "text-match",
+      "globs": [
+        "**/*.tsx",
+        "**/*.ts",
+        "**/*.html"
+      ],
+      "pattern": "(withdrawConsent|revokeConsent|cookie.*settings|privacySettings|manageConsent|rejectAll)",
+      "mode": "any",
+      "message": "no way to withdraw or change consent as easily as giving it",
+      "fix": "offer reject-all as prominently as accept, and a settings screen to change the decision later",
+      "level": "recommended"
+    },
+    {
+      "id": "consent-recorded",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
+      "pattern": "(consentVersion|consentAt|consentTimestamp|policyVersion|savedConsent)",
+      "mode": "any",
+      "message": "the consent decision is not recorded with its scope/version",
+      "fix": "store the decision, the categories granted and the policy version, so it can be evidenced",
+      "level": "recommended"
+    },
+    {
+      "id": "att-for-tracking",
+      "type": "text-match",
+      "globs": [
+        "**/*.swift",
+        "**/*.kt",
+        "**/Info.plist",
+        "**/*.plist"
+      ],
+      "pattern": "(AppTrackingTransparency|NSUserTrackingUsageDescription|IDFA|advertisingIdentifier|ATTrackingManager)",
+      "mode": "any",
+      "message": "no App Tracking Transparency handling on a mobile surface",
+      "fix": "request tracking permission explicitly (ATT) and default to no tracking until granted",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

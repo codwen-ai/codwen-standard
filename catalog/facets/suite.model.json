@@ -1,0 +1,62 @@
+{
+  "id": "suite.model",
+  "title": "Product suite",
+  "version": "1.0.0",
+  "summary": "When several apps are one product family: one identity across them, a way to move between them, a shared plan, and a shared component layer - so the suite feels like one thing.",
+  "why": "Two apps that share a login but nothing else feel like two products with the same logo. Declaring the suite model (shared account, SSO, product switcher, shared entitlements) makes the couplings intentional.",
+  "severity": "low",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["product", "app"], "surfaces": ["web", "desktop", "android", "ios"] },
+  "paths": ["codwen.platform.json", "docs/**", "**/*.ts", "**/*.tsx"],
+  "agent": {
+    "instruction": "A user who signs in to one app of the suite is signed in to the others (or the reason they are not is written down). Share identity and entitlements; do not share a database.",
+    "recipe": "One identity provider across the suite, an SSO/session exchange, a product switcher, and a shared entitlement source. Record the suite in codwen.platform.json."
+  },
+  "checks": [
+    {
+      "id": "suite-declared",
+      "type": "file-exists",
+      "anyOf": ["docs/**/suite*.md", "docs/**/products*.md", "docs/**/ecosystem*.md", "docs/**/platform*.md"],
+      "message": "no document describing the product suite and how its apps relate",
+      "fix": "add docs/product/suite.md: the apps, the shared account/identity, entitlements, and the navigation between them",
+      "level": "advanced"
+    },
+    {
+      "id": "shared-identity",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.py"],
+      "pattern": "(sso|SSO|single-sign|shared.*session|common.*auth|identity.*provider|ssoToken)",
+      "mode": "any",
+      "message": "no shared identity mechanism across the suite",
+      "fix": "use one identity provider and a session/SSO exchange so a user signs in once",
+      "level": "advanced"
+    },
+    {
+      "id": "product-switcher",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.ts", "**/*.kt", "**/*.swift"],
+      "pattern": "(productSwitcher|appSwitcher|switchProduct|workspaceSwitcher|suiteNav|otherApps)",
+      "mode": "any",
+      "message": "no way to move between the products of the suite",
+      "fix": "add a product switcher (or a documented reason the surfaces are separate)",
+      "level": "advanced"
+    },
+    {
+      "id": "shared-entitlements",
+      "type": "manual-attest",
+      "key": "suite.shared-entitlements",
+      "message": "no record of how plan/entitlements are shared across the suite",
+      "fix": "attest whether one plan covers the suite or each app bills separately, and where entitlements are read",
+      "level": "advanced"
+    },
+    {
+      "id": "shared-component-layer",
+      "type": "file-exists",
+      "anyOf": ["**/packages/ui/**", "**/packages/design/**", "**/shared/ui/**", "**/libs/ui/**"],
+      "message": "no shared UI/component layer across the apps",
+      "fix": "share one component layer so the suite looks consistent and is fixed once",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [{ "id": "suite-declared", "template": "docs/product/suite.md", "to": "docs/product/suite.md" }]
+}

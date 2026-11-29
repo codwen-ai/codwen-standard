@@ -1,0 +1,72 @@
+{
+  "id": "stack.declared",
+  "title": "Tech stack declared",
+  "version": "1.0.0",
+  "summary": "The languages, runtimes and their versions, the package manager, the build tooling and the allowed/forbidden dependencies are stated as data - so a contributor (or an agent) knows the rules without reading every manifest.",
+  "why": "Half the review comments on a mixed repository are 'wrong package manager', 'wrong Node version', 'we do not use that library'. Declaring the stack once turns each into a check, and gives an agent the constraints before it writes code.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "paths": ["**/package.json", "**/Cargo.toml", "**/pyproject.toml", "**/go.mod", "**/*.gradle*", ".nvmrc", ".tool-versions", "AGENTS.md"],
+  "agent": {
+    "instruction": "Use the declared package manager and runtime version - never a second one. Before adding a dependency, check it against the allowed list.",
+    "recipe": "A `.nvmrc`/`.tool-versions`/`engines` pinning the runtime, a `packageManager` field, one lockfile, and a short stack section in AGENTS.md: languages, versions, build, allowed deps."
+  },
+  "checks": [
+    {
+      "id": "runtime-pinned",
+      "type": "file-exists",
+      "anyOf": [".nvmrc", ".node-version", ".tool-versions", "rust-toolchain.toml", "rust-toolchain", ".python-version", ".ruby-version", ".java-version"],
+      "message": "the runtime version is not pinned",
+      "fix": "pin the runtime (a .nvmrc/.tool-versions/rust-toolchain) so every machine and CI builds the same way",
+      "level": "core"
+    },
+    {
+      "id": "package-manager",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/packageManager",
+      "exists": true,
+      "message": "no `packageManager` field",
+      "fix": "set `packageManager` (e.g. pnpm@12) so the wrong manager fails fast instead of creating a second lockfile",
+      "level": "recommended"
+    },
+    {
+      "id": "engines",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/engines",
+      "exists": true,
+      "message": "no `engines` constraint",
+      "fix": "declare `engines` (node, and the manager) so an unsupported runtime is refused at install",
+      "level": "recommended"
+    },
+    {
+      "id": "stack-in-agents",
+      "type": "text-match",
+      "globs": ["AGENTS.md", ".github/copilot-instructions.md", "README.md", "docs/**/*.md"],
+      "pattern": "(stack|runtime|Node|Python|Rust|Kotlin|Swift|Go|language|package manager|pnpm|npm|yarn|bun)",
+      "mode": "any",
+      "message": "the tech stack is not stated where a contributor or agent looks first",
+      "fix": "write a short stack section (languages, versions, manager, build tool) in AGENTS.md",
+      "level": "recommended"
+    },
+    {
+      "id": "allowed-or-forbidden-deps",
+      "type": "file-exists",
+      "anyOf": ["docs/**/dependencies*.md", "docs/**/stack*.md", "docs/**/conventions*.md", ".github/**/dependencies*", "CONTRIBUTING.md"],
+      "message": "no record of which libraries are allowed or forbidden",
+      "fix": "state the rule: the blessed libraries, and the ones not to add (with the reason)",
+      "level": "advanced"
+    },
+    {
+      "id": "single-lockfile",
+      "type": "file-absent",
+      "anyOf": ["package-lock.json", "yarn.lock", "bun.lockb"],
+      "message": "more than one lockfile looks present (a second package manager is in play)",
+      "fix": "keep exactly one lockfile and one package manager; delete the stray one",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

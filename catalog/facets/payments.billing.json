@@ -6,11 +6,34 @@
   "why": "Billing bugs are the ones users notice immediately and dispute. An unverified webhook, a double-charged retry or a client-side paywall are all avoidable, and each is a line you can check.",
   "severity": "critical",
   "level": "advanced",
-  "appliesTo": { "kinds": ["product", "app", "site", "service"], "surfaces": ["web", "service", "desktop", "android", "ios"] },
-  "paths": ["**/*.ts", "**/*.mjs", "**/*.py", "**/billing/**", "**/stripe/**", "codwen.platform.json"],
+  "appliesTo": {
+    "kinds": [
+      "product",
+      "app",
+      "site",
+      "service"
+    ],
+    "surfaces": [
+      "web",
+      "service",
+      "desktop",
+      "android",
+      "ios"
+    ]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.mjs",
+    "**/*.py",
+    "**/billing/**",
+    "**/stripe/**",
+    "codwen.platform.json"
+  ],
   "docs": [
-    { "title": "Stripe webhooks", "url": "https://docs.stripe.com/webhooks" },
-    { "title": "Billing", "url": "https://standard.codwen.com/facets/payments.billing" }
+    {
+      "title": "Stripe webhooks",
+      "url": "https://docs.stripe.com/webhooks"
+    }
   ],
   "agent": {
     "instruction": "Never trust the client about what was paid for. Verify every webhook signature, make every handler idempotent by event id, and gate features on a server-side entitlement read.",
@@ -20,7 +43,12 @@
     {
       "id": "provider",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/package.json"],
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py",
+        "**/package.json"
+      ],
       "pattern": "(stripe|paddle|lemonsqueezy|revenuecat|@stripe/|billing-|invoic)",
       "mode": "any",
       "message": "no payment/billing provider found",
@@ -30,7 +58,11 @@
     {
       "id": "webhook-signature",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
       "pattern": "(constructEvent|verifySignature|verifyWebhook|webhook.*secret|stripe-signature|WebhookSignature)",
       "mode": "any",
       "message": "webhook signature verification not found",
@@ -40,7 +72,11 @@
     {
       "id": "webhook-idempotent",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
       "pattern": "(event\\.id|idempotenc|processed_event|alreadyProcessed|ON CONFLICT|dedupe)",
       "mode": "any",
       "message": "webhook handling does not look idempotent",
@@ -50,7 +86,11 @@
     {
       "id": "entitlements-server-side",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.py"
+      ],
       "pattern": "(entitlement|planFromDb|hasActiveSubscription|isPro|checkQuota|canUse|featureGate)",
       "mode": "any",
       "message": "no server-side entitlement check found",

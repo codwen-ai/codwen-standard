@@ -6,12 +6,18 @@
   "why": "An agent that lacks project context explores for minutes, guesses conventions and re-solves solved problems. This is the cheapest quality lever there is: one file, read by every client.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "appliesTo": {
+    "kinds": [
+      "*"
+    ],
+    "surfaces": [
+      "*"
+    ]
+  },
   "docs": [
-    { "title": "AGENTS.md — the open standard", "url": "https://agents.md" },
     {
-      "title": "Codwen agent kit",
-      "url": "https://standard.codwen.com/facets/agent.knowledge"
+      "title": "AGENTS.md — the open standard",
+      "url": "https://agents.md"
     }
   ],
   "agent": {
@@ -22,7 +28,11 @@
     {
       "id": "agents-md",
       "type": "file-exists",
-      "anyOf": ["AGENTS.md", ".github/copilot-instructions.md", "CLAUDE.md"],
+      "anyOf": [
+        "AGENTS.md",
+        ".github/copilot-instructions.md",
+        "CLAUDE.md"
+      ],
       "message": "no agent instruction file (AGENTS.md) — every agent rediscovers this repo from zero",
       "fix": "add AGENTS.md at the root: purpose, exact commands, layout, invariants",
       "level": "core"
@@ -30,7 +40,10 @@
     {
       "id": "agents-md-has-commands",
       "type": "text-match",
-      "globs": ["AGENTS.md", ".github/copilot-instructions.md"],
+      "globs": [
+        "AGENTS.md",
+        ".github/copilot-instructions.md"
+      ],
       "pattern": "\\b(pnpm|npm|yarn|bun|cargo|gradle|\\./gradlew|pytest|uv|make|deno)\\b",
       "mode": "any",
       "message": "the agent file states no build/test command",
@@ -90,6 +103,10 @@
     }
   ],
   "scaffold": [
-    { "id": "agents-md", "template": "AGENTS.md", "to": "AGENTS.md" }
+    {
+      "id": "agents-md",
+      "template": "AGENTS.md",
+      "to": "AGENTS.md"
+    }
   ]
 }

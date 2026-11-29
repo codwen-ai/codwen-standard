@@ -1,0 +1,47 @@
+# Codwen Standard - advisory CI check.
+#
+# Copy this file to .github/workflows/standard.yml in a project. By default it is WARN-ONLY: it
+# prints the report to the job summary and never fails the build, so adopting the standard can never
+# break CI. To enforce, either add `--strict` below (fails on any warning) or escalate a single facet
+# to `error` in codwen.standard.json - never do both by accident.
+name: Codwen Standard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  standard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # No install step: the runner has zero dependencies. Replace the path with the checkout of
+      # @codwen/standard once it is published (e.g. `npx @codwen/standard check`).
+      - name: Check
+        run: |
+          node /path/to/standard/bin/codwen.mjs check --changed --base origin/${{ github.base_ref || 'main' }} --md >> "$GITHUB_STEP_SUMMARY"
+          node /path/to/standard/bin/codwen.mjs check --json > standard-report.json
+        continue-on-error: true
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: codwen-standard-report
+          path: standard-report.json
+          if-no-files-found: ignore
+
+      # Enforcement is opt-in. Uncomment to fail the build on a blocking finding (only meaningful
+      # once a facet is set to enforce:error, or with --strict).
+      # - name: Enforce
+      #   run: node /path/to/standard/bin/codwen.mjs check --strict
