@@ -299,6 +299,12 @@ export async function main(argv) {
       process.stdout.write(`${res.dryRun ? '(dry-run) ' : ''}${res.created.length} issue(s) to open/refresh\n`);
       for (const i of res.created) process.stdout.write(`  • ${i.title}\n`);
       for (const s of res.skipped) process.stdout.write(`  · skipped: ${s}\n`);
+      // Silence here once cost a diagnosis round: emitIssues returns `created: []` with an error when
+      // it has no repository, so "0 issue(s)" read as "nothing to report" while nothing was attempted.
+      if (!res.ok) {
+        process.stderr.write(`codwen issues: ${res.error ?? 'failed'}\n`);
+        process.exitCode = 1;
+      }
       return;
     }
 

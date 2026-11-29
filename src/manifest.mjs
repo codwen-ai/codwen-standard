@@ -7,6 +7,7 @@
 // project kind and reports everything as WARN. Adoption is therefore opt-in and gradual.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 export const STANDARD_FILENAME = 'codwen.standard.json';
 export const PROJECT_FILENAME = 'codwen.project.json';
@@ -33,15 +34,65 @@ export function findUp(start, filename) {
   }
 }
 
-/** Read the git remote of a repo root, best-effort, without spawning git. */
+/** Turn any git remote URL into an `owner/name` slug, falling back to the URL itself. */
+function remoteSlug(url) {
+  const raw = String(url ?? '').trim();
+  if (!raw) return null;
+  const m = /github\.com[:/]([^/]+)\/([^/.]+)/.exec(raw);
+  return m ? `${m[1]}/${m[2]}` : raw;
+}
+
+/**
+ * Read `remote "origin"` out of an INI git config. Exists because a worktree (the normal case in
+ * this fleet) has a `.git` FILE pointing at the real git dir, whose `config` may in turn live in a
+ * common dir — a plain `<root>/.git/config` read covers neither.
+ * @param {string} root
+ */
+function originUrlFromConfig(root) {
+  let gitDir = join(root, '.git');
+  try {
+    if (existsSync(gitDir) && statSync(gitDir).isFile()) {
+      const pointer = /gitdir:\s*(.+)/.exec(readFileSync(gitDir, 'utf8'));
+      if (pointer) gitDir = resolve(root, pointer[1].trim());
+      const common = join(gitDir, 'commondir');
+      if (existsSync(common)) gitDir = resolve(gitDir, readFileSync(common, 'utf8').trim());
+    }
+  } catch {
+    /* best effort: a broken pointer just means we fall through to no remote */
+  }
+  let config = join(gitDir, 'config');
+  if (!existsSync(config)) config = join(root, '.git', 'config');
+  if (!existsSync(config)) return null;
+  try {
+    const text = readFileSync(config, 'utf8');
+    const section = /\[remote "origin"\]([\s\S]*?)(?=\n\[|$)/.exec(text);
+    if (!section) return null;
+    const url = /^\s*url\s*=\s*(.+)$/m.exec(section[1]);
+    return url ? url[1].trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read the git remote of a repo root, best-effort. `git remote get-url` is authoritative (it also
+ * resolves worktrees and `insteadOf` rewrites); the config scan is the fallback for when git is not
+ * on PATH. The previous implementation JSON-parsed a git config, so it always returned null and the
+ * `issues` reporter silently reported "0 to open" on every repo.
+ */
 export function readGitRemote(root) {
-  const cfg = readJsonIf(join(root, '.git', 'config'));
-  if (!cfg || cfg.__error) return null;
-  const section = cfg[`remote "origin"`];
-  let url = section?.url ?? null;
-  if (!url) return null;
-  const m = /github\.com[:/]([^/]+)\/([^/.]+)/.exec(url);
-  return m ? `${m[1]}/${m[2]}` : url;
+  try {
+    const out = execFileSync('git', ['-C', root, 'remote', 'get-url', 'origin'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const slug = remoteSlug(out);
+    if (slug) return slug;
+  } catch {
+    /* git missing, or no origin: fall through to the config scan */
+  }
+  return remoteSlug(originUrlFromConfig(root));
 }
 
 /** Read the one-line repo slug from a directory name (fallback identity). */
