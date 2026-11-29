@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://standard.codwen.com/schema/facet.json",
+  "title": "Codwen Standard — facet",
+  "description": "One capability area a project may or may not satisfy. A facet is DATA: it names checks, docs, agent guidance and optional scaffolds. Nothing in a facet blocks a project unless the project itself escalates a check to `error`.",
+  "type": "object",
+  "required": ["id", "title", "summary", "appliesTo", "checks"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+      "description": "Dotted, unique, lowercase. The prefix is the category (e.g. `observability.health` → category `observability`)."
+    },
+    "title": { "type": "string" },
+    "version": { "type": "string" },
+    "summary": { "type": "string", "description": "One sentence: what this facet guarantees." },
+    "why": { "type": "string", "description": "Why it matters — the cost of not having it." },
+    "severity": { "enum": ["critical", "high", "medium", "low"] },
+    "level": { "enum": ["core", "recommended", "advanced"], "default": "recommended" },
+    "appliesTo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Project kinds (from codwen.project.json). `[\"*\"]` means every kind."
+        },
+        "surfaces": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "web, desktop, android, ios, tizen-tv, wear, google-tv, service, library, cli, docs, extension, lab. `[\"*\"]` means every surface."
+        },
+        "excludeKinds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional, for `--changed`: the facet only runs when a changed file matches one of these globs."
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string" },
+          "url": { "type": "string" },
+          "path": { "type": "string" }
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skill": { "type": "string", "description": "An existing agent skill that covers this facet." },
+        "instruction": { "type": "string", "description": "One-line directive an agent applies when fixing this facet." },
+        "recipe": { "type": "string", "description": "Optional step-by-step fix recipe." }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "type": {
+            "enum": [
+              "file-exists",
+              "file-absent",
+              "json-pointer",
+              "text-match",
+              "dep-present",
+              "script-present",
+              "manifest-field",
+              "custom-script",
+              "http-probe",
+              "manual-attest"
+            ]
+          },
+          "level": { "enum": ["core", "recommended", "advanced"] },
+          "message": { "type": "string", "description": "What is missing, in the user's words." },
+          "fix": { "type": "string", "description": "The one action that makes it pass." },
+          "docs": { "type": "string" },
+          "paths": { "type": "array", "items": { "type": "string" } },
+
+          "anyOf": { "type": "array", "items": { "type": "string" } },
+          "allOf": { "type": "array", "items": { "type": "string" } },
+          "path": { "type": "string" },
+          "file": { "type": "string" },
+          "pointer": { "type": "string" },
+          "exists": { "type": "boolean" },
+          "equals": {},
+          "matches": { "type": "string" },
+          "oneOf": { "type": "array", "items": { "type": "string" } },
+          "globs": { "type": "array", "items": { "type": "string" } },
+          "pattern": { "type": "string" },
+          "mode": { "enum": ["any", "all", "none"] },
+          "minMatches": { "type": "integer" },
+          "manifest": { "type": "string" },
+          "deps": { "type": "array", "items": { "type": "string" } },
+          "script": { "type": "string" },
+          "field": { "type": "string" },
+          "cmd": { "type": "string" },
+          "expectExit": { "type": "integer" },
+          "timeoutMs": { "type": "integer" },
+          "url": { "type": "string" },
+          "status": { "type": "integer" },
+          "key": { "type": "string" },
+          "deep": { "type": "boolean", "description": "Only runs with `--deep` (spawns a process or hits the network)." }
+        }
+      }
+    },
+    "scaffold": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "template", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "description": "The check id this scaffold answers." },
+          "template": { "type": "string", "description": "Path under templates/." },
+          "to": { "type": "string", "description": "Destination, may use {{project.slug}} / {{profile}} placeholders." },
+          "when": { "enum": ["missing", "always"], "default": "missing" }
+        }
+      }
+    }
+  }
+}

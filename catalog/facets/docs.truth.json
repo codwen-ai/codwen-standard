@@ -1,0 +1,50 @@
+{
+  "id": "docs.truth",
+  "title": "Documentation that stays true",
+  "version": "1.0.0",
+  "summary": "A docs entry point, durable decisions recorded as ADRs, and runbooks for the operational paths — so the repo explains itself without a person.",
+  "why": "Documentation that lives only in a chat or a stale wiki is worse than none: agents and people trust it and act on it. Durable decisions need a file with a date and a reason.",
+  "severity": "medium",
+  "level": "core",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "docs": [{ "title": "Architecture Decision Records", "url": "https://adr.github.io" }],
+  "agent": {
+    "instruction": "When you make an architectural choice, write the ADR in the same change that implements it. Never leave a doc describing behaviour the code no longer has.",
+    "recipe": "docs/README.md is the index. docs/adr/NNNN-title.md is one decision (context, decision, consequences). docs/runbooks/<name>.md is the steps to operate or recover."
+  },
+  "checks": [
+    {
+      "id": "docs-entry",
+      "type": "file-exists",
+      "anyOf": ["docs/README.md", "docs/index.md", "docs/**/index.md", "documentation/**/*.md"],
+      "message": "no documentation entry point",
+      "fix": "add docs/README.md listing what each document answers, newest first",
+      "level": "core"
+    },
+    {
+      "id": "adr",
+      "type": "file-exists",
+      "anyOf": ["docs/adr/*.md", "docs/decisions/*.md", "docs/adr/**/*.md", "adr/*.md"],
+      "message": "no architecture decisions recorded",
+      "fix": "add docs/adr/0001-<topic>.md for the choices that are expensive to reverse",
+      "level": "recommended"
+    },
+    {
+      "id": "runbooks",
+      "type": "file-exists",
+      "anyOf": ["docs/runbooks/*.md", "runbooks/*.md"],
+      "message": "no runbooks — operational knowledge is only in someone's head",
+      "fix": "add docs/runbooks/<service>.md: how to deploy, roll back, rotate a secret, recover the database",
+      "level": "advanced"
+    },
+    {
+      "id": "docs-trackers",
+      "type": "file-exists",
+      "anyOf": [".agentq/trackers.json", "docs/tracker.csv", "docs/plan/*.csv", "TRACKER.csv"],
+      "message": "no single tracker — in-flight work has no canonical list",
+      "fix": "keep one tracker (a CSV or .agentq/trackers.json) that both you and agents update",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [{ "id": "docs-entry", "template": "docs/README.md", "to": "docs/README.md" }]
+}

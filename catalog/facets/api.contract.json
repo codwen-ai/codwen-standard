@@ -1,0 +1,63 @@
+{
+  "id": "api.contract",
+  "title": "API contract",
+  "version": "1.0.0",
+  "summary": "Every endpoint has a declared schema, one error shape, input validation at the boundary, and a versioned base path — so a consumer can rely on it.",
+  "why": "An API without a schema is a rumour. Consumers discover breaking changes in production, and the error shapes differ per handler until nobody can write a client.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["product", "service"], "surfaces": ["service", "web"] },
+  "paths": ["**/*.ts", "**/*.py", "**/*.go", "**/*.rs", "**/routes/**", "**/api/**"],
+  "agent": {
+    "instruction": "Validate at the boundary with one schema library, and return the same error envelope from every handler. Never trust a typed object that came off the wire.",
+    "recipe": "Zod/OpenAPI (@hono/zod-openapi) for TS, Pydantic for Python. One error shape: { error: { code, message, details? } }. Version the base path (/v1)."
+  },
+  "checks": [
+    {
+      "id": "openapi-or-schema",
+      "type": "file-exists",
+      "anyOf": ["**/openapi.*", "**/openapi.json", "**/swagger.json", "**/*.openapi.ts", "**/api-spec*", "**/schema.*.json"],
+      "message": "no API schema (OpenAPI or equivalent) checked in",
+      "fix": "declare the API contract (OpenAPI 3.1 or a generated schema) and keep it in the repo",
+      "level": "core"
+    },
+    {
+      "id": "input-validation",
+      "type": "text-match",
+      "globs": ["**/routes/**/*.ts", "**/api/**/*.ts", "**/*.py", "**/*.go"],
+      "pattern": "(z\\.object|\\.parse\\(|\\.safeParse\\(|BaseModel|validator|schema\\.validate|deserialize)",
+      "mode": "any",
+      "message": "request bodies are not validated at the boundary",
+      "fix": "parse every request body/query with one schema library before it reaches the handler",
+      "level": "core"
+    },
+    {
+      "id": "error-envelope",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.py", "**/*.go", "**/*.rs"],
+      "pattern": "(error:\\s*\\{|error_code|errorCode|\\\"error\\\":|ApiError|ProblemDetails)",
+      "mode": "any",
+      "message": "no single error response shape",
+      "fix": "return one error envelope from every handler, with a machine-readable code and a human message",
+      "level": "recommended"
+    },
+    {
+      "id": "api-versioning",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.py", "**/*.go", "**/*.rs"],
+      "pattern": "(\"/v\\\\d|/v1/|/v2/|apiVersion|API_VERSION)",
+      "mode": "any",
+      "message": "no API version in the path or headers",
+      "fix": "version the base path (/v1) or send an explicit version header, so breaking changes have a migration window",
+      "level": "recommended"
+    },
+    {
+      "id": "contract-tested",
+      "type": "manual-attest",
+      "key": "api.contract-tests",
+      "message": "no record that the contract is tested",
+      "fix": "attest how the schema is verified against the implementation (generated client tests, schema snapshot, drift check)",
+      "level": "advanced"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+node_modules/
+.copilot-tmp/
+.scratch/
+*.log
+out/
+standard-report.json
+.standard-cache/

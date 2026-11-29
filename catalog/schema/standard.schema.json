@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://standard.codwen.com/schema/codwen.standard.json",
+  "title": "codwen.standard.json — the per-project standard document",
+  "description": "Committed at a project root. It is optional: without it the runner derives a profile from codwen.project.json and reports everything as WARN. It never blocks anything by itself — only an explicit `enforce: \"error\"` on a check (or `--strict`) changes the exit code.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "standard": { "type": "string", "description": "Catalog range this project targets, e.g. `^1.0.0`." },
+    "profiles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Profile names from the catalog (e.g. core, web, service). `core` is always implied."
+    },
+    "surfaces": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Overrides the surfaces derived from the project kind."
+    },
+    "off": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Facets deliberately not applied. Recorded as `disabled`, never as `pass`."
+    },
+    "facets": {
+      "type": "object",
+      "description": "Per-facet overrides, keyed by facet id: level, enforce, waivers.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "level": { "enum": ["core", "recommended", "advanced"] },
+          "enforce": {
+            "enum": ["off", "warn", "new", "error"],
+            "description": "off = do not report; warn = report only (default); new = fail only failures not present in `baseline`; error = always fail."
+          },
+          "off": { "type": "array", "items": { "type": "string" }, "description": "Check ids to disable inside this facet." },
+          "waivers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["check", "reason"],
+              "additionalProperties": false,
+              "properties": {
+                "check": { "type": "string" },
+                "reason": { "type": "string" },
+                "by": { "type": "string" },
+                "until": { "type": "string", "description": "ISO date; after it the waiver is expired and the check is reported again." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "attestations": {
+      "type": "object",
+      "description": "Human-confirmed facts a machine cannot check (key → record). Satisfies `manual-attest` checks.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "by": { "type": "string" },
+          "at": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "description": "Ratchet: facet id → check ids that were FAILING when the project adopted the standard. With `enforce: \"new\"` these are tolerated; any other failure is not. `codwen check --update-baseline` fills it.",
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    },
+    "reporters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "repo": { "type": "string", "description": "owner/name; default: the git remote." },
+            "labels": { "type": "array", "items": { "type": "string" } },
+            "minSeverity": { "enum": ["critical", "high", "medium", "low"] }
+          }
+        }
+      }
+    }
+  }
+}

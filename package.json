@@ -1,0 +1,28 @@
+{
+  "name": "@codwen/standard",
+  "version": "1.0.0",
+  "description": "Codwen Standard — the reusable, warn-by-default conformance baseline (facets, profiles, manifest and a millisecond checker) every Codwen project shares.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "bin": { "codwen": "./bin/codwen.mjs" },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./catalog": "./src/catalog.mjs",
+    "./checks": "./src/checks.mjs",
+    "./run": "./src/run.mjs",
+    "./schema/*": "./catalog/schema/*"
+  },
+  "files": ["bin", "src", "catalog", "templates", "docs", "README.md", "AGENTS.md"],
+  "scripts": {
+    "test": "node --test",
+    "check": "node bin/codwen.mjs check",
+    "check:self": "node bin/codwen.mjs check --root . --profile core",
+    "validate": "node bin/codwen.mjs validate",
+    "facets": "node bin/codwen.mjs facets",
+    "explain": "node bin/codwen.mjs explain"
+  },
+  "keywords": ["codwen", "standard", "conformance", "baseline", "golden-path", "fitness-functions", "scorecard", "agents"],
+  "repository": { "type": "git", "url": "https://github.com/codwen/standard.git" }
+}

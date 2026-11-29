@@ -1,0 +1,74 @@
+{
+  "id": "test.strategy",
+  "title": "A test strategy exists",
+  "version": "1.0.0",
+  "summary": "A configured runner, real test files, and a CI job that runs them — so 'does it work?' has a command, not an opinion.",
+  "why": "Verification is the only thing that separates a change that works from a change that looks like it works. An agent needs one command it can run and read.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["product", "service", "app", "site", "library", "tool", "repo"], "surfaces": ["*"] },
+  "agent": {
+    "instruction": "Add behaviour-named tests next to the code, and run the suite before claiming anything works. Never mock the thing under test.",
+    "recipe": "TS/JS: Vitest. Python: pytest + uv. Kotlin: JUnit. Rust: cargo test. E2E: Playwright, run in the cloud."
+  },
+  "checks": [
+    {
+      "id": "runner-configured",
+      "type": "file-exists",
+      "anyOf": [
+        "vitest.config.*",
+        "vitest.workspace.*",
+        "jest.config.*",
+        "playwright.config.*",
+        "pytest.ini",
+        "pyproject.toml",
+        "tox.ini",
+        "Cargo.toml",
+        "build.gradle",
+        "build.gradle.kts",
+        "Package.swift",
+        "*.csproj"
+      ],
+      "message": "no test runner is configured",
+      "fix": "add the runner's config (Vitest, pytest, cargo test, JUnit …) so tests have one entry point",
+      "level": "core"
+    },
+    {
+      "id": "test-files",
+      "type": "file-exists",
+      "anyOf": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.test.mjs",
+        "**/*.spec.ts",
+        "**/tests/**/*.py",
+        "**/test_*.py",
+        "**/*_test.go",
+        "**/tests/**/*.rs",
+        "**/src/test/**/*.kt",
+        "**/*Tests.swift"
+      ],
+      "message": "no test files found anywhere in the repository",
+      "fix": "add at least one real test of the behaviour you rely on",
+      "level": "core"
+    },
+    {
+      "id": "ci-runs-tests",
+      "type": "text-match",
+      "globs": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
+      "pattern": "\\b(test|vitest|pytest|gradle|cargo test|npm test|pnpm test)\\b",
+      "mode": "any",
+      "message": "no CI workflow runs the tests",
+      "fix": "add .github/workflows/ci.yml running install + lint + typecheck + test on every push and PR",
+      "level": "recommended"
+    },
+    {
+      "id": "coverage-visible",
+      "type": "manual-attest",
+      "key": "test.coverage",
+      "message": "no evidence that coverage is measured or reviewed",
+      "fix": "produce coverage and record the tool here, or explain why coverage is not the right signal for this repo",
+      "level": "advanced"
+    }
+  ]
+}

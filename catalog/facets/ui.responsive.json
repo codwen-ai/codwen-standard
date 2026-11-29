@@ -1,0 +1,67 @@
+{
+  "id": "ui.responsive",
+  "title": "Responsive for any resolution and aspect ratio",
+  "version": "1.0.0",
+  "summary": "Layouts are built from tokens and container/fluid rules, not from a handful of fixed breakpoints — so a 21:9 monitor, a foldable, a TV at 10 feet and a 320 px phone all get a usable screen.",
+  "why": "There is no finite list of devices. A layout that only works at three widths is a layout that breaks on the next device, and the breakage is invisible to whoever developed it.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
+  "paths": ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+  "agent": {
+    "instruction": "Prefer intrinsic sizing (min/max/clamp, grid auto-fit, container queries) over a new breakpoint. A new breakpoint is a bug report you have not received yet.",
+    "recipe": "Fluid type with clamp(). Container queries for components. Logical properties (padding-inline) for RTL. Aspect-ratio boxes for media. Test at 320 px and at 3840 px."
+  },
+  "checks": [
+    {
+      "id": "viewport-meta",
+      "type": "text-match",
+      "globs": ["**/*.html", "**/layout.tsx", "**/app/+layout.*"],
+      "pattern": "viewport|initial-scale",
+      "mode": "any",
+      "message": "no viewport meta — mobile browsers render a desktop canvas",
+      "fix": "declare width=device-width, initial-scale=1 (never user-scalable=no)",
+      "level": "core"
+    },
+    {
+      "id": "fluid-sizing",
+      "type": "text-match",
+      "globs": ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt"],
+      "pattern": "clamp\\(|minmax\\(|auto-fit|auto-fill|container-type|min-w-0|max-w-",
+      "mode": "any",
+      "message": "layout uses only fixed sizes",
+      "fix": "use clamp()/minmax()/auto-fit and max-w constraints so the layout adapts without a new breakpoint",
+      "level": "recommended"
+    },
+    {
+      "id": "container-or-breakpoints",
+      "type": "text-match",
+      "globs": ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte"],
+      "pattern": "(@container|@media|sm:|md:|lg:|xl:|Breakpoints?)",
+      "mode": "any",
+      "message": "no responsive rules at all",
+      "fix": "add responsive rules — container queries where the component is the unit, media queries at the shell",
+      "level": "recommended"
+    },
+    {
+      "id": "aspect-ratio-media",
+      "type": "text-match",
+      "globs": ["**/*.css", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt"],
+      "pattern": "(aspect-ratio|aspectRatio|ContentScale|fit\\()",
+      "mode": "any",
+      "message": "media is not constrained to an aspect ratio — layout shift while images load",
+      "fix": "give images/video an explicit aspect ratio so the box is reserved before the bytes arrive",
+      "level": "advanced"
+    },
+    {
+      "id": "logical-properties",
+      "type": "text-match",
+      "globs": ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx"],
+      "pattern": "(padding-inline|margin-inline|padding-block|ms-|me-|ps-|pe-|dir=\"rtl\"|direction:)",
+      "mode": "any",
+      "message": "no logical (direction-aware) spacing",
+      "fix": "use logical properties (padding-inline, margin-block) so RTL mirrors without a stylesheet",
+      "level": "advanced"
+    }
+  ]
+}

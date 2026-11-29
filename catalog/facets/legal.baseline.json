@@ -1,0 +1,62 @@
+{
+  "id": "legal.baseline",
+  "title": "Legal baseline",
+  "version": "1.0.0",
+  "summary": "A license, a record of third-party components, and — for anything a consumer touches — reachable privacy and terms text.",
+  "why": "Missing license terms block reuse; unlisted third-party components are a compliance risk; user-facing surfaces without privacy/terms are a regulatory problem in the EU.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "docs": [{ "title": "Legal review", "url": "https://standard.codwen.com/facets/legal.baseline" }],
+  "agent": {
+    "instruction": "Never invent legal text. Record what exists and where; a change to legal copy needs an owner decision.",
+    "recipe": "For a B2C surface: privacy policy, terms, cookie consent (pre-consent storage only on explicit consent), and an imprint. Keep them in one place per locale."
+  },
+  "checks": [
+    {
+      "id": "license",
+      "type": "file-exists",
+      "anyOf": ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"],
+      "message": "no license file",
+      "fix": "add LICENSE with the terms you actually grant",
+      "level": "core"
+    },
+    {
+      "id": "third-party-notices",
+      "type": "file-exists",
+      "anyOf": ["NOTICE", "NOTICE.md", "THIRD-PARTY-NOTICES.md", "third-party-notices.txt", "docs/legal/third-party.md"],
+      "message": "no third-party notices — transitive licenses are unlisted",
+      "fix": "generate a third-party notices file from the lockfile (e.g. license-checker / cargo-about) and keep it current",
+      "level": "recommended"
+    },
+    {
+      "id": "privacy-and-terms",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.html", "**/*.astro", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+      "pattern": "(/privacy|/terms|/legal|privacy-policy|terms-of-service|Politica de confiden)",
+      "mode": "any",
+      "message": "no privacy/terms link found in the UI — a consumer-facing surface needs both",
+      "fix": "add reachable privacy policy and terms pages and link them in the footer",
+      "level": "recommended"
+    },
+    {
+      "id": "copyright-header",
+      "type": "text-match",
+      "globs": ["LICENSE", "NOTICE", "README.md"],
+      "pattern": "(Copyright|©)\\s*\\d{4}",
+      "mode": "any",
+      "message": "no copyright line with a year",
+      "fix": "state the copyright holder and the year in LICENSE or NOTICE",
+      "level": "advanced"
+    },
+    {
+      "id": "cookie-consent",
+      "type": "manual-attest",
+      "key": "legal.cookie-consent",
+      "message": "no record of cookie/consent behaviour",
+      "fix": "attest the consent implementation (banner, pre-consent storage, withdrawal) or that the surface sets no non-essential storage",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [{ "id": "license", "template": "LICENSE", "to": "LICENSE" }]
+}

@@ -1,0 +1,19 @@
+{
+  "$comment": "The base profile every project gets. Only invariants that hold for ANY repository belong here — a facet added here is reported on every project, so it must be cheap and honest.",
+  "id": "core",
+  "title": "Core (every project)",
+  "extends": [],
+  "surfaces": ["*"],
+  "facets": {
+    "repo.hygiene": "core",
+    "agent.knowledge": "core",
+    "docs.truth": "core",
+    "test.strategy": "core",
+    "security.baseline": "core",
+    "release.ripple": "core",
+    "config.env": "recommended",
+    "observability.health": "recommended",
+    "observability.telemetry": "recommended",
+    "legal.baseline": "advanced"
+  }
+}

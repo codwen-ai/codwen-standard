@@ -1,0 +1,11 @@
+{
+  "$comment": "A published package: SDKs, shared libraries, UI kits.",
+  "id": "library",
+  "title": "Published library",
+  "extends": ["core"],
+  "surfaces": ["library"],
+  "facets": {
+    "library.packaging": "core",
+    "docs.truth": "core"
+  }
+}

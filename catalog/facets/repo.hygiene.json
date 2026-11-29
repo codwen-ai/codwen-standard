@@ -1,0 +1,72 @@
+{
+  "id": "repo.hygiene",
+  "title": "Repository hygiene",
+  "version": "1.0.0",
+  "summary": "The five files that make a repository legible to humans, tools and agents: README, .gitignore, .gitattributes, an editor contract and a license.",
+  "why": "Without them, every newcomer (human or agent) re-derives the basics; line endings and ignores drift silently and produce bugs that look like code bugs.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "docs": [{ "title": "Repository conventions", "url": "https://standard.codwen.com/facets/repo.hygiene" }],
+  "agent": {
+    "instruction": "Add the missing file at the repo root; never rewrite an existing one just to match this facet.",
+    "recipe": "README.md: what it is, how to run it, how to test it. .gitattributes: pin eol per file type. .editorconfig: charset/indent/eol."
+  },
+  "checks": [
+    {
+      "id": "readme",
+      "type": "file-exists",
+      "anyOf": ["README.md", "README.mdx", "README.rst", "README.txt", "README"],
+      "message": "no README at the repository root",
+      "fix": "add README.md: what this is, how to install, how to run, how to test",
+      "level": "core"
+    },
+    {
+      "id": "gitignore",
+      "type": "file-exists",
+      "anyOf": [".gitignore"],
+      "message": "no .gitignore",
+      "fix": "add .gitignore covering node_modules, build output, .env*, editor and OS files",
+      "level": "core"
+    },
+    {
+      "id": "gitattributes",
+      "type": "file-exists",
+      "anyOf": [".gitattributes"],
+      "message": "no .gitattributes",
+      "fix": "add .gitattributes pinning line endings (`* text=auto eol=lf`, `*.ps1 text eol=crlf`) — system core.autocrlf=true makes this load-bearing on Windows",
+      "level": "recommended"
+    },
+    {
+      "id": "gitignore-covers-env",
+      "type": "text-match",
+      "globs": [".gitignore"],
+      "pattern": "^\\s*\\*?\\.env",
+      "mode": "any",
+      "message": ".gitignore does not exclude .env files",
+      "fix": "add `.env*` and `!.env.example` to .gitignore",
+      "level": "core"
+    },
+    {
+      "id": "license-or-notice",
+      "type": "file-exists",
+      "anyOf": ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "NOTICE"],
+      "message": "no LICENSE or NOTICE — the default is 'all rights reserved', which blocks every consumer",
+      "fix": "add LICENSE (or NOTICE with the terms) and reference it from README",
+      "level": "recommended"
+    },
+    {
+      "id": "editorconfig",
+      "type": "file-exists",
+      "anyOf": [".editorconfig"],
+      "message": "no .editorconfig",
+      "fix": "add .editorconfig with charset=utf-8, end_of_line=lf, insert_final_newline=true",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    { "id": "gitattributes", "template": ".gitattributes", "to": ".gitattributes" },
+    { "id": "gitignore-covers-env", "template": "gitignore-append.txt", "to": ".gitignore", "when": "always" },
+    { "id": "editorconfig", "template": ".editorconfig", "to": ".editorconfig" }
+  ]
+}

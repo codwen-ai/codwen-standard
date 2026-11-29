@@ -1,0 +1,63 @@
+{
+  "id": "jobs.scheduling",
+  "title": "Background jobs and schedules",
+  "version": "1.0.0",
+  "summary": "Every scheduled or queued job is idempotent, holds an overlap lock, authenticates its trigger, and records that it ran — so a retry is safe and a silent stop is visible.",
+  "why": "A cron that silently stopped is the hardest failure to notice, and a cron that runs twice is a data bug. Both are prevented by the same three properties.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service"], "surfaces": ["service"] },
+  "paths": ["**/jobs/**", "**/crons/**", "**/workers/**", "**/scheduler/**", "**/worker/**"],
+  "agent": {
+    "instruction": "Assume every job runs twice and at the same time as itself. Make it safe under both, and leave a record that it ran.",
+    "recipe": "Idempotency key (or upsert), an overlap lock (advisory lock / lease), a shared-secret or OIDC check on the trigger, and a job-run record with start/end/outcome."
+  },
+  "checks": [
+    {
+      "id": "job-entry-points",
+      "type": "file-exists",
+      "anyOf": ["**/jobs/**/*.ts", "**/jobs/**/*.py", "**/crons/**", "**/workers/**", "**/worker/**", "**/scheduler/**"],
+      "message": "no identified job/cron/worker entry points",
+      "fix": "keep scheduled and queued work in one directory so its invariants can be reviewed together",
+      "level": "core"
+    },
+    {
+      "id": "idempotency",
+      "type": "text-match",
+      "globs": ["**/jobs/**", "**/workers/**", "**/crons/**"],
+      "pattern": "(idempot|upsert|ON CONFLICT|dedupe|dedup|alreadyProcessed|processed_at)",
+      "mode": "any",
+      "message": "no idempotency guard in the job code",
+      "fix": "make each job safe to run twice (upsert by key, or skip on a recorded marker)",
+      "level": "recommended"
+    },
+    {
+      "id": "overlap-lock",
+      "type": "text-match",
+      "globs": ["**/jobs/**", "**/workers/**", "**/crons/**"],
+      "pattern": "(advisory_lock|pg_try_advisory|lock\\b|lease|mutex|SKIP LOCKED|visibilityTimeout)",
+      "mode": "any",
+      "message": "no overlap lock — two runs can interleave",
+      "fix": "take a lock (advisory lock, lease or queue visibility timeout) so a slow run and the next tick cannot both act",
+      "level": "recommended"
+    },
+    {
+      "id": "trigger-auth",
+      "type": "text-match",
+      "globs": ["**/jobs/**", "**/workers/**", "**/crons/**", "**/routes/**"],
+      "pattern": "(CRON_SECRET|sharedSecret|x-cron|Bearer|verifySignature|OIDC|service_account)",
+      "mode": "any",
+      "message": "the job trigger is not authenticated",
+      "fix": "require a shared secret or a verified identity on every job trigger, public or internal",
+      "level": "recommended"
+    },
+    {
+      "id": "run-record",
+      "type": "manual-attest",
+      "key": "jobs.run-record",
+      "message": "no record of where a job's runs are visible",
+      "fix": "attest how you can see that a job ran (job_runs table, monitor, dashboard) and what alerts on a miss",
+      "level": "advanced"
+    }
+  ]
+}

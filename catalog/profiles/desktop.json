@@ -1,0 +1,14 @@
+{
+  "$comment": "Tauri / Electron shells around a web front end.",
+  "id": "desktop",
+  "title": "Desktop surface",
+  "extends": ["core"],
+  "surfaces": ["desktop"],
+  "facets": {
+    "platform.desktop": "core",
+    "ui.ux-contract": "core",
+    "a11y.contract": "recommended",
+    "ui.responsive": "recommended",
+    "feedback.support": "recommended"
+  }
+}

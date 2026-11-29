@@ -1,0 +1,63 @@
+{
+  "id": "platform.desktop",
+  "title": "Desktop shell readiness",
+  "version": "1.0.0",
+  "summary": "A desktop app declares its window/permission model, ships an updater with a pinned public key, and can produce a signed installer — so an update cannot be hijacked and a release is repeatable.",
+  "why": "An unpacked, unsigned or auto-updating-without-proof desktop build is the classic supply-chain hole on developer machines. The configuration is declarative and cheap to verify.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["app", "product", "tool"], "surfaces": ["desktop"] },
+  "paths": ["**/tauri.conf.json", "**/tauri.conf.json5", "**/src-tauri/**", "**/electron-builder*", "**/package.json", "**/*.entitlements"],
+  "agent": {
+    "instruction": "Never widen a Tauri capability or an IPC command's surface to make a test pass. The capability file is a security boundary.",
+    "recipe": "Tauri 2: capabilities/*.json with the minimal permission set, a CSP, an updater public key pinned in the config, and a signed installer in CI."
+  },
+  "checks": [
+    {
+      "id": "shell-config",
+      "type": "file-exists",
+      "anyOf": ["**/tauri.conf.json", "**/tauri.conf.json5", "**/electron-builder.yml", "**/electron-builder.json", "**/forge.config.*"],
+      "message": "no desktop shell configuration",
+      "fix": "declare the shell config (window model, bundle targets, permissions) in the repo",
+      "level": "core"
+    },
+    {
+      "id": "capabilities-minimal",
+      "type": "file-exists",
+      "anyOf": ["**/src-tauri/capabilities/*.json", "**/capabilities/*.json", "**/permissions/**"],
+      "message": "no capability/permission declaration",
+      "fix": "declare the exact permissions the app needs; the default must be the minimum, not everything",
+      "level": "recommended"
+    },
+    {
+      "id": "updater-configured",
+      "type": "text-match",
+      "globs": ["**/tauri.conf.json", "**/tauri.conf.json5", "**/electron-builder*", "**/*.json", "**/*.toml"],
+      "pattern": "(updater|pubkey|autoUpdater|updateEndpoint|signature)",
+      "mode": "any",
+      "message": "no auto-update configuration",
+      "fix": "wire the updater with a pinned public key so an update cannot be swapped in transit",
+      "level": "recommended"
+    },
+    {
+      "id": "csp-declared",
+      "type": "text-match",
+      "globs": ["**/tauri.conf.json", "**/tauri.conf.json5", "**/*.html", "**/index.html"],
+      "pattern": "(csp|Content-Security-Policy)",
+      "mode": "any",
+      "message": "no Content-Security-Policy for the webview",
+      "fix": "set a CSP that allows only the origins the app actually loads",
+      "level": "recommended"
+    },
+    {
+      "id": "signed-installer",
+      "type": "text-match",
+      "globs": ["**/.github/workflows/*.yml", "**/.github/workflows/*.yaml", "**/*.json", "**/*.toml", "**/*.ps1"],
+      "pattern": "(signtool|notariz|codesign|osslsigncode|MSIX|wix|Authenticode|sign)",
+      "mode": "any",
+      "message": "no code-signing step for the installer",
+      "fix": "sign the installer in CI so SmartScreen and Gatekeeper do not treat it as unknown",
+      "level": "advanced"
+    }
+  ]
+}

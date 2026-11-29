@@ -1,0 +1,13 @@
+{
+  "$comment": "A deployed process with an HTTP/queue/job surface: gateways, APIs, workers.",
+  "id": "service",
+  "title": "Backend service",
+  "extends": ["core"],
+  "surfaces": ["service"],
+  "facets": {
+    "api.contract": "core",
+    "observability.health": "core",
+    "data.migrations": "recommended",
+    "jobs.scheduling": "recommended"
+  }
+}

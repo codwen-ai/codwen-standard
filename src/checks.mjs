@@ -1,0 +1,189 @@
+// The check engine. A check is one question about a repository, answered declaratively.
+//
+// Design rule: the FAST types (file-exists … manual-attest) never spawn a process and never touch
+// the network, so `codwen check` is a few milliseconds on a whole repository. The DEEP types
+// (custom-script, http-probe) run only with `--deep`, so a CI job or a live audit opts in.
+import { createFileReader } from './fsread.mjs';
+
+const MAX_FILES = 150;
+/** Bytes any single text-match check may scan. Bounds the worst case on very large files. */
+const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
+/** `--deep` scans everything: correct but slow, so it is opt-in. */
+const DEEP_MAX_FILES = 200000;
+const DEEP_MAX_BYTES = Number.POSITIVE_INFINITY;
+
+const PASS = 'pass';
+const FAIL = 'fail';
+
+/** RFC 6901 JSON pointer, the subset we use (`/a/b/0`). */
+export function getPointer(obj, pointer) {
+  if (!pointer || pointer === '') return obj;
+  if (!pointer.startsWith('/')) return undefined;
+  return pointer
+    .slice(1)
+    .split('/')
+    .map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'))
+    .reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+}
+
+function compile(pattern) {
+  try {
+    return new RegExp(pattern);
+  } catch {
+    return null;
+  }
+}
+
+/** 1-based line number of a character offset, without splitting the whole text. */
+function lineOf(text, index) {
+  let line = 1;
+  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++;
+  return line;
+}
+
+/**
+ * @param {object} check the catalog check
+ * @param {object} ctx   { root, glob, attestations, deep, fetchImpl }
+ * @returns {{status: string, message?: string, evidence?: string[], fix?: string}}
+ */
+export async function runCheck(check, ctx) {
+  const { root, glob } = ctx;
+  const search = (g) => glob(g).filter((p) => !p.endsWith('/'));
+  const reader = ctx.reader ?? createFileReader(root);
+
+  switch (check.type) {
+    case 'file-exists': {
+      const any = check.anyOf ?? (check.path ? [check.path] : []);
+      const all = check.allOf ?? [];
+      const hits = any.flatMap((g) => search(g));
+      const allOk = all.every((g) => search(g).length > 0);
+      const anyOk = any.length === 0 ? true : hits.length > 0;
+      if (anyOk && allOk) return { status: PASS, evidence: hits.slice(0, 3) };
+      return { status: FAIL, evidence: hits.slice(0, 3) };
+    }
+
+    case 'file-absent': {
+      const hits = (check.anyOf ?? (check.path ? [check.path] : [])).flatMap((g) => search(g));
+      return hits.length === 0 ? { status: PASS } : { status: FAIL, evidence: hits.slice(0, 5) };
+    }
+
+    case 'json-pointer':
+    case 'manifest-field': {
+      const file = check.file ?? check.manifest ?? 'package.json';
+      const data = reader.json(file);
+      if (data === undefined) return { status: FAIL, message: `${file} is not valid JSON` };
+      if (data === null) return { status: FAIL, message: `${file} not found` };
+      const value = getPointer(data, check.pointer ?? (check.field ? `/${check.field}` : ''));
+      if (check.exists === false) {
+        return value === undefined ? { status: PASS } : { status: FAIL, evidence: [`${file}${check.pointer ?? ''}`] };
+      }
+      if (value === undefined) return { status: FAIL, evidence: [file] };
+      if (check.equals !== undefined && JSON.stringify(value) !== JSON.stringify(check.equals)) {
+        return { status: FAIL, evidence: [`${file}: ${JSON.stringify(value)}`] };
+      }
+      if (check.matches) {
+        const re = compile(check.matches);
+        if (!re || !re.test(String(value))) return { status: FAIL, evidence: [`${file}: ${JSON.stringify(value)}`] };
+      }
+      if (check.oneOf && !check.oneOf.includes(String(value))) {
+        return { status: FAIL, evidence: [`${file}: ${JSON.stringify(value)}`] };
+      }
+      return { status: PASS, evidence: [`${file}: ${JSON.stringify(value)}`.slice(0, 120)] };
+    }
+
+    case 'dep-present': {
+      const file = check.manifest ?? 'package.json';
+      const data = reader.json(file);
+      if (!data || data === undefined) return { status: FAIL, message: `${file} not found or invalid` };
+      const section = {
+        ...(data.dependencies ?? {}),
+        ...(data.devDependencies ?? {}),
+        ...(data.peerDependencies ?? {}),
+        ...(data.optionalDependencies ?? {}),
+      };
+      const deps = check.deps ?? [];
+      const hits = deps.filter((d) => d in section);
+      return hits.length > 0 ? { status: PASS, evidence: hits } : { status: FAIL, evidence: deps };
+    }
+
+    case 'script-present': {
+      const file = check.manifest ?? 'package.json';
+      const data = reader.json(file);
+      if (!data || data === undefined) return { status: FAIL, message: `${file} not found or invalid` };
+      const has = Boolean(data.scripts && data.scripts[check.script]);
+      return has ? { status: PASS, evidence: [`${check.script}: ${data.scripts[check.script]}`.slice(0, 120)] } : { status: FAIL };
+    }
+
+    case 'text-match': {
+      const re = compile(check.pattern);
+      if (!re) return { status: FAIL, message: `invalid regex ${JSON.stringify(check.pattern)}` };
+      const mode = check.mode ?? 'any';
+      const min = check.minMatches ?? 1;
+      const maxFiles = ctx.deep ? DEEP_MAX_FILES : MAX_FILES;
+      const maxBytes = ctx.deep ? DEEP_MAX_BYTES : MAX_TOTAL_BYTES;
+      const candidates = (check.globs ?? ['**/*']).flatMap((g) => search(g));
+      const files = candidates.slice(0, maxFiles);
+      const matched = [];
+      let bytes = 0;
+      for (const f of files) {
+        const text = reader.text(f);
+        if (text == null) continue;
+        bytes += text.length;
+        // `exec` on the whole text avoids allocating a line array per file (the dominant cost on a
+        // repository with large sources); the line number is derived only when there is a match.
+        const m = re.exec(text);
+        if (m) matched.push(`${f}:${lineOf(text, m.index)}`);
+        // `any` can stop at the first hit; `none` fails at the first hit; `all` must see every file.
+        if (mode !== 'all' && matched.length > 0) break;
+        if (bytes > maxBytes) break;
+      }
+      const truncated = candidates.length > files.length || bytes > maxBytes;
+      let ok;
+      if (mode === 'all') ok = files.length > 0 && matched.length === files.length;
+      else if (mode === 'none') ok = matched.length === 0;
+      else ok = matched.length >= min;
+      // Never report a sampled scan as a fact. A truncated `none`/`all` scan (or an `any` that found
+      // nothing) is inconclusive: say so instead of claiming a pass.
+      if (truncated && !(mode === 'any' && matched.length > 0)) {
+        return {
+          status: 'info',
+          message: `${check.message} (inconclusive: scanned ${files.length} of ${candidates.length} file(s); re-run with --deep)`,
+          evidence: matched.slice(0, 5),
+        };
+      }
+      return { status: ok ? PASS : FAIL, evidence: matched.slice(0, 5) };
+    }
+
+    case 'manual-attest': {
+      const key = check.key ?? `${check.__facetId}.${check.id}`;
+      const a = ctx.attestations?.[key];
+      return a ? { status: PASS, evidence: [`attested by ${a.by ?? '?'}${a.at ? ` on ${a.at}` : ''}`] } : { status: FAIL };
+    }
+
+    case 'custom-script': {
+      if (!ctx.deep) return { status: 'skip', message: 'deep check — run with --deep' };
+      if (!ctx.runCommand) return { status: 'skip', message: 'no command runner available' };
+      const res = await ctx.runCommand(check.cmd, { timeoutMs: check.timeoutMs ?? 120000 });
+      const ok = res.code === (check.expectExit ?? 0);
+      return { status: ok ? PASS : FAIL, evidence: [`exit ${res.code}`, ...(res.tail ? [res.tail.slice(0, 400)] : [])] };
+    }
+
+    case 'http-probe': {
+      if (!ctx.deep) return { status: 'skip', message: 'deep check — run with --deep' };
+      const url = ctx.expandUrl ? ctx.expandUrl(check.url) : check.url;
+      if (!url || !/^https?:\/\//.test(url)) return { status: 'skip', message: `no absolute URL (${url ?? 'empty'})` };
+      try {
+        const res = await fetch(url, { method: check.method ?? 'GET', redirect: 'manual' });
+        const want = check.status ?? 200;
+        return res.status === want
+          ? { status: PASS, evidence: [`${res.status} ${url}`] }
+          : { status: FAIL, evidence: [`${res.status} ${url}`] };
+      } catch (err) {
+        return { status: FAIL, evidence: [String(err.message ?? err).slice(0, 200)] };
+      }
+    }
+
+    default:
+      return { status: 'skip', message: `unknown check type ${check.type}` };
+  }
+}

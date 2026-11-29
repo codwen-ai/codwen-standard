@@ -1,0 +1,10 @@
+{
+  "$comment": "A command-line tool or a script collection.",
+  "id": "cli",
+  "title": "Command-line tool",
+  "extends": ["core"],
+  "surfaces": ["cli"],
+  "facets": {
+    "cli.contract": "core"
+  }
+}

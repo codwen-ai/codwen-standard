@@ -1,0 +1,15 @@
+{
+  "$comment": "Native mobile: Android (phone/Wear/TV) and iOS.",
+  "id": "mobile",
+  "title": "Mobile surface",
+  "extends": ["core"],
+  "surfaces": ["android", "ios", "wear", "google-tv", "tizen-tv"],
+  "facets": {
+    "platform.mobile": "core",
+    "ui.ux-contract": "core",
+    "a11y.contract": "recommended",
+    "ui.responsive": "recommended",
+    "feedback.support": "recommended",
+    "analytics.events": "advanced"
+  }
+}

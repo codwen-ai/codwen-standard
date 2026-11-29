@@ -1,0 +1,74 @@
+{
+  "id": "security.baseline",
+  "title": "Security baseline",
+  "version": "1.0.0",
+  "summary": "Secrets never enter the repository, dependencies get patched, and CI actions are pinned — the three failures that are cheap to prevent and expensive to discover late.",
+  "why": "A leaked credential cannot be un-leaked; the only fix is rotation, which invalidates everything that used it. Patch hygiene and pinned actions remove the two other common supply-chain openings.",
+  "severity": "critical",
+  "level": "core",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "docs": [{ "title": "OWASP Top 10", "url": "https://owasp.org/www-project-top-ten/" }],
+  "agent": {
+    "instruction": "Never print, commit or paste a credential. If you find one in the tree, say so immediately — rotation, not history rewriting, is the fix.",
+    "recipe": "Env-gate every integration so it no-ops cleanly when its secret is absent; keep .env.example with names only."
+  },
+  "checks": [
+    {
+      "id": "no-secrets-in-env-files",
+      "type": "text-match",
+      "globs": [".env", ".env.local", ".env.production", ".env.development"],
+      "pattern": "(AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-)",
+      "mode": "none",
+      "message": "a real-looking credential is present in a .env file in the working tree",
+      "fix": "move it to the platform's secret store, rotate it, and keep only .env.example in the repo",
+      "level": "core"
+    },
+    {
+      "id": "gitignore-env",
+      "type": "text-match",
+      "globs": [".gitignore"],
+      "pattern": "^\\.env|\\.env\\*",
+      "mode": "any",
+      "message": ".env files are not ignored",
+      "fix": "add `.env*` with `!.env.example` to .gitignore",
+      "level": "core"
+    },
+    {
+      "id": "dependabot-or-renovate",
+      "type": "file-exists",
+      "anyOf": [".github/dependabot.yml", ".github/dependabot.yaml", "renovate.json", ".renovaterc", ".renovaterc.json", "renovate.json5"],
+      "message": "no automated dependency updates",
+      "fix": "add .github/dependabot.yml (or renovate.json) grouped by ecosystem, with a weekly schedule",
+      "level": "recommended"
+    },
+    {
+      "id": "actions-pinned",
+      "type": "text-match",
+      "globs": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
+      "pattern": "uses:\\s+[^\\s@]+@[0-9a-f]{40}\\b|uses:\\s+[^\\s@]+@v\\d+\\b",
+      "mode": "any",
+      "message": "CI actions are not pinned — a moved tag can run someone else's code in your pipeline",
+      "fix": "pin every `uses:` to a commit sha (or at minimum a major tag) and let Dependabot bump it",
+      "level": "recommended"
+    },
+    {
+      "id": "security-policy",
+      "type": "file-exists",
+      "anyOf": ["SECURITY.md", ".github/SECURITY.md"],
+      "message": "no SECURITY.md — there is no way to report a vulnerability privately",
+      "fix": "add SECURITY.md with a private reporting channel and a response window",
+      "level": "advanced"
+    },
+    {
+      "id": "no-credentials-in-source",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.py", "**/*.kt", "**/*.swift", "**/*.go", "**/*.rs"],
+      "pattern": "(apiKey|api_key|secret|password|token)\\s*[:=]\\s*[\"'][A-Za-z0-9_\\-]{20,}[\"']",
+      "mode": "none",
+      "message": "a hard-coded credential looks present in source",
+      "fix": "read it from the environment; keep the literal only in .env.example as a placeholder",
+      "level": "recommended"
+    }
+  ],
+  "scaffold": [{ "id": "dependabot-or-renovate", "template": ".github/dependabot.yml", "to": ".github/dependabot.yml" }]
+}

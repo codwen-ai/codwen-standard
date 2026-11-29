@@ -1,0 +1,74 @@
+{
+  "id": "seo.technical",
+  "title": "Technical SEO",
+  "version": "1.0.0",
+  "summary": "Crawlable, indexable pages: per-page metadata, canonical URLs, a sitemap, robots rules, structured data and locale alternates.",
+  "why": "A page nobody can crawl is a page nobody finds. The failures are invisible locally because they only exist for a crawler.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "site", "app"], "surfaces": ["web"] },
+  "paths": ["**/*.tsx", "**/*.astro", "**/*.html", "**/sitemap*", "**/robots*", "**/metadata*"],
+  "docs": [{ "title": "Google Search Central", "url": "https://developers.google.com/search" }],
+  "agent": {
+    "instruction": "Metadata is per page, not per app. Never ship the same <title> on every route.",
+    "recipe": "generateMetadata per route (or an SEO component), one canonical per page, sitemap.xml generated from the route tree, robots.txt that allows the public surface, JSON-LD for the page type."
+  },
+  "checks": [
+    {
+      "id": "per-page-metadata",
+      "type": "text-match",
+      "globs": ["**/app/**/page.tsx", "**/pages/**/*.tsx", "**/*.astro", "**/routes/**/*.tsx"],
+      "pattern": "(generateMetadata|metadata\\s*[:=]|useSeoMeta|<title)",
+      "mode": "any",
+      "message": "pages do not declare their own metadata",
+      "fix": "give each route its own title and description (generateMetadata / an SEO component)",
+      "level": "core"
+    },
+    {
+      "id": "sitemap",
+      "type": "file-exists",
+      "anyOf": ["**/sitemap.ts", "**/sitemap.xml", "**/sitemap.xml.ts", "**/sitemap/index.ts", "**/sitemap-*.xml", "**/routes/sitemap*"],
+      "message": "no sitemap — crawlers discover pages by luck",
+      "fix": "generate sitemap.xml from the public route tree and reference it in robots.txt",
+      "level": "recommended"
+    },
+    {
+      "id": "robots",
+      "type": "file-exists",
+      "anyOf": ["**/robots.txt", "**/robots.ts", "public/robots.txt"],
+      "message": "no robots.txt",
+      "fix": "add robots.txt that allows the public surface and blocks private routes and staging",
+      "level": "recommended"
+    },
+    {
+      "id": "canonical",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.astro", "**/*.html", "**/metadata*"],
+      "pattern": "(canonical|rel=\"canonical\"|alternates)",
+      "mode": "any",
+      "message": "no canonical URL declared",
+      "fix": "declare one canonical URL per page so duplicates do not split ranking",
+      "level": "recommended"
+    },
+    {
+      "id": "structured-data",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.astro", "**/*.html"],
+      "pattern": "(application/ld\\+json|schema\\.org|JSON-LD|jsonLd)",
+      "mode": "any",
+      "message": "no structured data",
+      "fix": "add JSON-LD for the page type (Organization, Product, Article, FAQPage, BreadcrumbList)",
+      "level": "advanced"
+    },
+    {
+      "id": "locale-alternates",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.astro", "**/*.html", "**/i18n*", "**/routing*"],
+      "pattern": "(hreflang|alternates\\.languages|localePrefix|defaultLocale)",
+      "mode": "any",
+      "message": "multi-locale surface without hreflang alternates",
+      "fix": "emit hreflang alternates (and x-default) for every locale version of a page",
+      "level": "advanced"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "library.packaging",
+  "title": "Library packaging",
+  "version": "1.0.0",
+  "summary": "A published package has an explicit entry-point map, shipped type declarations, a stable public surface and a versioning policy — so consumers can rely on it across upgrades.",
+  "why": "A library with an implicit export map and no declaration files breaks consumers on every minor release, and the breakage is only discovered in their build.",
+  "severity": "medium",
+  "level": "core",
+  "appliesTo": { "kinds": ["library", "tool"], "surfaces": ["library"] },
+  "paths": ["**/package.json", "**/pyproject.toml", "**/Cargo.toml", "**/tsconfig*.json"],
+  "agent": {
+    "instruction": "Treat the export map as an API: adding an entry point is a feature, removing or renaming one is a breaking change.",
+    "recipe": "package.json: exports map, files whitelist, sideEffects, types condition. Publish only what is needed; verify with publint/attw."
+  },
+  "checks": [
+    {
+      "id": "exports-map",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/exports",
+      "exists": true,
+      "message": "package.json has no `exports` map — consumers resolve internals by accident",
+      "fix": "declare an explicit `exports` map (and keep `files` tight) so only the public surface is reachable",
+      "level": "core"
+    },
+    {
+      "id": "types-shipped",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/types",
+      "exists": true,
+      "message": "no type declarations declared in package.json",
+      "fix": "ship types (a `types` field or a `types` condition in the exports map) so consumers are typed",
+      "level": "core"
+    },
+    {
+      "id": "files-whitelist",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/files",
+      "exists": true,
+      "message": "no `files` whitelist — the package ships everything in the directory",
+      "fix": "add a `files` whitelist so tests, config and sources are not published",
+      "level": "recommended"
+    },
+    {
+      "id": "publish-check",
+      "type": "file-exists",
+      "anyOf": ["**/publint*", "**/.github/workflows/publish*.yml", "**/.github/workflows/release*.yml", "**/changeset*", "**/.changeset/**", "**/attw*"],
+      "message": "no verification before publishing",
+      "fix": "run publint/attw (or the ecosystem's equivalent) and a dry-run publish in CI",
+      "level": "recommended"
+    },
+    {
+      "id": "public-api-documented",
+      "type": "file-exists",
+      "anyOf": ["**/api.md", "**/API.md", "**/docs/api/**", "**/typedoc.json", "**/README.md"],
+      "message": "the public API is not documented",
+      "fix": "document the public surface (README section, generated typedoc, or docs/api)",
+      "level": "advanced"
+    }
+  ]
+}

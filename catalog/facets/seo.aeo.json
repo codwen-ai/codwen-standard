@@ -1,0 +1,54 @@
+{
+  "id": "seo.aeo",
+  "title": "Answer-engine readiness (AEO)",
+  "version": "1.0.0",
+  "summary": "The surface is legible to answer engines as well as to crawlers: a robots policy for AI crawlers, a machine summary (llms.txt), and content structured so a paragraph can be quoted as an answer.",
+  "why": "People increasingly arrive from an answer rather than a result list. A page that cannot be summarised is a page that does not get cited.",
+  "severity": "low",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["product", "site"], "surfaces": ["web"] },
+  "paths": ["**/llms.txt", "**/robots.txt", "**/public/**", "**/app/**/page.tsx"],
+  "docs": [{ "title": "llms.txt", "url": "https://llmstxt.org" }],
+  "agent": {
+    "instruction": "Write the first paragraph of every key page as a self-contained answer. Do not gate it behind marketing prose.",
+    "recipe": "llms.txt with the canonical links and a one-line summary each; FAQ blocks with real questions; explicit robots rules for AI crawlers (allow or deny, decided, not defaulted)."
+  },
+  "checks": [
+    {
+      "id": "llms-txt",
+      "type": "file-exists",
+      "anyOf": ["**/llms.txt", "public/llms.txt", "static/llms.txt", "**/llms-full.txt"],
+      "message": "no llms.txt — answer engines have no short, canonical map of the site",
+      "fix": "add llms.txt listing the canonical pages with a one-line summary each",
+      "level": "advanced"
+    },
+    {
+      "id": "ai-crawler-policy",
+      "type": "text-match",
+      "globs": ["**/robots.txt", "**/robots.ts"],
+      "pattern": "(GPTBot|ClaudeBot|PerplexityBot|Google-Extended|anthropic-ai|CCBot)",
+      "mode": "any",
+      "message": "robots.txt does not state a policy for AI crawlers",
+      "fix": "decide explicitly: allow the answer engines you want citations from, deny the ones you do not",
+      "level": "advanced"
+    },
+    {
+      "id": "faq-structured",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.astro", "**/*.mdx", "**/*.html"],
+      "pattern": "(FAQPage|\"@type\":\\s*\"Question\"|faq|Frequently asked)",
+      "mode": "any",
+      "message": "no question/answer blocks",
+      "fix": "add real questions with short, quotable answers (and FAQPage JSON-LD where it applies)",
+      "level": "advanced"
+    },
+    {
+      "id": "summary-paragraph",
+      "type": "manual-attest",
+      "key": "seo.aeo-summary",
+      "message": "no record that key pages open with a self-contained answer",
+      "fix": "attest which pages carry a summary paragraph, or write them and record it",
+      "level": "advanced"
+    }
+  ]
+}

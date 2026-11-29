@@ -1,0 +1,61 @@
+{
+  "id": "research.hygiene",
+  "title": "Research hygiene",
+  "version": "1.0.0",
+  "summary": "An experiment repository states its question, records the environment and the runs, keeps results as artefacts, and separates a claim from the raw output that supports it.",
+  "why": "A result nobody can reproduce is not a result. Without provenance — the exact commit, data version and configuration — the number is unusable and gets quoted anyway.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["research"], "surfaces": ["lab", "*"] },
+  "paths": ["**/README.md", "**/results/**", "**/runs/**", "**/scripts/**", "**/*.csv"],
+  "agent": {
+    "instruction": "Never write a number as measured when it was extrapolated. Label every input MEASURED or ASSUMED, and state what the measurement does NOT pin.",
+    "recipe": "README with the question and the falsifiable prediction. runs/ with one record per run (commit, config, cost, verdict). results/ with the artefacts actually produced. A gate script that reproduces the headline number."
+  },
+  "checks": [
+    {
+      "id": "question-stated",
+      "type": "text-match",
+      "globs": ["README.md", "README.mdx", "docs/*.md", "*.md"],
+      "pattern": "(question|hypothes|prediction|we test|we ask|research question)",
+      "mode": "any",
+      "message": "the repository does not state the question it answers",
+      "fix": "open the README with the question and a falsifiable prediction",
+      "level": "core"
+    },
+    {
+      "id": "runs-recorded",
+      "type": "file-exists",
+      "anyOf": ["**/runs/**", "**/results/**", "**/experiments/**", "**/runs.jsonl", "**/results.jsonl"],
+      "message": "no record of the experiments that were run",
+      "fix": "keep one record per run (commit, configuration, cost, verdict) so a result can be traced to its execution",
+      "level": "core"
+    },
+    {
+      "id": "provenance",
+      "type": "text-match",
+      "globs": ["README.md", "**/runs/**/*.md", "**/results/**/*.md", "**/run.sh", "**/Makefile", "**/*.ps1"],
+      "pattern": "(commit|sha|revision|seed|dataset version|data version|RUN_KEY|config hash)",
+      "mode": "any",
+      "message": "results carry no provenance",
+      "fix": "record the commit, the data version and the seed alongside every number",
+      "level": "recommended"
+    },
+    {
+      "id": "reproduce-script",
+      "type": "file-exists",
+      "anyOf": ["**/reproduce*", "**/Makefile", "**/justfile", "**/run.sh", "**/scripts/repro*", "**/cloud-gate.sh"],
+      "message": "no script that reproduces the headline result",
+      "fix": "add one command that regenerates the headline number from the recorded inputs",
+      "level": "recommended"
+    },
+    {
+      "id": "claims-vs-evidence",
+      "type": "manual-attest",
+      "key": "research.claims-vs-evidence",
+      "message": "no record separating what was measured from what was assumed",
+      "fix": "attest the document where each headline number is labelled MEASURED or ASSUMED, and what it does not pin",
+      "level": "advanced"
+    }
+  ]
+}

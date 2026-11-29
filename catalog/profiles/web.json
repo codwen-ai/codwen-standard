@@ -1,0 +1,18 @@
+{
+  "$comment": "Anything that renders HTML to a human: sites, consoles, dashboards, marketing pages.",
+  "id": "web",
+  "title": "Web surface",
+  "extends": ["core"],
+  "surfaces": ["web"],
+  "facets": {
+    "web.app-shell": "core",
+    "ui.ux-contract": "core",
+    "a11y.contract": "core",
+    "ui.responsive": "recommended",
+    "feedback.support": "recommended",
+    "seo.technical": "recommended",
+    "analytics.events": "recommended",
+    "perf.budgets": "recommended",
+    "seo.aeo": "advanced"
+  }
+}

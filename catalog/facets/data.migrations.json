@@ -1,0 +1,59 @@
+{
+  "id": "data.migrations",
+  "title": "Data migrations",
+  "version": "1.0.0",
+  "summary": "A migration journal that is monotone, a parity check between the repo and the live database, and migrations that run before the code that needs them.",
+  "why": "A schema that is ahead of the deployed code fails every authenticated request while the health check stays green. This is the most expensive class of incident in this codebase, and it is preventable.",
+  "severity": "critical",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web"] },
+  "paths": ["**/migrations/**", "**/drizzle/**", "**/prisma/**", "**/alembic/**", "**/*.sql", "**/schema/**"],
+  "agent": {
+    "instruction": "Order is commit -> push -> deploy, and migrations run BEFORE the image that needs them. Never ship a schema change and the code that reads it in a way that can interleave.",
+    "recipe": "Expand -> migrate -> contract. A journal/ledger file that is append-only and monotone. A parity check that refuses a deploy when the journal has unapplied entries."
+  },
+  "checks": [
+    {
+      "id": "migration-dir",
+      "type": "file-exists",
+      "anyOf": ["**/migrations/**", "**/drizzle/**", "**/prisma/migrations/**", "**/alembic/versions/**", "**/db/migrate/**", "**/sql/migrations/**"],
+      "message": "no migrations directory",
+      "fix": "keep schema changes as ordered migrations under a single directory",
+      "level": "core"
+    },
+    {
+      "id": "migration-journal",
+      "type": "file-exists",
+      "anyOf": ["**/migrations/meta/_journal.json", "**/journal.json", "**/alembic/versions/*.py", "**/schema_migrations*", "**/.migration-ledger*"],
+      "message": "no migration journal/ledger",
+      "fix": "keep an append-only journal so the applied set is machine-checkable",
+      "level": "recommended"
+    },
+    {
+      "id": "parity-check",
+      "type": "file-exists",
+      "anyOf": ["**/migration-parity*", "**/check-migration*", "**/check-journal*", "**/scripts/*parity*"],
+      "message": "no check that the database matches the repository",
+      "fix": "add a parity check that compares the journal to the live database and refuses a deploy on drift",
+      "level": "recommended"
+    },
+    {
+      "id": "no-destructive-in-place",
+      "type": "text-match",
+      "globs": ["**/migrations/**/*.sql", "**/drizzle/**/*.sql", "**/*.up.sql"],
+      "pattern": "(DROP\\s+TABLE|DROP\\s+COLUMN|TRUNCATE)",
+      "mode": "none",
+      "message": "a migration drops or truncates data in place",
+      "fix": "rename-and-deprecate (expand -> backfill -> contract) instead of destroying; a DROP needs an explicit, separate, reviewed migration",
+      "level": "advanced"
+    },
+    {
+      "id": "backup-before-migrate",
+      "type": "manual-attest",
+      "key": "data.backup-before-migrate",
+      "message": "no record that a backup precedes a production migration",
+      "fix": "attest the backup procedure (snapshot, PITR window) that runs before any production migration",
+      "level": "advanced"
+    }
+  ]
+}

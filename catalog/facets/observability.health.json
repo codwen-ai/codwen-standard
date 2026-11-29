@@ -1,0 +1,75 @@
+{
+  "id": "observability.health",
+  "title": "Health and alerting",
+  "version": "1.0.0",
+  "summary": "A liveness endpoint, a readiness endpoint that touches the real dependencies, and a declared alert route — the minimum for 'is it up, and would I know if it were not?'",
+  "why": "A green /health proves nothing about the service; the readiness probe and the alert route are what turn a silent outage into a page. This facet is the same contract the projects-health registry reads.",
+  "severity": "critical",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "app", "site", "tool"], "surfaces": ["service", "web", "desktop", "android", "ios"] },
+  "docs": [{ "title": "Codwen project health", "url": "https://standard.codwen.com/facets/observability.health" }],
+  "agent": {
+    "instruction": "An endpoint's status code does not tell you which revision answered. Verify a deploy by reading the serving revision from the probe's own log line.",
+    "recipe": "GET /health → { ok, buildInfo } with no dependencies. GET /health/ready → checks DB/queue/upstream and returns 503 when any is down. Declare both in codwen.project.json with an alert."
+  },
+  "checks": [
+    {
+      "id": "liveness-endpoint",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.py", "**/*.go", "**/*.rs", "**/*.kt"],
+      "pattern": "[\"'`/]health[\"'`]|\"/health\"",
+      "mode": "any",
+      "message": "no liveness endpoint found",
+      "fix": "expose GET /health returning 200 with build information and no dependency checks",
+      "level": "core"
+    },
+    {
+      "id": "readiness-endpoint",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.py", "**/*.go", "**/*.rs", "**/*.kt"],
+      "pattern": "/health/ready|/readyz|/ready\\b",
+      "mode": "any",
+      "message": "no readiness endpoint — nothing checks the real dependencies",
+      "fix": "expose GET /health/ready that verifies the database (and queue/upstream) and returns 503 when any is unavailable",
+      "level": "core"
+    },
+    {
+      "id": "project-manifest",
+      "type": "file-exists",
+      "anyOf": ["codwen.project.json"],
+      "message": "no codwen.project.json — the health contract exists only in code",
+      "fix": "add codwen.project.json declaring the environments and the components to probe",
+      "level": "recommended"
+    },
+    {
+      "id": "components-declared",
+      "type": "json-pointer",
+      "file": "codwen.project.json",
+      "pointer": "/components",
+      "exists": true,
+      "message": "codwen.project.json declares no components",
+      "fix": "declare at least a liveness and a readiness component pointing at the real URLs",
+      "level": "recommended"
+    },
+    {
+      "id": "alerts-routed",
+      "type": "json-pointer",
+      "file": "codwen.project.json",
+      "pointer": "/alerts",
+      "exists": true,
+      "message": "no alert route declared — an outage would be discovered by a user",
+      "fix": "declare alerts per component with a severity and at least one channel (email, push, telegram, webhook)",
+      "level": "recommended"
+    },
+    {
+      "id": "alert-delivery-verified",
+      "type": "http-probe",
+      "url": "/health/ready",
+      "status": 200,
+      "deep": true,
+      "message": "the live readiness probe did not answer 200",
+      "fix": "check the deployment: the readiness endpoint must answer 200 with all dependencies up",
+      "level": "advanced"
+    }
+  ]
+}

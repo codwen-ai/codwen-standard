@@ -1,0 +1,187 @@
+# Codwen Standard
+
+The Codwen Standard answers one question for any repository - "what is this project missing?" -
+in milliseconds, from data, without running the project's build and without blocking anything.
+It is a catalog of *facets* (capability areas such as `repo.hygiene`, `observability.health` and
+`test.strategy`), a set of *profiles* that choose the facets a project should have, and an optional
+per-project document (`codwen.standard.json`). The runner walks the repository once and reports every
+missing capability as an advisory finding. Nothing fails a build unless the project itself escalates a
+facet to `error` (or opts in to `--strict`), so adopting the standard is always safe.
+
+## Quick start (30 seconds)
+
+Run it against a repository, without installing anything:
+
+```
+npx @codwen/standard check --root .
+```
+
+From a checkout of this package:
+
+```
+node bin/codwen.mjs check
+```
+
+Everything is a warning by default. You see what is missing, grouped by facet, most severe first.
+Add `--strict` only in CI, when you want those warnings to fail a build.
+
+## A worked example
+
+`codwen check` prints the missing facets, worst severity first, then a summary and a one-line verdict.
+Example (abridged) against a small library:
+
+```text
+Codwen Standard v1.0.0 - media-tools
+kind=library profiles=[core, library] surfaces=[library] 11ms
+
+Missing (1 facet)
+
+MISSING repo.hygiene [core/high] - Repository hygiene
+   FAIL readme
+        no README at the repository root
+        fix: add README.md: what this is, how to install, how to run, how to test
+   FAIL gitignore
+        no .gitignore
+        fix: add .gitignore covering node_modules, build output, .env*, editor and OS files
+   FAIL gitignore-covers-env
+        .gitignore does not exclude .env files
+        fix: add `.env*` and `!.env.example` to .gitignore
+   FAIL editorconfig
+        no .editorconfig
+        fix: add .editorconfig with charset=utf-8, end_of_line=lf, insert_final_newline=true
+
+pass 14 | fail 4 | info 0 | waived 0 | skipped 0 | not-applicable 6 | off 0
+[ok] no blocking findings (3 facet(s) satisfying, 1 reported as informational)
+```
+
+Passing checks are hidden unless you add `--verbose`. Each facet line shows its `[level/severity]`;
+each check shows the one action that makes it pass. A run that reports only `warn` facets exits 0.
+
+## Concepts
+
+- **Facet.** One capability area, a single JSON file under `catalog/facets/`, identified by a dotted
+  lowercase id such as `observability.health`. A facet contains one or more *checks*.
+- **Profile.** A named set of facets, each at a level. Profiles `extend` other profiles, and `core`
+  is implied for every project. Named in `catalog/profiles/`.
+- **Manifest.** The per-project document `codwen.standard.json`. It is optional: without it the runner
+  derives a profile from `codwen.project.json` and reports everything as `warn`.
+- **Check type.** The declarative question a check asks (`file-exists`, `text-match`, `manual-attest`,
+  ...). The runner implements the types; a facet never adds code.
+- **Enforcement ladder.** `off` / `warn` / `new` / `error`. `warn` is the default and never changes
+  the exit code.
+- **Waiver.** A recorded, reasoned exemption for one check, optionally expiring on a date (`until`).
+- **Attestation.** A human-confirmed fact (a record under `attestations`) that satisfies a
+  `manual-attest` check a machine cannot verify.
+- **Baseline / ratchet.** The frozen list of checks that were already failing when a project adopted
+  the standard. With `enforce: "new"` only failures absent from the baseline block.
+- **Finding.** One failed check inside a report: its id, message, fix and (with `--verbose`) evidence.
+
+## Profiles
+
+There are 8 profiles. `core` is added to every project; the rest come from the project kind
+(`codwen.project.json` `kind`) or from `codwen.standard.json`. The "implied by kind" column is what
+the runner derives when nothing is declared.
+
+| profile | title | implied by kind | adds facets (level) |
+|---|---|---|---|
+| `core` | Core (every project) | every project | `repo.hygiene` (core), `agent.knowledge` (core), `docs.truth` (core), `test.strategy` (core), `security.baseline` (core), `release.ripple` (core), `config.env` (recommended), `observability.health` (recommended), `observability.telemetry` (recommended), `legal.baseline` (advanced) |
+| `web` | Web surface | `site`, `product`, `app` | `web.app-shell` (core), `ui.ux-contract` (core), `a11y.contract` (core), `ui.responsive` (recommended), `feedback.support` (recommended), `seo.technical` (recommended), `analytics.events` (recommended), `perf.budgets` (recommended), `seo.aeo` (advanced) |
+| `service` | Backend service | `service`, `product` | `api.contract` (core), `observability.health` (core), `data.migrations` (recommended), `jobs.scheduling` (recommended) |
+| `desktop` | Desktop surface | `app` | `platform.desktop` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended) |
+| `mobile` | Mobile surface | `app` | `platform.mobile` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended), `analytics.events` (advanced) |
+| `library` | Published library | `library` | `library.packaging` (core), `docs.truth` (core) |
+| `cli` | Command-line tool | `tool` | `cli.contract` (core) |
+| `lab` | Research lab | `research` | `research.hygiene` (core), `test.strategy` (recommended) |
+
+## The 27 facets, by category
+
+The id prefix is the category. Run `codwen facets` for the live list, or `codwen explain <id>` for one
+facet in full.
+
+| category | facets |
+|---|---|
+| `a11y` | `a11y.contract` |
+| `agent` | `agent.knowledge` |
+| `analytics` | `analytics.events` |
+| `api` | `api.contract` |
+| `cli` | `cli.contract` |
+| `config` | `config.env` |
+| `data` | `data.migrations` |
+| `docs` | `docs.truth` |
+| `feedback` | `feedback.support` |
+| `jobs` | `jobs.scheduling` |
+| `legal` | `legal.baseline` |
+| `library` | `library.packaging` |
+| `observability` | `observability.health`, `observability.telemetry` |
+| `perf` | `perf.budgets` |
+| `platform` | `platform.desktop`, `platform.mobile` |
+| `release` | `release.ripple` |
+| `repo` | `repo.hygiene` |
+| `research` | `research.hygiene` |
+| `security` | `security.baseline` |
+| `seo` | `seo.aeo`, `seo.technical` |
+| `test` | `test.strategy` |
+| `ui` | `ui.responsive`, `ui.ux-contract` |
+| `web` | `web.app-shell` |
+
+## CLI
+
+| command | what it does |
+|---|---|
+| `codwen check` | report the facets this project is missing (warn only) |
+| `codwen facets` | list every facet in the catalog (`--json` for the raw array) |
+| `codwen explain <facet>` | one facet in full: checks, why, fix, docs, scaffold |
+| `codwen validate` | validate the catalog and this project's document |
+| `codwen init` | print a `codwen.standard.json` for this project (`--write` to create it) |
+| `codwen apply [--facet id]` | scaffold the files a missing check needs (`--write` to create them; dry run by default) |
+| `codwen issues [--dry-run]` | one GitHub issue per missing facet, idempotent by a marker line in the body |
+| `codwen mcp` | run the MCP server on stdio, so an agent gets the catalog and the verdict as tools |
+| `codwen version` | print the package version |
+| `codwen help` | the built-in usage text |
+
+Flags read by `codwen check`:
+
+| flag | effect |
+|---|---|
+| `--json` | machine-readable report (agents, dashboards) |
+| `--md` | markdown report (a PR comment) |
+| `--quiet` | one-line verdict |
+| `--deep` | also run the script and live-probe checks, and remove the scan caps |
+| `--changed` | only facets the changed files can affect (`--base REF` to compare against a ref) |
+| `--facet <id>` | restrict to one or more facets (repeatable) |
+| `--level core\|recommended\|advanced` | only facets at or above this level |
+| `--strict` | treat warnings as failures (CI only) |
+| `--report <file>` | write the JSON report to a file |
+| `--update-baseline` | record current failures as the ratchet baseline (`--write` to persist) |
+| `--write-baseline` | store the bare list of current failures and report resolved ones |
+| `--root <dir>` | the repository to check (default: the working directory) |
+| `--profile <name>` / `--surface <name>` | override the derived profiles / surfaces |
+| `--catalog <dir>` | use a different catalog directory |
+| `--timing` | print a per-facet timing breakdown |
+| `--verbose` | also print passing checks and evidence |
+
+`codwen help` also names the subcommands `apply`, `issues` and `mcp`, and the flag `--all`. In this
+checkout the modules `src/scaffold.mjs`, `src/issues.mjs` and `src/mcp.mjs` are not present and `--all`
+is not read by the runner, so those subcommands and that flag do not run yet.
+
+## What it deliberately does NOT do
+
+- **It does not run the project's build or tests.** Every check is a declarative question about files,
+  text, JSON or a declared dependency. The only checks that spawn a process (`custom-script`) or touch
+  the network (`http-probe`) are gated behind `--deep`.
+- **It does not block by default.** `warn` never changes the exit code. Only a facet set to
+  `enforce: "error"` (or `new`, for failures not in the baseline) makes a finding blocking, and
+  `--strict` is the one CI-only switch that turns warnings into failures.
+- **It does not invent legal text.** `legal.baseline` reports whether the artifacts exist and points at
+  the docs; it never authorizes wording.
+- **Truncation is reported as INFO, not PASS.** When a text scan hits a cap (see `docs/perf.md`) and the
+  answer would be a pass, the runner says the scan was inconclusive and tells you to re-run with
+  `--deep`, instead of claiming a fact it did not verify.
+
+## Docs
+
+- `docs/adopting.md` - adopt the standard in an existing repository, in three steps.
+- `docs/architecture.md` - the data flow, the enforcement ladder, the ratchet and the check-type registry.
+- `docs/writing-a-facet.md` - add a capability as a new JSON file.
+- `docs/escalations.md` - move a project from advisory to enforcing.
+- `docs/perf.md` - the measured performance and why it is fast.

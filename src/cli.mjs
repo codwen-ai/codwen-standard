@@ -1,0 +1,374 @@
+// The `codwen` CLI. Dependency-free argument parsing; every heavy module is imported lazily so
+// `codwen check` starts in a few milliseconds.
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { loadCatalog, validateCatalog } from './catalog.mjs';
+import { loadProject, deriveProfiles, STANDARD_FILENAME } from './manifest.mjs';
+import { runStandard } from './run.mjs';
+import { renderHuman, renderJson, renderMarkdown, renderVerdict } from './report.mjs';
+import { mergeBaseline, tightenBaseline, writeBaseline, resolvedFailures, newFailures } from './ratchet.mjs';
+
+const HELP = `
+codwen — the Codwen Standard runner (advisory by default)
+
+  codwen check                 report what this project is missing (warn only)
+      --json                   machine-readable report (agents, dashboards)
+      --md                     markdown report (a PR comment)
+      --quiet                  one-line verdict
+      --deep                   also run script + live-probe checks
+      --changed [--base REF]   only facets the changed files can affect
+      --facet <id>             restrict to one or more facets (repeatable)
+      --level core|recommended|advanced
+      --all                    include facets that do not apply to this project
+      --strict                 treat warnings as failures (CI only)
+      --all                    include facets that do not apply to this project
+      --update-baseline        record current failures as the ratchet baseline
+      --write-baseline         store the bare list of current failures (and report resolved ones)
+      --report <file>          write the JSON report to a file
+
+  codwen facets [--json]       list every facet in the catalog
+  codwen explain <facet>       a facet in full: checks, why, fix, docs, scaffold
+  codwen validate              validate the catalog and this project's document
+  codwen init [--write]        print (or write) a ${STANDARD_FILENAME} for this project
+  codwen apply [--facet id] [--write]   scaffold the files a missing check needs
+  codwen issues [--dry-run]    open/refresh one GitHub issue per missing facet
+  codwen mcp                   run the MCP server on stdio (agents)
+  codwen version | help
+`;
+
+function parseArgs(argv) {
+  const opts = { _: [], facet: [], profile: [], surface: [] };
+  const takesValue = new Set([
+    'root',
+    'base',
+    'facet',
+    'level',
+    'profile',
+    'surface',
+    'report',
+    'catalog',
+    'repo',
+    'label-min',
+  ]);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--') {
+      opts._.push(...argv.slice(i + 1));
+      break;
+    }
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const key = eq === -1 ? a.slice(2) : a.slice(2, eq);
+      if (eq !== -1) {
+        push(opts, key, a.slice(eq + 1));
+      } else if (takesValue.has(key)) {
+        push(opts, key, argv[++i]);
+      } else {
+        opts[camel(key)] = true;
+      }
+    } else {
+      opts._.push(a);
+    }
+  }
+  return opts;
+}
+function push(o, key, value) {
+  if (key === 'facet' || key === 'profile' || key === 'surface') o[key].push(value);
+  else o[camel(key)] = value;
+}
+function camel(k) {
+  return k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+}
+
+function gitChangedFiles(root, base) {
+  const files = new Set();
+  const run = (args) => {
+    try {
+      return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      return '';
+    }
+  };
+  const status = run(['status', '--porcelain']);
+  for (const line of status.split('\n')) {
+    if (!line.trim()) continue;
+    files.add(line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
+  }
+  const diffArgs = base ? ['diff', '--name-only', `${base}...HEAD`] : ['diff', '--name-only', 'HEAD'];
+  for (const line of run(diffArgs).split('\n')) if (line.trim()) files.add(line.trim());
+  return [...files].filter(Boolean);
+}
+
+function makeRunCommand(root) {
+  return (cmd, { timeoutMs = 120000 } = {}) => {
+    const res = spawnSync(cmd, { shell: true, cwd: root, timeout: timeoutMs, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+    const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
+    return { code: res.status ?? (res.error ? 1 : 0), tail: out.split('\n').slice(-6).join('\n') };
+  };
+}
+
+function makeExpandUrl(project) {
+  const envs = project.project?.environments ?? [];
+  const baseUrl = envs.find((e) => e.url)?.url ?? null;
+  return (url) => {
+    if (!url) return url;
+    if (/^https?:\/\//.test(url)) return url;
+    if (!baseUrl) return null;
+    return new URL(url, baseUrl).toString();
+  };
+}
+
+export async function main(argv) {
+  const opts = parseArgs(argv);
+  const command = opts._[0] ?? 'check';
+  const root = resolve(opts.root ?? process.cwd());
+  const catalogDir = opts.catalog ? resolve(opts.catalog) : undefined;
+
+  switch (command) {
+    case 'help':
+    case '--help':
+    case '-h':
+      process.stdout.write(`${HELP}\n`);
+      return;
+
+    case 'version':
+      process.stdout.write(`@codwen/standard ${pkgVersion()}\n`);
+      return;
+
+    case 'facets': {
+      const catalog = loadCatalog(catalogDir);
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(catalog.facets, null, 2)}\n`);
+        return;
+      }
+      const byCat = new Map();
+      for (const f of catalog.facets) {
+        const list = byCat.get(f.__category) ?? [];
+        list.push(f);
+        byCat.set(f.__category, list);
+      }
+      process.stdout.write(`Codwen Standard catalog v${catalog.manifest.catalogVersion} - ${catalog.facets.length} facets\n\n`);
+      for (const [cat, list] of [...byCat].sort()) {
+        process.stdout.write(`  ${cat}\n`);
+        for (const f of list) {
+          process.stdout.write(`    ${f.id.padEnd(34)} ${String(f.level ?? 'recommended').padEnd(12)} ${f.checks.length} check(s)  ${f.title ?? ''}\n`);
+        }
+      }
+      return;
+    }
+
+    case 'explain': {
+      const id = opts._[1];
+      const catalog = loadCatalog(catalogDir);
+      const facet = id ? catalog.byId.get(id) : null;
+      if (!facet) {
+        process.stderr.write(`unknown facet ${JSON.stringify(id ?? '')}\n`);
+        for (const f of catalog.facets) process.stderr.write(`  ${f.id}\n`);
+        process.exitCode = 2;
+        return;
+      }
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(facet, null, 2)}\n`);
+        return;
+      }
+      const lines = [
+        `${facet.id} - ${facet.title}`,
+        `level ${facet.level ?? 'recommended'} | severity ${facet.severity ?? 'medium'} | applies to ${(facet.appliesTo?.kinds ?? ['*']).join('/')} | surfaces ${(facet.appliesTo?.surfaces ?? ['*']).join('/')}`,
+        '',
+        facet.summary,
+        facet.why ? `\nWhy: ${facet.why}` : '',
+        '',
+        'Checks:',
+      ];
+      for (const c of facet.checks) {
+        lines.push(`  * ${c.id} [${c.level ?? facet.level ?? 'recommended'}] (${c.type})`);
+        lines.push(`      missing -> ${c.message}`);
+        if (c.fix) lines.push(`      fix     -> ${c.fix}`);
+        if (c.docs) lines.push(`      docs    -> ${c.docs}`);
+      }
+      if (facet.agent) {
+        lines.push('', 'Agent:');
+        if (facet.agent.skill) lines.push(`  skill: ${facet.agent.skill}`);
+        if (facet.agent.instruction) lines.push(`  ${facet.agent.instruction}`);
+        if (facet.agent.recipe) lines.push(`  recipe: ${facet.agent.recipe}`);
+      }
+      if (facet.docs?.length) {
+        lines.push('', 'Docs:');
+        for (const d of facet.docs) lines.push(`  ${d.title}${d.url ? ` - ${d.url}` : ''}${d.path ? ` - ${d.path}` : ''}`);
+      }
+      if (facet.scaffold?.length) {
+        lines.push('', 'Scaffold:');
+        for (const s of facet.scaffold) lines.push(`  codwen apply --facet ${facet.id}   # writes ${s.to}`);
+      }
+      process.stdout.write(`${lines.filter((l) => l !== undefined).join('\n')}\n`);
+      return;
+    }
+
+    case 'validate': {
+      const catalog = loadCatalog(catalogDir);
+      const res = validateCatalog(catalog);
+      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const problems = [...res.errors, ...project.errors];
+      for (const id of new Set(Object.keys(project.standard.facets ?? {}))) {
+        if (!catalog.byId.has(id)) problems.push(`${STANDARD_FILENAME}: unknown facet ${id}`);
+      }
+      for (const id of project.standard.off ?? []) if (!catalog.byId.has(id)) problems.push(`${STANDARD_FILENAME}: off names unknown facet ${id}`);
+      if (problems.length) {
+        for (const p of problems) process.stderr.write(`  ERROR ${p}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      process.stdout.write(`OK: catalog ok (${catalog.facets.length} facets, ${Object.keys(catalog.profiles).length} profiles); project document ok\n`);
+      return;
+    }
+
+    case 'init': {
+      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const doc = {
+        $schema: 'https://standard.codwen.com/schema/codwen.standard.json',
+        standard: '^1.0.0',
+        profiles: project.profiles,
+        surfaces: project.surfaces,
+        facets: {},
+        off: [],
+        attestations: {},
+        reporters: { issues: { enabled: false } },
+      };
+      const text = `${JSON.stringify(doc, null, 2)}\n`;
+      const target = join(root, STANDARD_FILENAME);
+      if (opts.write) {
+        if (existsSync(target)) {
+          process.stderr.write(`${STANDARD_FILENAME} already exists — refusing to overwrite\n`);
+          process.exitCode = 1;
+          return;
+        }
+        writeFileSync(target, text, 'utf8');
+        process.stdout.write(`wrote ${target}\n`);
+      } else {
+        process.stdout.write(text);
+      }
+      return;
+    }
+
+    case 'apply': {
+      const { applyScaffold } = await import('./scaffold.mjs');
+      const catalog = loadCatalog(catalogDir);
+      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const report = await runStandard({
+        root,
+        project,
+        catalog,
+        deep: false,
+        level: opts.level,
+        facets: opts.facet,
+        runCommand: makeRunCommand(root),
+        expandUrl: makeExpandUrl(project),
+      });
+      const res = applyScaffold({ root, catalog, project, report, facets: opts.facet, dryRun: !opts.write });
+      process.stdout.write(
+        `${res.created.length} file(s) ${opts.write ? 'written' : '(dry-run)'}, ${res.skipped.length} skipped\n` +
+          res.created.map((f) => `  + ${f}`).join('\n') +
+          (res.skipped.length ? `\n${res.skipped.map((f) => `  · ${f}`).join('\n')}` : '') +
+          '\n',
+      );
+      return;
+    }
+
+    case 'issues': {
+      const { emitIssues } = await import('./issues.mjs');
+      const catalog = loadCatalog(catalogDir);
+      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const report = await runStandard({
+        root,
+        project,
+        catalog,
+        deep: Boolean(opts.deep),
+        level: opts.level,
+        facets: opts.facet,
+        runCommand: makeRunCommand(root),
+        expandUrl: makeExpandUrl(project),
+      });
+      const res = emitIssues(report, {
+        dryRun: opts.dryRun !== false,
+        repo: opts.repo ?? project.gitRemote,
+        labels: (project.standard.reporters?.issues?.labels ?? []).concat(opts.facet ?? []),
+        minSeverity: opts.labelMin ?? project.standard.reporters?.issues?.minSeverity ?? 'low',
+      });
+      process.stdout.write(`${res.dryRun ? '(dry-run) ' : ''}${res.created.length} issue(s) to open/refresh\n`);
+      for (const i of res.created) process.stdout.write(`  • ${i.title}\n`);
+      for (const s of res.skipped) process.stdout.write(`  · skipped: ${s}\n`);
+      return;
+    }
+
+    case 'mcp': {
+      const { runMcpServer } = await import('./mcp.mjs');
+      await runMcpServer({ catalogDir, root });
+      return;
+    }
+
+    case 'check':
+    default: {
+      const catalog = loadCatalog(catalogDir);
+      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const changed = opts.changed ? gitChangedFiles(root, opts.base && opts.base !== true ? opts.base : undefined) : undefined;
+      const report = await runStandard({
+        root,
+        project,
+        catalog,
+        deep: Boolean(opts.deep),
+        strict: Boolean(opts.strict),
+        all: Boolean(opts.all),
+        level: opts.level,
+        facets: opts.facet?.length ? opts.facet : undefined,
+        changedFiles: changed,
+        runCommand: makeRunCommand(root),
+        expandUrl: makeExpandUrl(project),
+      });
+
+      if (opts.updateBaseline || opts.writeBaseline) {
+        const mode = opts.writeBaseline ? tightenBaseline : mergeBaseline;
+        const next = mode(report, project.standard.baseline ?? {});
+        const resolved = opts.writeBaseline ? resolvedFailures(report, project.standard.baseline ?? {}) : [];
+        const out = writeBaseline(project.standardPath, next, { dryRun: !opts.write });
+        if (!out.ok) process.stderr.write(`baseline: ${out.reason}\n`);
+        else {
+          if (resolved.length) process.stdout.write(`resolved (can be dropped): ${resolved.map((r) => `${r.facet}.${r.check}`).join(', ')}\n`);
+          process.stdout.write(`baseline updated${opts.write ? '' : ' (dry-run)'} with ${Object.values(next).reduce((n, v) => n + v.length, 0)} check(s)\n`);
+        }
+      }
+
+      const text = opts.json
+        ? `${renderJson(report)}\n`
+        : opts.md
+          ? `${renderMarkdown(report)}\n`
+          : opts.quiet
+            ? `${renderVerdict(report)}\n`
+            : `${renderHuman(report, { verbose: Boolean(opts.verbose) })}\n`;
+      if (opts.timing) {
+        const slow = [...report.facets].sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0)).slice(0, 8);
+        process.stdout.write(
+          `timing: total ${report.durationMs}ms (walk ${report.walkMs}ms over ${report.files} files) across ${report.facets.length} facet(s)\n`,
+        );
+        for (const f of slow) process.stdout.write(`  ${String(f.ms ?? 0).padStart(5)}ms  ${f.id}\n`);
+      }
+      if (opts.report) writeFileSync(resolve(opts.report), `${renderJson(report)}\n`, 'utf8');
+      process.stdout.write(text);
+
+      if (process.env.CODWEN_STANDARD_STRICT === '1' || opts.strict) {
+        process.exitCode = report.summary.blocking > 0 ? 1 : 0;
+      } else {
+        process.exitCode = report.summary.blocking > 0 ? 1 : 0;
+      }
+      return;
+    }
+  }
+}
+
+function pkgVersion() {
+  try {
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  } catch {
+    return '0.0.0';
+  }
+}

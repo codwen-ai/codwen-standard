@@ -1,0 +1,18 @@
+# Docs
+
+Index of the Codwen Standard documentation. All of these are current as of 2026-11-29; identical
+dates, so they are listed in reading order (newest added last).
+
+- `adopting.md` - adopt the standard in an existing repository, in three steps, with the exact
+  commands and what the first report will look like.
+- `architecture.md` - the data flow (catalog -> profile -> manifest -> plan -> checks -> report), the
+  enforcement ladder, the ratchet, and the check-type registry.
+- `writing-a-facet.md` - add a capability as a new JSON file under `catalog/facets/`, with a complete
+  example facet that validates against the schema.
+- `escalations.md` - move a project from advisory to enforcing: the `codwen.standard.json` shape,
+  per-facet `enforce`, waivers, attestations, the baseline workflow and the CI recipe.
+- `perf.md` - the measured performance and the design decisions (parallel walk, literal-path fast
+  path, index, bounded reader, scan caps) that produce it.
+
+Start with `adopting.md` if you are wiring the standard into a project; start with `architecture.md`
+if you are changing the runner or the catalog.

@@ -1,0 +1,57 @@
+{
+  "id": "release.ripple",
+  "title": "Release ripple",
+  "version": "1.0.0",
+  "summary": "A version exists in every manifest, a changelog records what changed, and the version is bumped in the same change that ships it — everywhere it is named.",
+  "why": "Half-bumped versions are how a store listing ends up describing the previous release, and how a consumer installs a build that does not contain the fix they read about.",
+  "severity": "medium",
+  "level": "core",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "docs": [{ "title": "Keep a Changelog", "url": "https://keepachangelog.com" }],
+  "agent": {
+    "instruction": "Before calling a release done, search for the OLD version string and move every surface that names it: manifests, CHANGELOG, tag, store 'what's new', package managers, docs.",
+    "recipe": "One release = version in every manifest + CHANGELOG entry + git tag + release notes + store listing text, in the same change."
+  },
+  "checks": [
+    {
+      "id": "changelog",
+      "type": "file-exists",
+      "anyOf": ["CHANGELOG.md", "CHANGELOG", "CHANGELOG.rst", "CHANGELOG.txt"],
+      "message": "no CHANGELOG",
+      "fix": "add CHANGELOG.md (Keep a Changelog format) and add an entry in every release",
+      "level": "core"
+    },
+    {
+      "id": "version-declared",
+      "type": "file-exists",
+      "anyOf": ["package.json", "Cargo.toml", "pyproject.toml", "setup.py", "build.gradle", "build.gradle.kts", "pubspec.yaml", "*.csproj", "*.podspec"],
+      "message": "no manifest declaring a version",
+      "fix": "declare a version in the ecosystem's manifest and bump it per release",
+      "level": "core"
+    },
+    {
+      "id": "conventional-commits",
+      "type": "file-exists",
+      "anyOf": ["commitlint.config.js", "commitlint.config.mjs", "commitlint.config.cjs", ".commitlintrc", ".commitlintrc.json", ".commitlintrc.yml", "commitlint.config.ts"],
+      "message": "no commit convention enforced",
+      "fix": "add commitlint + a husky/lefthook commit-msg hook so the changelog can be generated from history",
+      "level": "recommended"
+    },
+    {
+      "id": "release-automation",
+      "type": "file-exists",
+      "anyOf": [".github/workflows/release*.yml", ".github/workflows/release*.yaml", ".changeset/config.json", "release-please-config.json", ".releaserc", ".releaserc.json", ".releaserc.js"],
+      "message": "releases are hand-made — the last step is the one that gets skipped",
+      "fix": "add Changesets or release-please so the version, the changelog and the tag move together",
+      "level": "recommended"
+    },
+    {
+      "id": "version-surfaces-documented",
+      "type": "manual-attest",
+      "key": "release.surfaces",
+      "message": "no record of which surfaces name the version (store listings, package managers, docs, downloads)",
+      "fix": "list them here once; every release then has a checklist instead of a memory test",
+      "level": "advanced"
+    }
+  ]
+}

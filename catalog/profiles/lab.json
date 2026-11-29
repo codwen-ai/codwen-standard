@@ -1,0 +1,11 @@
+{
+  "$comment": "Research / experiment repositories (frontiers, benchmarks, model work).",
+  "id": "lab",
+  "title": "Research lab",
+  "extends": ["core"],
+  "surfaces": ["lab"],
+  "facets": {
+    "research.hygiene": "core",
+    "test.strategy": "recommended"
+  }
+}

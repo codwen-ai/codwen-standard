@@ -1,0 +1,78 @@
+{
+  "id": "observability.telemetry",
+  "title": "Logs, errors and correlation",
+  "version": "1.0.0",
+  "summary": "Structured logs, an error tracker wired to the app, and one identifier that ties a request to its log lines — the difference between reading a stack trace and guessing.",
+  "why": "Without a correlation id and structured logs, a production problem becomes a treasure hunt where the only source of information is the user. This is the facet that removes 'please send us more details'.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "app", "site"], "surfaces": ["service", "web", "desktop", "android", "ios"] },
+  "agent": {
+    "instruction": "Log structured fields, never free-text interpolation. Attach the correlation id at the edge and thread it through every call.",
+    "recipe": "Sentry (with dataCollection set explicitly), pino for JSON logs, a request id middleware that reads or mints X-Request-Id."
+  },
+  "checks": [
+    {
+      "id": "structured-logging",
+      "type": "dep-present",
+      "manifest": "package.json",
+      "deps": ["pino", "winston", "bunyan", "signale", "@sentry/node", "loguru", "structlog"],
+      "message": "no structured logger among the dependencies",
+      "fix": "add a JSON logger (pino, winston, structlog, loguru) and log fields, not sentences",
+      "level": "recommended"
+    },
+    {
+      "id": "structured-logging-other-ecosystem",
+      "type": "text-match",
+      "globs": ["**/*.py", "**/*.go", "**/*.rs", "**/*.kt", "**/*.java"],
+      "pattern": "(structlog|loguru|slog|tracing::|logback|kotlin-logging|json_log)",
+      "mode": "any",
+      "message": "no structured logger found in the non-JS sources",
+      "fix": "log structured key/value fields (structlog, slog, tracing, logback JSON encoder)",
+      "level": "recommended"
+    },
+    {
+      "id": "error-tracking",
+      "type": "file-exists",
+      "anyOf": [
+        "**/sentry.client.config.*",
+        "**/sentry.server.config.*",
+        "**/instrumentation.*",
+        "**/sentry.*.config.*",
+        "**/sentry_sdk/**",
+        "**/SentryClient.*",
+        "**/*SentryInit*"
+      ],
+      "message": "no error tracker is wired into the app",
+      "fix": "initialise Sentry (or equivalent) at the entry point; for Sentry v11+ set `dataCollection` explicitly — unset collects everything, which is a privacy leak",
+      "level": "recommended"
+    },
+    {
+      "id": "correlation-id",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.js", "**/*.py", "**/*.go", "**/*.rs"],
+      "pattern": "(correlationId|correlation_id|requestId|request_id|traceId|trace_id|X-Request-Id)",
+      "mode": "any",
+      "message": "no request correlation identifier",
+      "fix": "read or mint X-Request-Id at the edge, attach it to every log line and error, and echo it in the response",
+      "level": "recommended"
+    },
+    {
+      "id": "tracing",
+      "type": "dep-present",
+      "manifest": "package.json",
+      "deps": ["@opentelemetry/api", "@opentelemetry/sdk-node", "@sentry/opentelemetry"],
+      "message": "no distributed tracing",
+      "fix": "add OpenTelemetry (or Sentry traces) once there is more than one hop to blame",
+      "level": "advanced"
+    },
+    {
+      "id": "metrics",
+      "type": "manual-attest",
+      "key": "observability.metrics",
+      "message": "no record of which metrics exist or where they are visible",
+      "fix": "list the golden signals you actually watch and the dashboard that shows them",
+      "level": "advanced"
+    }
+  ]
+}

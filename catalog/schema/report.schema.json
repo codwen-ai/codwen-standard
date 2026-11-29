@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://standard.codwen.com/schema/report.json",
+  "title": "Codwen Standard — conformance report",
+  "description": "The machine-readable output of `codwen check --json`. Stable shape; agents and dashboards read this, not the human text.",
+  "type": "object",
+  "required": ["apiVersion", "catalogVersion", "repo", "summary", "facets"],
+  "properties": {
+    "apiVersion": { "const": "standard.codwen.com/v1" },
+    "catalogVersion": { "type": "string" },
+    "standardRange": { "type": ["string", "null"] },
+    "catalogDrift": { "type": "boolean", "description": "True when the project pins a range the catalog does not satisfy." },
+    "generatedAt": { "type": "string" },
+    "durationMs": { "type": "number" },
+    "deep": { "type": "boolean" },
+    "repo": {
+      "type": "object",
+      "properties": {
+        "root": { "type": "string" },
+        "slug": { "type": ["string", "null"] },
+        "name": { "type": ["string", "null"] },
+        "kind": { "type": ["string", "null"] },
+        "surfaces": { "type": "array", "items": { "type": "string" } },
+        "profiles": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "pass": { "type": "integer" },
+        "fail": { "type": "integer" },
+        "info": { "type": "integer" },
+        "skip": { "type": "integer" },
+        "disabled": { "type": "integer" },
+        "waived": { "type": "integer" },
+        "expiredWaivers": { "type": "integer" },
+        "blocking": { "type": "integer", "description": "Failures that change the exit code under the current enforcement." },
+        "facets": { "type": "integer" }
+      }
+    },
+    "facets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "checks"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "category": { "type": "string" },
+          "level": { "type": "string" },
+          "severity": { "type": "string" },
+          "status": { "enum": ["pass", "fail", "info", "skip", "disabled"] },
+          "enforce": { "type": "string" },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "status"],
+              "properties": {
+                "id": { "type": "string" },
+                "status": { "enum": ["pass", "fail", "info", "skip", "waived", "disabled"] },
+                "enforce": { "type": "string" },
+                "message": { "type": "string" },
+                "fix": { "type": "string" },
+                "docs": { "type": ["string", "null"] },
+                "evidence": { "type": "array", "items": { "type": "string" } },
+                "baselined": { "type": "boolean" },
+                "blocking": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "analytics.events",
+  "title": "Analytics and events",
+  "version": "1.0.0",
+  "summary": "A named event taxonomy with a single tracking entry point, gated behind consent — so product questions have an answer and the data has a lawful basis.",
+  "why": "Ad-hoc tracking calls scattered through the UI produce unusable data and accidental personal-data collection. One taxonomy and one emitter make the data trustworthy and the consent auditable.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv"] },
+  "paths": ["**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift", "**/analytics*", "**/tracking*"],
+  "agent": {
+    "instruction": "Never call a vendor SDK directly from a component. Emit a named event through the one module; it decides consent, sampling and destination.",
+    "recipe": "analytics.ts exports track(event, props) with a typed union of event names. It no-ops until consent is granted. No PII in props."
+  },
+  "checks": [
+    {
+      "id": "analytics-module",
+      "type": "file-exists",
+      "anyOf": ["**/analytics.ts", "**/analytics.tsx", "**/lib/analytics.*", "**/analytics/index.*", "**/tracking.*", "**/Analytics.kt", "**/Analytics.swift"],
+      "message": "no single analytics entry point",
+      "fix": "add one analytics module exposing track(event, props); forbid direct vendor calls elsewhere",
+      "level": "core"
+    },
+    {
+      "id": "event-taxonomy",
+      "type": "text-match",
+      "globs": ["**/analytics*", "**/tracking*", "**/events.ts", "**/events.*"],
+      "pattern": "(type\\s+\\w*Event|EVENTS\\s*[:=]|enum\\s+\\w*Event|eventNames)",
+      "mode": "any",
+      "message": "events are strings scattered in the code, not a taxonomy",
+      "fix": "declare the event names once as a typed union/enum so the data is consistent and discoverable",
+      "level": "recommended"
+    },
+    {
+      "id": "consent-gate",
+      "type": "text-match",
+      "globs": ["**/analytics*", "**/*.tsx", "**/*.kt", "**/*.swift"],
+      "pattern": "(consent|Consent|optIn|opt-in|gdpr|hasConsent)",
+      "mode": "any",
+      "message": "no consent gate in front of analytics",
+      "fix": "gate non-essential analytics on explicit consent and honour withdrawal immediately",
+      "level": "recommended"
+    },
+    {
+      "id": "no-pii-in-events",
+      "type": "text-match",
+      "globs": ["**/analytics*", "**/tracking*"],
+      "pattern": "(email|password|token|phone|address|iban|card)",
+      "mode": "none",
+      "message": "event properties look like they may carry personal data",
+      "fix": "never put PII in event properties; use opaque ids and a server-side join if you need the link",
+      "level": "advanced"
+    }
+  ]
+}

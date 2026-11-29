@@ -1,0 +1,71 @@
+{
+  "id": "platform.mobile",
+  "title": "Mobile platform readiness",
+  "version": "1.0.0",
+  "summary": "Android and iOS projects build reproducibly, declare the minimum SDK/OS they support, request only the permissions they use, and carry the store metadata a submission needs.",
+  "why": "Store review rejects on permissions, cold-start ANRs and missing metadata; each rejection costs a cycle. The problems are structural and can be checked before submitting.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["app", "product"], "surfaces": ["android", "ios", "wear", "google-tv", "tizen-tv"] },
+  "paths": ["**/build.gradle*", "**/settings.gradle*", "**/AndroidManifest.xml", "**/gradle/libs.versions.toml", "**/*.xcodeproj/**", "**/Info.plist", "**/Podfile", "**/project.pbxproj"],
+  "agent": {
+    "instruction": "A permission you do not use is a rejection and a privacy liability. Remove it before adding a feature that needs another one.",
+    "recipe": "Explicit minSdk and targetSdk. Permissions justified in the manifest. A release build that starts fast (measure cold start on a real device). Store listing metadata under the repo's store/ directory."
+  },
+  "checks": [
+    {
+      "id": "build-config",
+      "type": "file-exists",
+      "anyOf": ["**/build.gradle", "**/build.gradle.kts", "**/*.xcodeproj/**", "**/Package.swift", "**/Podfile"],
+      "message": "no mobile build configuration found",
+      "fix": "declare the build (Gradle/Xcode) with pinned versions and a reproducible CI job",
+      "level": "core"
+    },
+    {
+      "id": "min-target-version",
+      "type": "text-match",
+      "globs": ["**/build.gradle", "**/build.gradle.kts", "**/libs.versions.toml", "**/Info.plist", "**/project.pbxproj"],
+      "pattern": "(minSdk|targetSdk|compileSdk|MinimumOSVersion|IPHONEOS_DEPLOYMENT_TARGET|platform :ios)",
+      "mode": "any",
+      "message": "the minimum supported OS version is not declared",
+      "fix": "declare minSdk / minimumOSVersion explicitly so support is a decision, not an accident",
+      "level": "core"
+    },
+    {
+      "id": "permissions-declared",
+      "type": "text-match",
+      "globs": ["**/AndroidManifest.xml", "**/Info.plist"],
+      "pattern": "(uses-permission|NSCameraUsageDescription|NSMicrophoneUsageDescription|NSLocation|UIBackgroundModes|READ_MEDIA)",
+      "mode": "none",
+      "message": "no permissions declared (or none justified)",
+      "fix": "declare only the permissions the app uses, each with a user-facing justification string",
+      "level": "recommended"
+    },
+    {
+      "id": "store-metadata",
+      "type": "file-exists",
+      "anyOf": ["**/store/**/README.md", "**/store/**/*.md", "**/fastlane/metadata/**", "**/play/**/*.md", "**/app-store/**"],
+      "message": "no store listing metadata in the repo",
+      "fix": "keep the listing text, screenshots and release notes under a store/ directory so a submission is reproducible",
+      "level": "recommended"
+    },
+    {
+      "id": "signing-declared",
+      "type": "text-match",
+      "globs": ["**/build.gradle", "**/build.gradle.kts", "**/Podfile", "**/project.pbxproj", "**/*.json", "**/*.mjs"],
+      "pattern": "(signingConfig|keystore|exportOptions|notariz|provisioningProfile|codeSign)",
+      "mode": "any",
+      "message": "no signing/notarisation configuration in the repo",
+      "fix": "declare signing so a release is a command, not a ritual on one person's machine",
+      "level": "advanced"
+    },
+    {
+      "id": "cold-start-measured",
+      "type": "manual-attest",
+      "key": "platform.mobile-cold-start",
+      "message": "no record that cold start has been measured on a real device",
+      "fix": "measure cold start on a release build on a mid-range device and record the number; ANR-on-start is a common store rejection",
+      "level": "advanced"
+    }
+  ]
+}
