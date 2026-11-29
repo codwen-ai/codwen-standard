@@ -5,6 +5,7 @@
   "extends": ["core"],
   "surfaces": ["cli"],
   "facets": {
-    "cli.contract": "core"
+    "cli.contract": "core",
+    "distribution.stores": "advanced"
   }
 }

@@ -7,7 +7,13 @@
   "severity": "high",
   "level": "core",
   "appliesTo": { "kinds": ["research"], "surfaces": ["lab", "*"] },
-  "paths": ["**/README.md", "**/results/**", "**/runs/**", "**/scripts/**", "**/*.csv"],
+  "paths": [
+    "**/README.md",
+    "**/results/**",
+    "**/runs/**",
+    "**/scripts/**",
+    "**/*.csv"
+  ],
   "agent": {
     "instruction": "Never write a number as measured when it was extrapolated. Label every input MEASURED or ASSUMED, and state what the measurement does NOT pin.",
     "recipe": "README with the question and the falsifiable prediction. runs/ with one record per run (commit, config, cost, verdict). results/ with the artefacts actually produced. A gate script that reproduces the headline number."
@@ -26,7 +32,13 @@
     {
       "id": "runs-recorded",
       "type": "file-exists",
-      "anyOf": ["**/runs/**", "**/results/**", "**/experiments/**", "**/runs.jsonl", "**/results.jsonl"],
+      "anyOf": [
+        "**/runs/**",
+        "**/results/**",
+        "**/experiments/**",
+        "**/runs.jsonl",
+        "**/results.jsonl"
+      ],
       "message": "no record of the experiments that were run",
       "fix": "keep one record per run (commit, configuration, cost, verdict) so a result can be traced to its execution",
       "level": "core"
@@ -34,7 +46,14 @@
     {
       "id": "provenance",
       "type": "text-match",
-      "globs": ["README.md", "**/runs/**/*.md", "**/results/**/*.md", "**/run.sh", "**/Makefile", "**/*.ps1"],
+      "globs": [
+        "README.md",
+        "**/runs/**/*.md",
+        "**/results/**/*.md",
+        "**/run.sh",
+        "**/Makefile",
+        "**/*.ps1"
+      ],
       "pattern": "(commit|sha|revision|seed|dataset version|data version|RUN_KEY|config hash)",
       "mode": "any",
       "message": "results carry no provenance",
@@ -44,7 +63,14 @@
     {
       "id": "reproduce-script",
       "type": "file-exists",
-      "anyOf": ["**/reproduce*", "**/Makefile", "**/justfile", "**/run.sh", "**/scripts/repro*", "**/cloud-gate.sh"],
+      "anyOf": [
+        "**/reproduce*",
+        "**/Makefile",
+        "**/justfile",
+        "**/run.sh",
+        "**/scripts/repro*",
+        "**/cloud-gate.sh"
+      ],
       "message": "no script that reproduces the headline result",
       "fix": "add one command that regenerates the headline number from the recorded inputs",
       "level": "recommended"

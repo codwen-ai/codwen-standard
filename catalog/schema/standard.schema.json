@@ -8,7 +8,10 @@
   "properties": {
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
-    "standard": { "type": "string", "description": "Catalog range this project targets, e.g. `^1.0.0`." },
+    "standard": {
+      "type": "string",
+      "description": "Catalog range this project targets, e.g. `^1.0.0`."
+    },
     "profiles": {
       "type": "array",
       "items": { "type": "string" },
@@ -36,7 +39,11 @@
             "enum": ["off", "warn", "new", "error"],
             "description": "off = do not report; warn = report only (default); new = fail only failures not present in `baseline`; error = always fail."
           },
-          "off": { "type": "array", "items": { "type": "string" }, "description": "Check ids to disable inside this facet." },
+          "off": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Check ids to disable inside this facet."
+          },
           "waivers": {
             "type": "array",
             "items": {
@@ -47,7 +54,10 @@
                 "check": { "type": "string" },
                 "reason": { "type": "string" },
                 "by": { "type": "string" },
-                "until": { "type": "string", "description": "ISO date; after it the waiver is expired and the check is reported again." }
+                "until": {
+                  "type": "string",
+                  "description": "ISO date; after it the waiver is expired and the check is reported again."
+                }
               }
             }
           }
@@ -81,7 +91,10 @@
           "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
-            "repo": { "type": "string", "description": "owner/name; default: the git remote." },
+            "repo": {
+              "type": "string",
+              "description": "owner/name; default: the git remote."
+            },
             "labels": { "type": "array", "items": { "type": "string" } },
             "minSeverity": { "enum": ["critical", "high", "medium", "low"] }
           }

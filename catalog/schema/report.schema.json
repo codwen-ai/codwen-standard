@@ -9,7 +9,10 @@
     "apiVersion": { "const": "standard.codwen.com/v1" },
     "catalogVersion": { "type": "string" },
     "standardRange": { "type": ["string", "null"] },
-    "catalogDrift": { "type": "boolean", "description": "True when the project pins a range the catalog does not satisfy." },
+    "catalogDrift": {
+      "type": "boolean",
+      "description": "True when the project pins a range the catalog does not satisfy."
+    },
     "generatedAt": { "type": "string" },
     "durationMs": { "type": "number" },
     "deep": { "type": "boolean" },
@@ -34,7 +37,10 @@
         "disabled": { "type": "integer" },
         "waived": { "type": "integer" },
         "expiredWaivers": { "type": "integer" },
-        "blocking": { "type": "integer", "description": "Failures that change the exit code under the current enforcement." },
+        "blocking": {
+          "type": "integer",
+          "description": "Failures that change the exit code under the current enforcement."
+        },
         "facets": { "type": "integer" }
       }
     },
@@ -58,7 +64,9 @@
               "required": ["id", "status"],
               "properties": {
                 "id": { "type": "string" },
-                "status": { "enum": ["pass", "fail", "info", "skip", "waived", "disabled"] },
+                "status": {
+                  "enum": ["pass", "fail", "info", "skip", "waived", "disabled"]
+                },
                 "enforce": { "type": "string" },
                 "message": { "type": "string" },
                 "fix": { "type": "string" },

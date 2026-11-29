@@ -6,7 +6,10 @@
   "why": "Verification is the only thing that separates a change that works from a change that looks like it works. An agent needs one command it can run and read.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "service", "app", "site", "library", "tool", "repo"], "surfaces": ["*"] },
+  "appliesTo": {
+    "kinds": ["product", "service", "app", "site", "library", "tool", "repo"],
+    "surfaces": ["*"]
+  },
   "agent": {
     "instruction": "Add behaviour-named tests next to the code, and run the suite before claiming anything works. Never mock the thing under test.",
     "recipe": "TS/JS: Vitest. Python: pytest + uv. Kotlin: JUnit. Rust: cargo test. E2E: Playwright, run in the cloud."

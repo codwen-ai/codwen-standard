@@ -6,8 +6,16 @@
   "why": "A green /health proves nothing about the service; the readiness probe and the alert route are what turn a silent outage into a page. This facet is the same contract the projects-health registry reads.",
   "severity": "critical",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "service", "app", "site", "tool"], "surfaces": ["service", "web", "desktop", "android", "ios"] },
-  "docs": [{ "title": "Codwen project health", "url": "https://standard.codwen.com/facets/observability.health" }],
+  "appliesTo": {
+    "kinds": ["product", "service", "app", "site", "tool"],
+    "surfaces": ["service", "web", "desktop", "android", "ios"]
+  },
+  "docs": [
+    {
+      "title": "Codwen project health",
+      "url": "https://standard.codwen.com/facets/observability.health"
+    }
+  ],
   "agent": {
     "instruction": "An endpoint's status code does not tell you which revision answered. Verify a deploy by reading the serving revision from the probe's own log line.",
     "recipe": "GET /health → { ok, buildInfo } with no dependencies. GET /health/ready → checks DB/queue/upstream and returns 503 when any is down. Declare both in codwen.project.json with an alert."
@@ -16,7 +24,16 @@
     {
       "id": "liveness-endpoint",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.py", "**/*.go", "**/*.rs", "**/*.kt"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.js",
+        "**/*.py",
+        "**/*.go",
+        "**/*.rs",
+        "**/*.kt"
+      ],
       "pattern": "[\"'`/]health[\"'`]|\"/health\"",
       "mode": "any",
       "message": "no liveness endpoint found",
@@ -26,7 +43,16 @@
     {
       "id": "readiness-endpoint",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.py", "**/*.go", "**/*.rs", "**/*.kt"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.js",
+        "**/*.py",
+        "**/*.go",
+        "**/*.rs",
+        "**/*.kt"
+      ],
       "pattern": "/health/ready|/readyz|/ready\\b",
       "mode": "any",
       "message": "no readiness endpoint — nothing checks the real dependencies",

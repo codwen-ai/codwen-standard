@@ -13,6 +13,8 @@ dates, so they are listed in reading order (newest added last).
   per-facet `enforce`, waivers, attestations, the baseline workflow and the CI recipe.
 - `perf.md` - the measured performance and the design decisions (parallel walk, literal-path fast
   path, index, bounded reader, scan caps) that produce it.
+- `platform-document.md` - `codwen.platform.json`, the product shape as structured facts
+  (visibility, identity, roles, tenancy, domains, stores, routes) and which facets read it.
 
 Start with `adopting.md` if you are wiring the standard into a project; start with `architecture.md`
 if you are changing the runner or the catalog.

@@ -1,6 +1,6 @@
 # Writing a facet
 
-A facet is one JSON file under `catalog/facets/`. Adding a capability is *only* that: a new file. The
+A facet is one JSON file under `catalog/facets/`. Adding a capability is _only_ that: a new file. The
 runner already knows how to execute every check type, so you never edit `src/` to add a facet.
 
 ## The rules
@@ -15,7 +15,7 @@ runner already knows how to execute every check type, so you never edit `src/` t
     it names the facet; `core` is what a brand-new repo is expected to satisfy.
   - `severity` is how bad it is when the facet is missing: `critical`, `high`, `medium`, `low`. The
     report sorts missing facets by severity.
-  A single check can carry its own `level` to be stricter or looser than the facet.
+    A single check can carry its own `level` to be stricter or looser than the facet.
 - **A check must not claim a fact it did not verify.** A check that only reads files and text is
   correct; a check that samples (because of the scan cap) is honest and reports `info`. Never write a
   check whose pass would be a guess.
@@ -32,6 +32,7 @@ runner already knows how to execute every check type, so you never edit `src/` t
 
   The check's default key is `<facetId>.<checkId>`, so you only need to set `key` when you want to
   read an attestation that predates the check id.
+
 - **A truncated scan must report `INFO`.** This is enforced by the engine: when the file or byte caps
   in `text-match` are hit and the would-be result is a pass, the check returns `info` with
   "(inconclusive: scanned X of Y file(s); re-run with --deep)". Do not work around it.
@@ -57,7 +58,10 @@ This facet is valid against `catalog/schema/facet.schema.json`: it has the requi
   },
   "paths": ["**/*.tsx", "**/*.html"],
   "docs": [
-    { "title": "Canonical URLs", "url": "https://standard.codwen.com/facets/web.canonical-url" }
+    {
+      "title": "Canonical URLs",
+      "url": "https://standard.codwen.com/facets/web.canonical-url"
+    }
   ],
   "agent": {
     "instruction": "Set the canonical URL once, in the route that owns the content - never point two pages at each other.",

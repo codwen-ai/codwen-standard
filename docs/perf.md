@@ -9,12 +9,12 @@ how, and the design decisions that produce it.
 Measured on 2026-11-29 on this machine (Windows 11, one warm filesystem). "files scanned" is the file
 list after the always-ignore set; "walk" is the parallel walk alone; "total" is the whole `check`.
 
-| repository | files scanned | walk | total |
-|---|---|---|---|
-| E:\gh\vitals | 2 676 | 20 ms | 73 ms |
-| E:\gh\brivio | 50 454 | 316 ms | 1 218 ms |
-| E:\gh\mmo | 105 571 | 1 029 ms | 1 662 ms |
-| E:\gh\codai | 85 748 | 690 ms | 2 530 ms |
+| repository   | files scanned | walk     | total    |
+| ------------ | ------------- | -------- | -------- |
+| E:\gh\vitals | 2 676         | 20 ms    | 73 ms    |
+| E:\gh\brivio | 50 454        | 316 ms   | 1 218 ms |
+| E:\gh\mmo    | 105 571       | 1 029 ms | 1 662 ms |
+| E:\gh\codai  | 85 748        | 690 ms   | 2 530 ms |
 
 ## Why it is fast
 

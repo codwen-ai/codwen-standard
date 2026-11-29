@@ -6,11 +6,35 @@
   "why": "Accessibility is a legal requirement in the EU (EAA) and a hard adoption blocker for the people who need it. It is also the cheapest quality gate that exists: the failures are mechanical and detectable.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
-  "paths": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.astro", "**/*.html", "**/*.kt", "**/*.swift"],
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "wear",
+      "google-tv",
+      "tizen-tv",
+      "extension"
+    ]
+  },
+  "paths": [
+    "**/*.tsx",
+    "**/*.jsx",
+    "**/*.vue",
+    "**/*.svelte",
+    "**/*.astro",
+    "**/*.html",
+    "**/*.kt",
+    "**/*.swift"
+  ],
   "docs": [
     { "title": "WCAG 2.2", "url": "https://www.w3.org/TR/WCAG22/" },
-    { "title": "European Accessibility Act", "url": "https://standard.codwen.com/facets/a11y.contract" }
+    {
+      "title": "European Accessibility Act",
+      "url": "https://standard.codwen.com/facets/a11y.contract"
+    }
   ],
   "agent": {
     "instruction": "Use semantic elements before ARIA. A div with a click handler is a bug: it is invisible to the keyboard and to a screen reader.",
@@ -20,7 +44,12 @@
     {
       "id": "lang-declared",
       "type": "text-match",
-      "globs": ["**/*.html", "**/app/layout.tsx", "**/app/+layout.*", "**/index.html"],
+      "globs": [
+        "**/*.html",
+        "**/app/layout.tsx",
+        "**/app/+layout.*",
+        "**/index.html"
+      ],
       "pattern": "<html[^>]+lang=|\"lang\"|lang=\\{",
       "mode": "any",
       "message": "the document language is not declared",
@@ -40,7 +69,14 @@
     {
       "id": "landmarks",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.html", "**/*.astro"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.html",
+        "**/*.astro"
+      ],
       "pattern": "(<main|<nav|<header|<footer|role=\"main\"|role=\"navigation\")",
       "mode": "any",
       "message": "no landmark regions",
@@ -70,7 +106,12 @@
     {
       "id": "axe-or-a11y-tests",
       "type": "file-exists",
-      "anyOf": ["**/*.a11y.test.*", "**/axe*.test.*", "**/*accessibility*.test.*", "**/a11y/**"],
+      "anyOf": [
+        "**/*.a11y.test.*",
+        "**/axe*.test.*",
+        "**/*accessibility*.test.*",
+        "**/a11y/**"
+      ],
       "message": "no automated accessibility test",
       "fix": "add an axe-core check to the E2E path so contrast/roles regressions are caught, not discovered",
       "level": "advanced"

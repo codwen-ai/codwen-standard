@@ -7,7 +7,9 @@
   "severity": "medium",
   "level": "core",
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
-  "docs": [{ "title": "Architecture Decision Records", "url": "https://adr.github.io" }],
+  "docs": [
+    { "title": "Architecture Decision Records", "url": "https://adr.github.io" }
+  ],
   "agent": {
     "instruction": "When you make an architectural choice, write the ADR in the same change that implements it. Never leave a doc describing behaviour the code no longer has.",
     "recipe": "docs/README.md is the index. docs/adr/NNNN-title.md is one decision (context, decision, consequences). docs/runbooks/<name>.md is the steps to operate or recover."
@@ -16,7 +18,12 @@
     {
       "id": "docs-entry",
       "type": "file-exists",
-      "anyOf": ["docs/README.md", "docs/index.md", "docs/**/index.md", "documentation/**/*.md"],
+      "anyOf": [
+        "docs/README.md",
+        "docs/index.md",
+        "docs/**/index.md",
+        "documentation/**/*.md"
+      ],
       "message": "no documentation entry point",
       "fix": "add docs/README.md listing what each document answers, newest first",
       "level": "core"
@@ -24,7 +31,12 @@
     {
       "id": "adr",
       "type": "file-exists",
-      "anyOf": ["docs/adr/*.md", "docs/decisions/*.md", "docs/adr/**/*.md", "adr/*.md"],
+      "anyOf": [
+        "docs/adr/*.md",
+        "docs/decisions/*.md",
+        "docs/adr/**/*.md",
+        "adr/*.md"
+      ],
       "message": "no architecture decisions recorded",
       "fix": "add docs/adr/0001-<topic>.md for the choices that are expensive to reverse",
       "level": "recommended"
@@ -40,11 +52,18 @@
     {
       "id": "docs-trackers",
       "type": "file-exists",
-      "anyOf": [".agentq/trackers.json", "docs/tracker.csv", "docs/plan/*.csv", "TRACKER.csv"],
+      "anyOf": [
+        ".agentq/trackers.json",
+        "docs/tracker.csv",
+        "docs/plan/*.csv",
+        "TRACKER.csv"
+      ],
       "message": "no single tracker — in-flight work has no canonical list",
       "fix": "keep one tracker (a CSV or .agentq/trackers.json) that both you and agents update",
       "level": "advanced"
     }
   ],
-  "scaffold": [{ "id": "docs-entry", "template": "docs/README.md", "to": "docs/README.md" }]
+  "scaffold": [
+    { "id": "docs-entry", "template": "docs/README.md", "to": "docs/README.md" }
+  ]
 }

@@ -7,7 +7,13 @@
   "severity": "high",
   "level": "recommended",
   "appliesTo": { "kinds": ["product", "service"], "surfaces": ["service"] },
-  "paths": ["**/jobs/**", "**/crons/**", "**/workers/**", "**/scheduler/**", "**/worker/**"],
+  "paths": [
+    "**/jobs/**",
+    "**/crons/**",
+    "**/workers/**",
+    "**/scheduler/**",
+    "**/worker/**"
+  ],
   "agent": {
     "instruction": "Assume every job runs twice and at the same time as itself. Make it safe under both, and leave a record that it ran.",
     "recipe": "Idempotency key (or upsert), an overlap lock (advisory lock / lease), a shared-secret or OIDC check on the trigger, and a job-run record with start/end/outcome."
@@ -16,7 +22,14 @@
     {
       "id": "job-entry-points",
       "type": "file-exists",
-      "anyOf": ["**/jobs/**/*.ts", "**/jobs/**/*.py", "**/crons/**", "**/workers/**", "**/worker/**", "**/scheduler/**"],
+      "anyOf": [
+        "**/jobs/**/*.ts",
+        "**/jobs/**/*.py",
+        "**/crons/**",
+        "**/workers/**",
+        "**/worker/**",
+        "**/scheduler/**"
+      ],
       "message": "no identified job/cron/worker entry points",
       "fix": "keep scheduled and queued work in one directory so its invariants can be reviewed together",
       "level": "core"

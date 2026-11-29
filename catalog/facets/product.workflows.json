@@ -1,0 +1,63 @@
+{
+  "id": "product.workflows",
+  "title": "User workflows, scenarios and maps",
+  "version": "1.0.0",
+  "summary": "The journeys a user actually walks - onboarding, the core loop, the failure paths - written as scenarios and drawn as diagrams, so the product is understood as flows and not only as screens.",
+  "why": "An agent (or a new person) that sees only files cannot tell which screens form a journey, where a user gets stuck, or what the happy path is. Named scenarios turn a UI change into a question about the flow it belongs to.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["*"] },
+  "paths": ["docs/**", "**/*.md", "**/*.feature", "codwen.platform.json"],
+  "docs": [{ "title": "Workflows", "url": "https://standard.codwen.com/facets/product.workflows" }],
+  "agent": {
+    "instruction": "A flow change updates its diagram in the same change. Use Mermaid so the diagram is diffable text, never a screenshot.",
+    "recipe": "docs/product/workflows/<name>.md: the goal, the steps, the states, the failure paths, and a Mermaid flowchart. Add .feature files when the flows are testable."
+  },
+  "checks": [
+    {
+      "id": "workflows-doc",
+      "type": "file-exists",
+      "anyOf": ["docs/**/workflows/**/*.md", "docs/**/journeys/**/*.md", "docs/**/flows/**/*.md", "docs/**/user-flows*.md", "docs/**/scenarios/**/*.md"],
+      "message": "no document describing the user workflows",
+      "fix": "add docs/product/workflows/ with one file per journey: goal, steps, states, failure paths",
+      "level": "core"
+    },
+    {
+      "id": "flow-diagrams",
+      "type": "text-match",
+      "globs": ["docs/**/*.md", "**/*.md"],
+      "pattern": "```mermaid|flowchart|sequenceDiagram|stateDiagram|graph (TD|LR)",
+      "mode": "any",
+      "message": "no diagrams - the flows are prose only",
+      "fix": "draw each journey as a Mermaid flowchart or sequence diagram (diffable text, not a screenshot)",
+      "level": "recommended"
+    },
+    {
+      "id": "scenarios",
+      "type": "file-exists",
+      "anyOf": ["**/*.feature", "docs/**/scenarios/**/*.md", "**/e2e/**/*.spec.*", "**/*.scenario.ts"],
+      "message": "no user scenarios written down or executable",
+      "fix": "write the core scenarios (Gherkin .feature or an e2e spec per journey) so the flow has a definition of done",
+      "level": "recommended"
+    },
+    {
+      "id": "happy-and-failure-paths",
+      "type": "text-match",
+      "globs": ["docs/**/*.md"],
+      "pattern": "(failure path|error path|unhappy|edge case|empty state|not found|offline|timeout)",
+      "mode": "any",
+      "message": "the workflows document only the happy path",
+      "fix": "document what happens when each step fails: no network, no permission, empty data, expired session",
+      "level": "advanced"
+    },
+    {
+      "id": "demo-data",
+      "type": "file-exists",
+      "anyOf": ["**/seed*.ts", "**/seed*.mjs", "**/seed*.py", "**/seeds/**", "**/fixtures/**", "**/demo-data/**", "**/scripts/seed*"],
+      "message": "no seed or demo data - the flows cannot be walked locally",
+      "fix": "add a seed script that builds a realistic dataset, so every journey (not just the empty one) can be exercised",
+      "level": "recommended"
+    }
+  ],
+  "scaffold": [{ "id": "workflows-doc", "template": "docs/product/workflows/README.md", "to": "docs/product/workflows/README.md" }]
+}

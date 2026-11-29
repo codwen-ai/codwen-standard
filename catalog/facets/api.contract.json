@@ -6,8 +6,18 @@
   "why": "An API without a schema is a rumour. Consumers discover breaking changes in production, and the error shapes differ per handler until nobody can write a client.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "service"], "surfaces": ["service", "web"] },
-  "paths": ["**/*.ts", "**/*.py", "**/*.go", "**/*.rs", "**/routes/**", "**/api/**"],
+  "appliesTo": {
+    "kinds": ["product", "service"],
+    "surfaces": ["service", "web"]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.py",
+    "**/*.go",
+    "**/*.rs",
+    "**/routes/**",
+    "**/api/**"
+  ],
   "agent": {
     "instruction": "Validate at the boundary with one schema library, and return the same error envelope from every handler. Never trust a typed object that came off the wire.",
     "recipe": "Zod/OpenAPI (@hono/zod-openapi) for TS, Pydantic for Python. One error shape: { error: { code, message, details? } }. Version the base path (/v1)."
@@ -16,7 +26,14 @@
     {
       "id": "openapi-or-schema",
       "type": "file-exists",
-      "anyOf": ["**/openapi.*", "**/openapi.json", "**/swagger.json", "**/*.openapi.ts", "**/api-spec*", "**/schema.*.json"],
+      "anyOf": [
+        "**/openapi.*",
+        "**/openapi.json",
+        "**/swagger.json",
+        "**/*.openapi.ts",
+        "**/api-spec*",
+        "**/schema.*.json"
+      ],
       "message": "no API schema (OpenAPI or equivalent) checked in",
       "fix": "declare the API contract (OpenAPI 3.1 or a generated schema) and keep it in the repo",
       "level": "core"

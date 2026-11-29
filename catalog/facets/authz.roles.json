@@ -1,0 +1,78 @@
+{
+  "id": "authz.roles",
+  "title": "Roles, permissions and screen access",
+  "version": "1.0.0",
+  "summary": "The roles a user can hold, what each may do, which screens each may reach, and the fact that the check happens on the server - so authorization is one model, not a ladder of if-statements.",
+  "why": "Client-side role checks are decoration; the real boundary is the server. A declared role-to-screen matrix makes missing enforcement - the classic broken-access-control bug - a diff you can see.",
+  "severity": "critical",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
+  "paths": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "codwen.project.json"],
+  "docs": [
+    { "title": "Broken access control (OWASP A01)", "url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/" },
+    { "title": "Roles", "url": "https://standard.codwen.com/facets/authz.roles" }
+  ],
+  "agent": {
+    "instruction": "Every mutation re-checks the role on the server. A hidden button is not a permission. Prefer one authorize(subject, action, resource) call over scattered role string comparisons.",
+    "recipe": "Declare roles+screens+permissions in codwen.platform.json; enforce in one server-side authorizer; test the negative case (a member cannot reach an admin screen)."
+  },
+  "checks": [
+    {
+      "id": "roles-declared",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/roles",
+      "exists": true,
+      "message": "no roles declared - who may do what is only in the code",
+      "fix": "list every role under `roles` in codwen.platform.json with its screens and permissions",
+      "level": "core"
+    },
+    {
+      "id": "roles-enumerated",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt"],
+      "pattern": "(enum (Role|UserRole|UserType)|ROLES\\s*=|type Role|Role =|PERMISSIONS\\s*=|type Permission)",
+      "mode": "any",
+      "message": "roles and permissions are scattered as string literals",
+      "fix": "declare the roles and permissions once (a union/enum/const) and import it everywhere",
+      "level": "recommended"
+    },
+    {
+      "id": "server-side-enforcement",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.py"],
+      "pattern": "(authorize|requireRole|hasPermission|can\\(|assertCan|checkPermission|requireAuth|withAuth|guard)",
+      "mode": "any",
+      "message": "no server-side authorization helper found",
+      "fix": "route every mutation through one server-side `authorize(subject, action, resource)` (or framework equivalent)",
+      "level": "core"
+    },
+    {
+      "id": "screen-access-matrix",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/roles/0/screens",
+      "exists": true,
+      "message": "roles do not list the screens they may reach",
+      "fix": "give each role a `screens` glob list, so 'which screens can a member open' is answerable",
+      "level": "recommended"
+    },
+    {
+      "id": "negative-authorization-test",
+      "type": "file-exists",
+      "anyOf": ["**/*authz*.test.*", "**/*permission*.test.*", "**/*rbac*.test.*", "**/*access*.test.*", "**/tests/**/authorization*"],
+      "message": "no test proving a role cannot reach what it must not",
+      "fix": "add a test that a lower role is refused an admin action/route (the negative case is the one that leaks)",
+      "level": "recommended"
+    },
+    {
+      "id": "least-privilege-default",
+      "type": "manual-attest",
+      "key": "authz.least-privilege",
+      "message": "no record that new users get least privilege by default",
+      "fix": "attest the default role a new member receives and that elevation is explicit and logged",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

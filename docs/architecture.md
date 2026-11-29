@@ -40,12 +40,12 @@ The report object itself is described by `catalog/schema/report.schema.json`, an
 Enforcement is per facet (with a per-check default of the facet level). It decides whether a failed
 check changes the exit code. `warn` is the default and never blocks, which is the whole promise.
 
-| enforce | where it is set | exit-code effect on a failure | typical use |
-|---|---|---|---|
-| `off` | `facets.<id>.enforce` or the facet id in `off` | none; the facet is reported as `disabled` | a facet the project deliberately does not want |
-| `warn` | the default | none; the finding is reported | day one, and for every facet not yet reviewed |
-| `new` | `facets.<id>.enforce` | blocks unless the check is in the baseline | an adopted facet: no new debt, tolerate the old |
-| `error` | `facets.<id>.enforce` | always blocks | a facet the project has fully satisfied and wants protected |
+| enforce | where it is set                                | exit-code effect on a failure              | typical use                                                 |
+| ------- | ---------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
+| `off`   | `facets.<id>.enforce` or the facet id in `off` | none; the facet is reported as `disabled`  | a facet the project deliberately does not want              |
+| `warn`  | the default                                    | none; the finding is reported              | day one, and for every facet not yet reviewed               |
+| `new`   | `facets.<id>.enforce`                          | blocks unless the check is in the baseline | an adopted facet: no new debt, tolerate the old             |
+| `error` | `facets.<id>.enforce`                          | always blocks                              | a facet the project has fully satisfied and wants protected |
 
 `--strict` (or `CODWEN_STANDARD_STRICT=1`) is the single switch that turns `warn` failures into
 blocking ones for one run. It is meant for CI only; it changes no file and no default.
@@ -56,7 +56,7 @@ date is in the past is expired: the check is reported again with "(waiver expire
 ## The ratchet
 
 The baseline is what makes "warn by default" safe to tighten: it freezes the debt a project already
-has so that only *new* failures block.
+has so that only _new_ failures block.
 
 - `baseline` is a map of facet id -> the check ids that were failing at adoption time.
 - With `enforce: "new"`, a failure is blocking only when its check id is **not** in the baseline. This
@@ -75,10 +75,10 @@ never silently un-fixed by an old baseline entry.
 ## Why the catalog is data and the runner is code
 
 The catalog is JSON. Adding a capability is a new file under `catalog/facets/`; you never touch `src/`.
-The runner implements only the check *types* (the 10 questions below). This split has three effects:
+The runner implements only the check _types_ (the 10 questions below). This split has three effects:
 the same catalog can be read by any language (a port re-implements the types, not the facets); a typo
 in a facet is a validation error, not a code path; and the catalog can be versioned and pinned
-independently of the runner. `catalog.json` carries `catalogVersion` (currently `1.0.0`), and the
+independently of the runner. `catalog.json` carries `catalogVersion` (currently `1.1.0`), and the
 runner reports `catalogDrift: true` when a project pins `standard` and the catalog does not satisfy it.
 
 ## The check-type registry
@@ -86,18 +86,18 @@ runner reports `catalogDrift: true` when a project pins `standard` and the catal
 Every check is one of 10 types. `fast` means it answers from the file list and the bounded reader
 without spawning anything; `deep` means it runs only with `--deep`.
 
-| type | arguments it reads | fast or deep | what it answers |
-|---|---|---|---|
-| `file-exists` | `anyOf`, `allOf`, `path` | fast | does at least one (`anyOf`) / every (`allOf`) glob match a file? |
-| `file-absent` | `anyOf`, `path` | fast | is the glob matched by no file? |
-| `json-pointer` | `file`, `pointer`, `exists`, `equals`, `matches`, `oneOf` | fast | does the JSON document have this value at this RFC 6901 pointer? |
-| `text-match` | `globs`, `pattern`, `mode` (`any`/`all`/`none`), `minMatches` | fast (bounded) | does the text match, per mode? caps and truncation apply |
-| `dep-present` | `manifest`, `deps` | fast | is any of these dependencies declared (dependencies, devDependencies, peer, optional)? |
-| `script-present` | `manifest`, `script` | fast | is this npm script declared? |
-| `manifest-field` | `file`, `field`, `exists`, `equals`, `matches`, `oneOf` | fast | does this manifest field have the expected value? (same engine as `json-pointer`, defaults to `package.json`) |
-| `manual-attest` | `key` (default `<facetId>.<checkId>`) | fast | has a human recorded an attestation with this key? |
-| `custom-script` | `cmd`, `expectExit`, `timeoutMs` | deep | does this command exit with the expected code? |
-| `http-probe` | `url`, `method`, `status` | deep | does this endpoint answer the expected status? |
+| type             | arguments it reads                                            | fast or deep   | what it answers                                                                                               |
+| ---------------- | ------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `file-exists`    | `anyOf`, `allOf`, `path`                                      | fast           | does at least one (`anyOf`) / every (`allOf`) glob match a file?                                              |
+| `file-absent`    | `anyOf`, `path`                                               | fast           | is the glob matched by no file?                                                                               |
+| `json-pointer`   | `file`, `pointer`, `exists`, `equals`, `matches`, `oneOf`     | fast           | does the JSON document have this value at this RFC 6901 pointer?                                              |
+| `text-match`     | `globs`, `pattern`, `mode` (`any`/`all`/`none`), `minMatches` | fast (bounded) | does the text match, per mode? caps and truncation apply                                                      |
+| `dep-present`    | `manifest`, `deps`                                            | fast           | is any of these dependencies declared (dependencies, devDependencies, peer, optional)?                        |
+| `script-present` | `manifest`, `script`                                          | fast           | is this npm script declared?                                                                                  |
+| `manifest-field` | `file`, `field`, `exists`, `equals`, `matches`, `oneOf`       | fast           | does this manifest field have the expected value? (same engine as `json-pointer`, defaults to `package.json`) |
+| `manual-attest`  | `key` (default `<facetId>.<checkId>`)                         | fast           | has a human recorded an attestation with this key?                                                            |
+| `custom-script`  | `cmd`, `expectExit`, `timeoutMs`                              | deep           | does this command exit with the expected code?                                                                |
+| `http-probe`     | `url`, `method`, `status`                                     | deep           | does this endpoint answer the expected status?                                                                |
 
 `custom-script` and `http-probe` return `skip` (not `fail`) when run without `--deep`, so a normal run
 is silent about them rather than wrong.

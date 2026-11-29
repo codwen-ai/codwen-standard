@@ -1,0 +1,83 @@
+{
+  "id": "legal.licensing",
+  "title": "Licensing and open-source posture",
+  "version": "1.0.0",
+  "summary": "Whether the project is open source or proprietary, under which license, and that every dependency's license is known, compatible and attributed - with a machine-readable bill of materials.",
+  "why": "A copyleft dependency can oblige you to publish your own source; a missing NOTICE breaks the terms of a permissive one. Both are found late and are expensive to unpick, and both are answerable from the lockfile.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
+  "paths": ["LICENSE", "**/LICENSE*", "**/NOTICE*", "**/package.json", "**/Cargo.toml", "**/pyproject.toml", "docs/**"],
+  "docs": [
+    { "title": "SPDX license list", "url": "https://spdx.org/licenses/" },
+    { "title": "CycloneDX", "url": "https://cyclonedx.org" }
+  ],
+  "agent": {
+    "instruction": "Declare the license with an SPDX identifier, never a free-text guess. Before adding a dependency, check its license against the policy in force.",
+    "recipe": "license field in every manifest (SPDX id), a NOTICE with popular dependencies, a generated SBOM (SPDX or CycloneDX), and a policy naming the allowed licenses."
+  },
+  "checks": [
+    {
+      "id": "license-file",
+      "type": "file-exists",
+      "anyOf": ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "COPYING.md"],
+      "message": "no license file",
+      "fix": "add LICENSE with the terms you actually grant (or NOTICE for a proprietary project)",
+      "level": "core"
+    },
+    {
+      "id": "spdx-identifier",
+      "type": "json-pointer",
+      "file": "package.json",
+      "pointer": "/license",
+      "exists": true,
+      "message": "no SPDX license identifier in package.json",
+      "fix": "set `license` to a valid SPDX id (MIT, Apache-2.0, UNLICENSED, or an SPDX expression) - `UNLICENSED` is the correct id for a private project",
+      "level": "recommended"
+    },
+    {
+      "id": "license-policy",
+      "type": "file-exists",
+      "anyOf": ["docs/**/license-policy*.md", "docs/legal/**/licens*.md", "LICENSE-POLICY.md", "docs/**/oss*.md"],
+      "message": "no stated policy on which dependency licenses are acceptable",
+      "fix": "write the policy: which licenses are allowed, which need review, which are forbidden",
+      "level": "recommended"
+    },
+    {
+      "id": "third-party-notices",
+      "type": "file-exists",
+      "anyOf": ["NOTICE", "NOTICE.md", "THIRD-PARTY-NOTICES.md", "third-party-notices.txt", "docs/legal/third-party.md", "**/licenses.txt"],
+      "message": "no third-party notices",
+      "fix": "generate a notices file from the lockfile and keep it current (license-checker / cargo-about / pip-licenses)",
+      "level": "recommended"
+    },
+    {
+      "id": "sbom",
+      "type": "file-exists",
+      "anyOf": ["**/sbom*.json", "**/sbom*.xml", "**/*.spdx.json", "**/*.cdx.json", "**/bom.json", ".github/workflows/sbom*.yml"],
+      "message": "no software bill of materials",
+      "fix": "generate an SBOM (SPDX for license compliance, CycloneDX for security) in CI and commit or publish it",
+      "level": "advanced"
+    },
+    {
+      "id": "open-source-posture",
+      "type": "manual-attest",
+      "key": "legal.open-source-posture",
+      "message": "no record of whether the project is open source or proprietary, and what that means",
+      "fix": "attest the posture: open source (which license, where the source lives, how contributions are accepted) or proprietary (who may use it under what terms)",
+      "level": "advanced"
+    },
+    {
+      "id": "contribution-policy",
+      "type": "file-exists",
+      "anyOf": ["CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/**/contributing*.md"],
+      "message": "no contribution policy for an open-source-facing project",
+      "fix": "add CONTRIBUTING.md and, if you accept outside code, a DCO or CLA statement",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    { "id": "license-file", "template": "LICENSE", "to": "LICENSE" },
+    { "id": "license-policy", "template": "docs/legal/license-policy.md", "to": "docs/legal/license-policy.md" }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "platform.boundaries",
+  "title": "Platform boundaries and parity",
+  "version": "1.0.0",
+  "summary": "Where each operating system differs: what is shared code and what is platform-specific, which features exist on which surface, and how a missing capability degrades instead of crashing.",
+  "why": "One codebase serving web, desktop, Android, iOS, TV and Wear cannot be the same everywhere. A capability matrix turns 'does the TV app support this?' into a lookup and makes an unsupported path a designed state, not a bug report.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
+  "paths": ["docs/**", "**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift", "codwen.platform.json", "**/capabilities*"],
+  "docs": [{ "title": "Platform boundaries", "url": "https://standard.codwen.com/facets/platform.boundaries" }],
+  "agent": {
+    "instruction": "A feature that exists on one surface and not another is a decision to record, with the fallback it degrades to. Never assume pointer input, a keyboard, or a persistent network.",
+    "recipe": "A docs/product/platform-matrix.md: one row per capability, one column per surface, each cell yes/no/partial with the fallback. Keep shared logic in a core package and per-OS code thin."
+  },
+  "checks": [
+    {
+      "id": "capability-matrix",
+      "type": "file-exists",
+      "anyOf": ["docs/**/platform-matrix*.md", "docs/**/capability-matrix*.md", "docs/**/parity*.md", "docs/**/platforms*.md", "**/PARITY.md", "**/primitives-parity*"],
+      "message": "no capability/parity matrix across platforms",
+      "fix": "add docs/product/platform-matrix.md: capabilities as rows, surfaces as columns, each cell yes/no/partial with a fallback",
+      "level": "core"
+    },
+    {
+      "id": "platform-abstraction",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.kt", "**/*.swift", "**/*.rs"],
+      "pattern": "(Platform\\.(OS|select)|@platform|#[[]cfg|\\.platform\\(\\)|ProcessInfo\\.processInfo|os\\.platform|deviceType|isAndroid|isIOS|isDesktop|hasTouch)",
+      "mode": "any",
+      "message": "no platform-abstraction layer in the code",
+      "fix": "centralise platform differences behind one module (a `platform`/`capabilities` seam) instead of scattering if (isIOS) checks",
+      "level": "recommended"
+    },
+    {
+      "id": "shared-core",
+      "type": "file-exists",
+      "anyOf": ["**/packages/core/**", "**/packages/shared/**", "**/packages/protocol/**", "**/crates/**", "**/shared/**", "**/common/**"],
+      "message": "no shared core across surfaces",
+      "fix": "put platform-independent logic in a shared core (a package or a Rust crate) and keep each app a thin shell",
+      "level": "recommended"
+    },
+    {
+      "id": "unsupported-degrades",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift"],
+      "pattern": "(not supported|unsupported|not available on|fallback|isSupported|supports\\()",
+      "mode": "any",
+      "message": "no graceful handling of features a platform lacks",
+      "fix": "guard each platform-specific feature and degrade explicitly (hide, disable with a reason, or fall back)",
+      "level": "recommended"
+    },
+    {
+      "id": "input-model-per-surface",
+      "type": "manual-attest",
+      "key": "platform.input-model",
+      "message": "no record of the input model per surface",
+      "fix": "attest what each surface supports: pointer/keyboard (desktop, web), touch (mobile), D-pad/remote (TV), rotary (Wear), voice",
+      "level": "advanced"
+    },
+    {
+      "id": "version-floor-per-surface",
+      "type": "manual-attest",
+      "key": "platform.version-floor",
+      "message": "no record of the minimum supported version per surface",
+      "fix": "attest the minimum OS/browser/device version each surface targets and what happens below it",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [{ "id": "capability-matrix", "template": "docs/product/platform-matrix.md", "to": "docs/product/platform-matrix.md" }]
+}

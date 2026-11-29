@@ -10,6 +10,7 @@ import { join, dirname, resolve } from 'node:path';
 
 export const STANDARD_FILENAME = 'codwen.standard.json';
 export const PROJECT_FILENAME = 'codwen.project.json';
+export const PLATFORM_FILENAME = 'codwen.platform.json';
 
 function readJsonIf(file) {
   if (!existsSync(file)) return null;
@@ -56,8 +57,10 @@ export function loadProject(opts = {}) {
   const root = resolve(opts.root ?? process.cwd());
   const standardPath = findUp(root, STANDARD_FILENAME);
   const projectPath = findUp(root, PROJECT_FILENAME);
+  const platformPath = findUp(root, PLATFORM_FILENAME);
   const rawStandard = standardPath ? readJsonIf(standardPath) : null;
   const rawProject = projectPath ? readJsonIf(projectPath) : null;
+  const rawPlatform = platformPath ? readJsonIf(platformPath) : null;
   const standard = rawStandard && !rawStandard.__error ? rawStandard : {};
   const project = rawProject && !rawProject.__error ? rawProject : {};
 
@@ -79,10 +82,13 @@ export function loadProject(opts = {}) {
     standardPath,
     project,
     projectPath,
+    platform: rawPlatform && !rawPlatform.__error ? rawPlatform : {},
+    platformPath,
     gitRemote: project.repo ?? readGitRemote(root),
     errors: [
       ...(rawStandard?.__error ? [`${STANDARD_FILENAME}: ${rawStandard.__error}`] : []),
       ...(rawProject?.__error ? [`${PROJECT_FILENAME}: ${rawProject.__error}`] : []),
+      ...(rawPlatform?.__error ? [`${PLATFORM_FILENAME}: ${rawPlatform.__error}`] : []),
     ],
   };
 }

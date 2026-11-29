@@ -14,10 +14,19 @@
     },
     "title": { "type": "string" },
     "version": { "type": "string" },
-    "summary": { "type": "string", "description": "One sentence: what this facet guarantees." },
-    "why": { "type": "string", "description": "Why it matters — the cost of not having it." },
+    "summary": {
+      "type": "string",
+      "description": "One sentence: what this facet guarantees."
+    },
+    "why": {
+      "type": "string",
+      "description": "Why it matters — the cost of not having it."
+    },
     "severity": { "enum": ["critical", "high", "medium", "low"] },
-    "level": { "enum": ["core", "recommended", "advanced"], "default": "recommended" },
+    "level": {
+      "enum": ["core", "recommended", "advanced"],
+      "default": "recommended"
+    },
     "appliesTo": {
       "type": "object",
       "additionalProperties": false,
@@ -57,9 +66,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "skill": { "type": "string", "description": "An existing agent skill that covers this facet." },
-        "instruction": { "type": "string", "description": "One-line directive an agent applies when fixing this facet." },
-        "recipe": { "type": "string", "description": "Optional step-by-step fix recipe." }
+        "skill": {
+          "type": "string",
+          "description": "An existing agent skill that covers this facet."
+        },
+        "instruction": {
+          "type": "string",
+          "description": "One-line directive an agent applies when fixing this facet."
+        },
+        "recipe": {
+          "type": "string",
+          "description": "Optional step-by-step fix recipe."
+        }
       }
     },
     "checks": {
@@ -86,8 +104,14 @@
             ]
           },
           "level": { "enum": ["core", "recommended", "advanced"] },
-          "message": { "type": "string", "description": "What is missing, in the user's words." },
-          "fix": { "type": "string", "description": "The one action that makes it pass." },
+          "message": {
+            "type": "string",
+            "description": "What is missing, in the user's words."
+          },
+          "fix": {
+            "type": "string",
+            "description": "The one action that makes it pass."
+          },
           "docs": { "type": "string" },
           "paths": { "type": "array", "items": { "type": "string" } },
 
@@ -114,7 +138,10 @@
           "url": { "type": "string" },
           "status": { "type": "integer" },
           "key": { "type": "string" },
-          "deep": { "type": "boolean", "description": "Only runs with `--deep` (spawns a process or hits the network)." }
+          "deep": {
+            "type": "boolean",
+            "description": "Only runs with `--deep` (spawns a process or hits the network)."
+          }
         }
       }
     },
@@ -125,9 +152,18 @@
         "required": ["id", "template", "to"],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "description": "The check id this scaffold answers." },
-          "template": { "type": "string", "description": "Path under templates/." },
-          "to": { "type": "string", "description": "Destination, may use {{project.slug}} / {{profile}} placeholders." },
+          "id": {
+            "type": "string",
+            "description": "The check id this scaffold answers."
+          },
+          "template": {
+            "type": "string",
+            "description": "Path under templates/."
+          },
+          "to": {
+            "type": "string",
+            "description": "Destination, may use {{project.slug}} / {{profile}} placeholders."
+          },
           "when": { "enum": ["missing", "always"], "default": "missing" }
         }
       }

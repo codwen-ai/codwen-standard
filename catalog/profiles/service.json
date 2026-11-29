@@ -8,6 +8,12 @@
     "api.contract": "core",
     "observability.health": "core",
     "data.migrations": "recommended",
-    "jobs.scheduling": "recommended"
+    "jobs.scheduling": "recommended",
+    "identity.auth": "recommended",
+    "authz.roles": "recommended",
+    "tenancy.model": "recommended",
+    "privacy.data": "recommended",
+    "product.visibility": "recommended",
+    "domains.registry": "recommended"
   }
 }

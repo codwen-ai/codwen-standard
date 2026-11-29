@@ -5,8 +5,12 @@
   "type": "module",
   "license": "UNLICENSED",
   "private": true,
-  "engines": { "node": ">=22" },
-  "bin": { "codwen": "./bin/codwen.mjs" },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "codwen": "./bin/codwen.mjs"
+  },
   "exports": {
     ".": "./src/index.mjs",
     "./catalog": "./src/catalog.mjs",
@@ -14,7 +18,15 @@
     "./run": "./src/run.mjs",
     "./schema/*": "./catalog/schema/*"
   },
-  "files": ["bin", "src", "catalog", "templates", "docs", "README.md", "AGENTS.md"],
+  "files": [
+    "bin",
+    "src",
+    "catalog",
+    "templates",
+    "docs",
+    "README.md",
+    "AGENTS.md"
+  ],
   "scripts": {
     "test": "node --test",
     "check": "node bin/codwen.mjs check",
@@ -23,6 +35,18 @@
     "facets": "node bin/codwen.mjs facets",
     "explain": "node bin/codwen.mjs explain"
   },
-  "keywords": ["codwen", "standard", "conformance", "baseline", "golden-path", "fitness-functions", "scorecard", "agents"],
-  "repository": { "type": "git", "url": "https://github.com/codwen/standard.git" }
+  "keywords": [
+    "codwen",
+    "standard",
+    "conformance",
+    "baseline",
+    "golden-path",
+    "fitness-functions",
+    "scorecard",
+    "agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/codwen/standard.git"
+  }
 }

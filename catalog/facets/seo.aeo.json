@@ -7,7 +7,12 @@
   "severity": "low",
   "level": "advanced",
   "appliesTo": { "kinds": ["product", "site"], "surfaces": ["web"] },
-  "paths": ["**/llms.txt", "**/robots.txt", "**/public/**", "**/app/**/page.tsx"],
+  "paths": [
+    "**/llms.txt",
+    "**/robots.txt",
+    "**/public/**",
+    "**/app/**/page.tsx"
+  ],
   "docs": [{ "title": "llms.txt", "url": "https://llmstxt.org" }],
   "agent": {
     "instruction": "Write the first paragraph of every key page as a self-contained answer. Do not gate it behind marketing prose.",
@@ -17,7 +22,12 @@
     {
       "id": "llms-txt",
       "type": "file-exists",
-      "anyOf": ["**/llms.txt", "public/llms.txt", "static/llms.txt", "**/llms-full.txt"],
+      "anyOf": [
+        "**/llms.txt",
+        "public/llms.txt",
+        "static/llms.txt",
+        "**/llms-full.txt"
+      ],
       "message": "no llms.txt — answer engines have no short, canonical map of the site",
       "fix": "add llms.txt listing the canonical pages with a one-line summary each",
       "level": "advanced"

@@ -6,8 +6,18 @@
   "why": "Performance decays one small addition at a time; without a declared budget and a measurement, nobody notices until it is a rewrite. A budget turns 'feels slow' into a number.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios"] },
-  "paths": ["**/package.json", "**/*.config.*", "**/lighthouserc*", "**/budgets*", "**/*.gradle*", "**/Cargo.toml"],
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": ["web", "desktop", "android", "ios"]
+  },
+  "paths": [
+    "**/package.json",
+    "**/*.config.*",
+    "**/lighthouserc*",
+    "**/budgets*",
+    "**/*.gradle*",
+    "**/Cargo.toml"
+  ],
   "docs": [{ "title": "Web vitals", "url": "https://web.dev/vitals/" }],
   "agent": {
     "instruction": "Measure before and after any change you claim is faster. If a change produced no measurable improvement, say so and offer to revert it.",
@@ -17,7 +27,13 @@
     {
       "id": "budget-file",
       "type": "file-exists",
-      "anyOf": ["**/budgets.json", "**/budget.json", "lighthouserc.*", "**.budgets.json", "**/perf-budget*"],
+      "anyOf": [
+        "**/budgets.json",
+        "**/budget.json",
+        "lighthouserc.*",
+        "**.budgets.json",
+        "**/perf-budget*"
+      ],
       "message": "no performance budget declared",
       "fix": "declare budgets (bundle KB, LCP/CLS/INP, cold start) in a checked-in file",
       "level": "core"
@@ -25,7 +41,13 @@
     {
       "id": "budget-check",
       "type": "file-exists",
-      "anyOf": ["**/check-budget*.mjs", "**/check-budgets.*", "**/size-limit*", "**/bundlewatch*", "**/scripts/perf*"],
+      "anyOf": [
+        "**/check-budget*.mjs",
+        "**/check-budgets.*",
+        "**/size-limit*",
+        "**/bundlewatch*",
+        "**/scripts/perf*"
+      ],
       "message": "no automated check against the budget",
       "fix": "add a CI step that compares the measurement to the budget and fails on regression",
       "level": "recommended"
@@ -33,7 +55,13 @@
     {
       "id": "lighthouse-or-vitals",
       "type": "file-exists",
-      "anyOf": ["**/lighthouse*", "**/vitals*", "**/web-vitals*", "**/lhci*", "**/*.lighthouserc.*"],
+      "anyOf": [
+        "**/lighthouse*",
+        "**/vitals*",
+        "**/web-vitals*",
+        "**/lhci*",
+        "**/*.lighthouserc.*"
+      ],
       "message": "no field or lab measurement of the user-visible metrics",
       "fix": "measure Web Vitals (field via RUM, or lab via Lighthouse CI) so the budget has a number behind it",
       "level": "recommended"

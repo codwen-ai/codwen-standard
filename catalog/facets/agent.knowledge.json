@@ -9,7 +9,10 @@
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
   "docs": [
     { "title": "AGENTS.md — the open standard", "url": "https://agents.md" },
-    { "title": "Codwen agent kit", "url": "https://standard.codwen.com/facets/agent.knowledge" }
+    {
+      "title": "Codwen agent kit",
+      "url": "https://standard.codwen.com/facets/agent.knowledge"
+    }
   ],
   "agent": {
     "instruction": "Do not invent a second convention file. AGENTS.md is the front door; tool-specific files may import it.",
@@ -37,7 +40,11 @@
     {
       "id": "scoped-instructions",
       "type": "file-exists",
-      "anyOf": [".github/instructions/*.instructions.md", ".cursor/rules/*.mdc", ".claude/rules/*.md"],
+      "anyOf": [
+        ".github/instructions/*.instructions.md",
+        ".cursor/rules/*.mdc",
+        ".claude/rules/*.md"
+      ],
       "message": "no scoped instruction files — path-specific conventions have nowhere to live",
       "fix": "add .github/instructions/<surface>.instructions.md with `applyTo` globs for per-area rules",
       "level": "recommended"
@@ -45,7 +52,11 @@
     {
       "id": "skills",
       "type": "file-exists",
-      "anyOf": [".github/skills/*/SKILL.md", ".claude/skills/*/SKILL.md", "skills/*/SKILL.md"],
+      "anyOf": [
+        ".github/skills/*/SKILL.md",
+        ".claude/skills/*/SKILL.md",
+        "skills/*/SKILL.md"
+      ],
       "message": "no skills — repeatable procedures will be re-derived every time",
       "fix": "extract the top 2-3 repeatable procedures into <root>/<name>/SKILL.md with `name` + `description` frontmatter",
       "level": "recommended"
@@ -53,7 +64,12 @@
     {
       "id": "recipes-or-lessons",
       "type": "file-exists",
-      "anyOf": [".github/prompts/*.prompt.md", "docs/lessons*.md", "docs/recipes/**/*.md", ".claude/commands/*.md"],
+      "anyOf": [
+        ".github/prompts/*.prompt.md",
+        "docs/lessons*.md",
+        "docs/recipes/**/*.md",
+        ".claude/commands/*.md"
+      ],
       "message": "no recipes or lessons recorded",
       "fix": "add .github/prompts/<name>.prompt.md for repeated tasks, or docs/lessons.md for non-obvious failure modes",
       "level": "advanced"
@@ -61,12 +77,19 @@
     {
       "id": "mcp-wiring",
       "type": "file-exists",
-      "anyOf": [".mcp.json", ".vscode/mcp.json", ".github/mcp.json", "mcp.json"],
+      "anyOf": [
+        ".mcp.json",
+        ".vscode/mcp.json",
+        ".github/mcp.json",
+        "mcp.json"
+      ],
       "message": "no MCP wiring — the project offers no tools to an agent beyond the filesystem",
       "fix": "declare the project's MCP servers in .vscode/mcp.json (or .mcp.json) so agents get typed tools",
       "level": "advanced",
       "docs": "https://modelcontextprotocol.io"
     }
   ],
-  "scaffold": [{ "id": "agents-md", "template": "AGENTS.md", "to": "AGENTS.md" }]
+  "scaffold": [
+    { "id": "agents-md", "template": "AGENTS.md", "to": "AGENTS.md" }
+  ]
 }

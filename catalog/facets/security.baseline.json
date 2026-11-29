@@ -7,7 +7,9 @@
   "severity": "critical",
   "level": "core",
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
-  "docs": [{ "title": "OWASP Top 10", "url": "https://owasp.org/www-project-top-ten/" }],
+  "docs": [
+    { "title": "OWASP Top 10", "url": "https://owasp.org/www-project-top-ten/" }
+  ],
   "agent": {
     "instruction": "Never print, commit or paste a credential. If you find one in the tree, say so immediately — rotation, not history rewriting, is the fix.",
     "recipe": "Env-gate every integration so it no-ops cleanly when its secret is absent; keep .env.example with names only."
@@ -36,7 +38,14 @@
     {
       "id": "dependabot-or-renovate",
       "type": "file-exists",
-      "anyOf": [".github/dependabot.yml", ".github/dependabot.yaml", "renovate.json", ".renovaterc", ".renovaterc.json", "renovate.json5"],
+      "anyOf": [
+        ".github/dependabot.yml",
+        ".github/dependabot.yaml",
+        "renovate.json",
+        ".renovaterc",
+        ".renovaterc.json",
+        "renovate.json5"
+      ],
       "message": "no automated dependency updates",
       "fix": "add .github/dependabot.yml (or renovate.json) grouped by ecosystem, with a weekly schedule",
       "level": "recommended"
@@ -62,7 +71,17 @@
     {
       "id": "no-credentials-in-source",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.py", "**/*.kt", "**/*.swift", "**/*.go", "**/*.rs"],
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mjs",
+        "**/*.js",
+        "**/*.py",
+        "**/*.kt",
+        "**/*.swift",
+        "**/*.go",
+        "**/*.rs"
+      ],
       "pattern": "(apiKey|api_key|secret|password|token)\\s*[:=]\\s*[\"'][A-Za-z0-9_\\-]{20,}[\"']",
       "mode": "none",
       "message": "a hard-coded credential looks present in source",
@@ -70,5 +89,11 @@
       "level": "recommended"
     }
   ],
-  "scaffold": [{ "id": "dependabot-or-renovate", "template": ".github/dependabot.yml", "to": ".github/dependabot.yml" }]
+  "scaffold": [
+    {
+      "id": "dependabot-or-renovate",
+      "template": ".github/dependabot.yml",
+      "to": ".github/dependabot.yml"
+    }
+  ]
 }

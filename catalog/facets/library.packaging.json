@@ -7,7 +7,12 @@
   "severity": "medium",
   "level": "core",
   "appliesTo": { "kinds": ["library", "tool"], "surfaces": ["library"] },
-  "paths": ["**/package.json", "**/pyproject.toml", "**/Cargo.toml", "**/tsconfig*.json"],
+  "paths": [
+    "**/package.json",
+    "**/pyproject.toml",
+    "**/Cargo.toml",
+    "**/tsconfig*.json"
+  ],
   "agent": {
     "instruction": "Treat the export map as an API: adding an entry point is a feature, removing or renaming one is a breaking change.",
     "recipe": "package.json: exports map, files whitelist, sideEffects, types condition. Publish only what is needed; verify with publint/attw."
@@ -46,7 +51,14 @@
     {
       "id": "publish-check",
       "type": "file-exists",
-      "anyOf": ["**/publint*", "**/.github/workflows/publish*.yml", "**/.github/workflows/release*.yml", "**/changeset*", "**/.changeset/**", "**/attw*"],
+      "anyOf": [
+        "**/publint*",
+        "**/.github/workflows/publish*.yml",
+        "**/.github/workflows/release*.yml",
+        "**/changeset*",
+        "**/.changeset/**",
+        "**/attw*"
+      ],
       "message": "no verification before publishing",
       "fix": "run publint/attw (or the ecosystem's equivalent) and a dry-run publish in CI",
       "level": "recommended"
@@ -54,7 +66,13 @@
     {
       "id": "public-api-documented",
       "type": "file-exists",
-      "anyOf": ["**/api.md", "**/API.md", "**/docs/api/**", "**/typedoc.json", "**/README.md"],
+      "anyOf": [
+        "**/api.md",
+        "**/API.md",
+        "**/docs/api/**",
+        "**/typedoc.json",
+        "**/README.md"
+      ],
       "message": "the public API is not documented",
       "fix": "document the public surface (README section, generated typedoc, or docs/api)",
       "level": "advanced"

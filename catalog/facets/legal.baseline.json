@@ -7,7 +7,12 @@
   "severity": "medium",
   "level": "advanced",
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
-  "docs": [{ "title": "Legal review", "url": "https://standard.codwen.com/facets/legal.baseline" }],
+  "docs": [
+    {
+      "title": "Legal review",
+      "url": "https://standard.codwen.com/facets/legal.baseline"
+    }
+  ],
   "agent": {
     "instruction": "Never invent legal text. Record what exists and where; a change to legal copy needs an owner decision.",
     "recipe": "For a B2C surface: privacy policy, terms, cookie consent (pre-consent storage only on explicit consent), and an imprint. Keep them in one place per locale."
@@ -24,7 +29,13 @@
     {
       "id": "third-party-notices",
       "type": "file-exists",
-      "anyOf": ["NOTICE", "NOTICE.md", "THIRD-PARTY-NOTICES.md", "third-party-notices.txt", "docs/legal/third-party.md"],
+      "anyOf": [
+        "NOTICE",
+        "NOTICE.md",
+        "THIRD-PARTY-NOTICES.md",
+        "third-party-notices.txt",
+        "docs/legal/third-party.md"
+      ],
       "message": "no third-party notices — transitive licenses are unlisted",
       "fix": "generate a third-party notices file from the lockfile (e.g. license-checker / cargo-about) and keep it current",
       "level": "recommended"
@@ -32,7 +43,15 @@
     {
       "id": "privacy-and-terms",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.html", "**/*.astro", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.html",
+        "**/*.astro",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(/privacy|/terms|/legal|privacy-policy|terms-of-service|Politica de confiden)",
       "mode": "any",
       "message": "no privacy/terms link found in the UI — a consumer-facing surface needs both",
@@ -58,5 +77,5 @@
       "level": "advanced"
     }
   ],
-  "scaffold": [{ "id": "license", "template": "LICENSE", "to": "LICENSE" }]
+  "scaffold": []
 }

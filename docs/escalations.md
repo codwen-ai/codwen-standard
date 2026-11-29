@@ -28,7 +28,11 @@ codwen init --write
       "level": "core",
       "enforce": "new",
       "waivers": [
-        { "check": "alerts-routed", "reason": "alert route lands with the alerting PR", "until": "2026-12-15" }
+        {
+          "check": "alerts-routed",
+          "reason": "alert route lands with the alerting PR",
+          "until": "2026-12-15"
+        }
       ]
     }
   },

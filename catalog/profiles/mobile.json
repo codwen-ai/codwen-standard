@@ -6,10 +6,16 @@
   "surfaces": ["android", "ios", "wear", "google-tv", "tizen-tv"],
   "facets": {
     "platform.mobile": "core",
+    "distribution.stores": "core",
     "ui.ux-contract": "core",
     "a11y.contract": "recommended",
     "ui.responsive": "recommended",
     "feedback.support": "recommended",
+    "app.routes": "recommended",
+    "platform.boundaries": "recommended",
+    "identity.auth": "recommended",
+    "authz.roles": "recommended",
+    "privacy.data": "recommended",
     "analytics.events": "advanced"
   }
 }

@@ -1,0 +1,77 @@
+{
+  "id": "domains.registry",
+  "title": "Domains, hosts and links",
+  "version": "1.0.0",
+  "summary": "Every host the product answers on and why it exists - api, console, marketing, docs, auth, status - with the canonical one, the redirects into it, and the environment each belongs to.",
+  "why": "'api.example.com returns 404' or 'the cookie is on the wrong host' are hour-long bugs caused by nobody writing down which host does what. A short registry ends them.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "service", "site"], "surfaces": ["*"] },
+  "paths": ["codwen.platform.json", "**/*.tf", "**/dns/**", "**/CNAME", "**/*.ts", "docs/**"],
+  "docs": [{ "title": "Domains", "url": "https://standard.codwen.com/facets/domains.registry" }],
+  "agent": {
+    "instruction": "One purpose per host. The canonical host is the only one that serves; the others 301 into it. Never hard-code a host in the app - read it from configuration.",
+    "recipe": "List hosts+purpose+env+canonical under `domains` in codwen.platform.json; keep DNS as code (Terraform/Cloudflare) in the repo; record the base URL per environment."
+  },
+  "checks": [
+    {
+      "id": "domains-declared",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/domains",
+      "exists": true,
+      "message": "no host inventory - which domain does what lives only in DNS",
+      "fix": "list every host and its purpose (api, console, marketing, docs, auth, cdn, status) under `domains`",
+      "level": "core"
+    },
+    {
+      "id": "domain-purpose",
+      "type": "text-match",
+      "globs": ["codwen.platform.json"],
+      "pattern": "\"purpose\"",
+      "mode": "any",
+      "message": "domains are listed without a purpose",
+      "fix": "give each host a `purpose` so 'what is this domain for' has an answer",
+      "level": "recommended"
+    },
+    {
+      "id": "dns-as-code",
+      "type": "file-exists",
+      "anyOf": ["**/*.tf", "**/terraform/**", "**/cloudflare/**", "**/dns/**", "**/dnsconfig*.json", "**/zones.tf"],
+      "message": "DNS is not managed as code",
+      "fix": "keep DNS records in the repo (Terraform or a provider config) so a host change is reviewable and reversible",
+      "level": "recommended"
+    },
+    {
+      "id": "canonical-host",
+      "type": "text-match",
+      "globs": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.astro", "**/*.html"],
+      "pattern": "(canonical|redirectFrom|redirect|301|308|www\\.)",
+      "mode": "any",
+      "message": "no canonical host or redirect rule declared",
+      "fix": "mark one canonical host per purpose and specify the redirects into it (e.g. www -> apex)",
+      "level": "recommended"
+    },
+    {
+      "id": "no-hardcoded-host",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js"],
+      "pattern": "https?://[a-z0-9.-]+\\.(com|ro|dev|io|app|net)\\b",
+      "mode": "none",
+      "message": "a production host appears hard-coded in source",
+      "fix": "read hosts from configuration; keep literals only in the environment/example files",
+      "level": "advanced"
+    },
+    {
+      "id": "email-domain",
+      "type": "text-match",
+      "globs": ["**/*.tf", "docs/**/*.md", "codwen.platform.json"],
+      "pattern": "(MX|SPF|spf1|DKIM|DMARC|_dmarc)",
+      "mode": "any",
+      "message": "no email/DNS authentication records referenced (SPF/DKIM/DMARC)",
+      "fix": "record the mail domain and its SPF/DKIM/DMARC posture, so transactional mail is deliverable",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

@@ -7,7 +7,14 @@
   "severity": "medium",
   "level": "core",
   "appliesTo": { "kinds": ["tool", "library"], "surfaces": ["cli"] },
-  "paths": ["**/package.json", "**/bin/**", "**/src/cli*", "**/cmd/**", "**/Cargo.toml", "**/pyproject.toml"],
+  "paths": [
+    "**/package.json",
+    "**/bin/**",
+    "**/src/cli*",
+    "**/cmd/**",
+    "**/Cargo.toml",
+    "**/pyproject.toml"
+  ],
   "agent": {
     "instruction": "Never prompt unless a TTY is attached and the user asked for interactivity; default to non-interactive so the tool can be scripted.",
     "recipe": "Implement --help/--version. Return non-zero on failure. Support --json for machine output. Never require a TTY."
@@ -16,7 +23,15 @@
     {
       "id": "bin-or-entry",
       "type": "file-exists",
-      "anyOf": ["**/bin/*.mjs", "**/bin/*.js", "**/bin/*", "**/src/cli.*", "**/cmd/**/*.go", "**/src/main.rs", "**/cli.py"],
+      "anyOf": [
+        "**/bin/*.mjs",
+        "**/bin/*.js",
+        "**/bin/*",
+        "**/src/cli.*",
+        "**/cmd/**/*.go",
+        "**/src/main.rs",
+        "**/cli.py"
+      ],
       "message": "no CLI entry point found",
       "fix": "declare the executable entry point (bin/ or the language's equivalent)",
       "level": "core"
@@ -24,7 +39,13 @@
     {
       "id": "help-supported",
       "type": "text-match",
-      "globs": ["**/bin/**", "**/src/cli*", "**/cmd/**", "**/cli.py", "**/src/main.rs"],
+      "globs": [
+        "**/bin/**",
+        "**/src/cli*",
+        "**/cmd/**",
+        "**/cli.py",
+        "**/src/main.rs"
+      ],
       "pattern": "(--help|usage|Usage:|printHelp|clap|commander|argparse|yargs|cac\\()",
       "mode": "any",
       "message": "no --help / usage output",
@@ -34,7 +55,13 @@
     {
       "id": "exit-codes",
       "type": "text-match",
-      "globs": ["**/bin/**", "**/src/cli*", "**/cmd/**", "**/cli.py", "**/src/main.rs"],
+      "globs": [
+        "**/bin/**",
+        "**/src/cli*",
+        "**/cmd/**",
+        "**/cli.py",
+        "**/src/main.rs"
+      ],
       "pattern": "(process\\.exit|exitCode|sys\\.exit|std::process::exit|os\\.Exit)",
       "mode": "any",
       "message": "no explicit exit codes",
@@ -44,7 +71,13 @@
     {
       "id": "machine-output",
       "type": "text-match",
-      "globs": ["**/bin/**", "**/src/cli*", "**/cmd/**", "**/cli.py", "**/src/main.rs"],
+      "globs": [
+        "**/bin/**",
+        "**/src/cli*",
+        "**/cmd/**",
+        "**/cli.py",
+        "**/src/main.rs"
+      ],
       "pattern": "(--json|--format|--output|json:\\s*true|IsTTY)",
       "mode": "any",
       "message": "no machine-readable output mode",

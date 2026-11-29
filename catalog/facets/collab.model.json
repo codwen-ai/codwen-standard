@@ -1,0 +1,62 @@
+{
+  "id": "collab.model",
+  "title": "Collaboration model",
+  "version": "1.0.0",
+  "summary": "How more than one person shares a thing: invitations, membership, who may invite whom, presence, comments, and an activity trail - the parts a single-user app never has to answer.",
+  "why": "Collaboration bugs are permission bugs with a social face: a stale invite, a removed member who still sees data, a shared link that never expires. Naming the model once makes each of those checkable.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": { "kinds": ["product", "app", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
+  "paths": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "codwen.platform.json", "docs/**"],
+  "agent": {
+    "instruction": "Removing a member revokes access everywhere at once - not on their next login. A share link carries an expiry and can be revoked.",
+    "recipe": "Model membership as a row (subject, resource, role, invited_by, accepted_at) and derive every permission from it. Never store a permission on the client."
+  },
+  "checks": [
+    {
+      "id": "invitation-flow",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.py", "**/*.kt"],
+      "pattern": "(invite|invitation|Invite|onboardMember|addMember|acceptInvitation)",
+      "mode": "any",
+      "message": "no invitation or membership flow found",
+      "fix": "add an invitation flow with an expiring, revocable token and an explicit accept step",
+      "level": "recommended"
+    },
+    {
+      "id": "membership-model",
+      "type": "file-exists",
+      "anyOf": ["**/membership*.ts", "**/members*.ts", "**/members/**", "**/organizations/**", "**/workspaces/**", "**/teams/**"],
+      "message": "no membership/workspace model in code",
+      "fix": "model membership explicitly (who belongs to which resource, in which role) and derive permissions from it",
+      "level": "recommended"
+    },
+    {
+      "id": "shared-resource-permissions",
+      "type": "manual-attest",
+      "key": "collab.shared-permissions",
+      "message": "no record of how a shared resource decides who may do what",
+      "fix": "attest the rule (owner/admin/member/viewer on a workspace) and where it is enforced",
+      "level": "advanced"
+    },
+    {
+      "id": "activity-trail",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(activity|audit_log|auditLog|events\\b.*actor|changelog.*member|feed)",
+      "mode": "any",
+      "message": "no activity or audit trail for shared changes",
+      "fix": "record who changed what in a shared space (an append-only activity/audit log) and show it in the product",
+      "level": "advanced"
+    },
+    {
+      "id": "presence-or-realtime",
+      "type": "manual-attest",
+      "key": "collab.presence",
+      "message": "no record of whether the product has live presence or concurrent editing",
+      "fix": "attest whether realtime collaboration exists, and if it does, how conflicts are resolved",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

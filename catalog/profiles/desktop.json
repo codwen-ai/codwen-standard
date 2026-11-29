@@ -7,6 +7,10 @@
   "facets": {
     "platform.desktop": "core",
     "ui.ux-contract": "core",
+    "distribution.stores": "recommended",
+    "app.routes": "recommended",
+    "platform.boundaries": "recommended",
+    "identity.auth": "recommended",
     "a11y.contract": "recommended",
     "ui.responsive": "recommended",
     "feedback.support": "recommended"

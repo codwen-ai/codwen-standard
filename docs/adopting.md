@@ -83,7 +83,7 @@ when it does apply but you are not ready yet.
 ## Why a big repository legitimately shows many findings on day one
 
 The checks are per capability, not per file, so the count grows with the number of capabilities the
-project *could* have, not with its size - and a big, old repository has more implicit capabilities that
+project _could_ have, not with its size - and a big, old repository has more implicit capabilities that
 were never written down. A large repository is also more likely to hit the scan caps on `text-match`
 checks, which the engine reports as `info` ("inconclusive") rather than a false pass; re-run with
 `--deep` (see `perf.md`) to make those conclusive. The honest reading of a big first report is "here is

@@ -6,9 +6,30 @@
   "why": "The failure users actually report is not a wrong colour — it is a spinner that never resolves, a button a remote cannot reach, or a dialog that traps focus. These are cheap to build in and expensive to retrofit.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
-  "paths": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
-  "docs": [{ "title": "UI/UX behaviour checklist", "path": "skill:ui-ux-behaviour" }],
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "wear",
+      "google-tv",
+      "tizen-tv",
+      "extension"
+    ]
+  },
+  "paths": [
+    "**/*.tsx",
+    "**/*.jsx",
+    "**/*.vue",
+    "**/*.svelte",
+    "**/*.kt",
+    "**/*.swift"
+  ],
+  "docs": [
+    { "title": "UI/UX behaviour checklist", "path": "skill:ui-ux-behaviour" }
+  ],
   "agent": {
     "skill": "ui-ux-behaviour",
     "instruction": "A new screen is not done until it has loading, empty, error and partial states, is reachable by keyboard/D-pad, and survives a reduced-motion preference.",
@@ -18,7 +39,14 @@
     {
       "id": "async-states",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(emptyState|EmptyState|isLoading|loading\\b.*error|errorState|noResults|NoResults|Placeholder)",
       "mode": "any",
       "message": "no evidence of empty / loading / error states in the UI code",
@@ -28,7 +56,14 @@
     {
       "id": "focus-visible",
       "type": "text-match",
-      "globs": ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte"],
+      "globs": [
+        "**/*.css",
+        "**/*.scss",
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte"
+      ],
       "pattern": "focus-visible|:focus|focusVisible",
       "mode": "any",
       "message": "no focus styling — keyboard users cannot see where they are",
@@ -48,7 +83,14 @@
     {
       "id": "safe-area",
       "type": "text-match",
-      "globs": ["**/*.css", "**/*.scss", "**/*.tsx", "**/*.jsx", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.css",
+        "**/*.scss",
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(safe-area-inset|SafeArea|windowInsets|contentPadding|padding-values)",
       "mode": "any",
       "message": "no safe-area handling — content will sit under notches, gesture bars and TV overscan",
@@ -68,7 +110,14 @@
     {
       "id": "destructive-consent",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(AlertDialog|ConfirmDialog|confirm\\(|showDialog|Alert\\.Builder|confirmation)",
       "mode": "any",
       "message": "no confirmation step for destructive actions",

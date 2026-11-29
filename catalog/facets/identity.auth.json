@@ -1,0 +1,89 @@
+{
+  "id": "identity.auth",
+  "title": "Authentication methods and providers",
+  "version": "1.0.0",
+  "summary": "How a person signs in and stays signed in: the supported methods, the identity providers, multi-factor, session lifetime and rotation, and account recovery - all declared, not discovered by reading middleware.",
+  "why": "Sign-in is the one flow every user walks and the one an attacker probes first. A declared policy makes accidental regressions (a session that never expires, a provider added without consent) visible in review.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "service"], "surfaces": ["web", "desktop", "android", "ios"] },
+  "paths": ["codwen.platform.json", "**/*.ts", "**/*.tsx", "**/*.py", "**/*.kt", "**/*.swift"],
+  "docs": [{ "title": "Authentication", "url": "https://standard.codwen.com/facets/identity.auth" }],
+  "agent": {
+    "instruction": "Add a sign-in method in the allow-list and the session policy together. Prefer passkeys; never store a password you can hash with argon2/bcrypt instead.",
+    "recipe": "Declare methods+providers+MFA+session in codwen.platform.json; implement with an OIDC provider or a maintained library; store sessions in httpOnly cookies with rotation."
+  },
+  "checks": [
+    {
+      "id": "methods-declared",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/identity/methods",
+      "exists": true,
+      "message": "the sign-in methods are not declared",
+      "fix": "list the authentication methods (password, passkey, oidc, magic-link, saml, apikey...) under identity.methods",
+      "level": "core"
+    },
+    {
+      "id": "auth-implemented",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.py", "**/*.kt", "**/*.swift"],
+      "pattern": "(better-auth|next-auth|auth\\.js|AuthProvider|oidc-provider|passport|supabase\\.auth|clerk|keycloak|lucia|firebase auth|supabaseAuth)",
+      "mode": "any",
+      "message": "no authentication library or provider found in the code",
+      "fix": "use a maintained auth library (better-auth, Auth.js, oidc-provider, Keycloak) rather than hand-rolled session code",
+      "level": "recommended"
+    },
+    {
+      "id": "mfa-declared",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/identity/mfa",
+      "exists": true,
+      "message": "multi-factor support is not declared",
+      "fix": "declare identity.mfa (totp, webauthn, recovery-codes) - at minimum for privileged roles",
+      "level": "recommended"
+    },
+    {
+      "id": "session-policy",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/identity/session",
+      "exists": true,
+      "message": "no session strategy declared",
+      "fix": "state identity.session (e.g. httpOnly-cookie, jwt+refresh with rotation) and how it expires",
+      "level": "recommended"
+    },
+    {
+      "id": "session-mechanics",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(httpOnly|SameSite|rotate|refresh_token|refreshToken|maxAge|session.*expir)",
+      "mode": "any",
+      "message": "session cookie flags or rotation not visible",
+      "fix": "set httpOnly + SameSite + Secure, bound the lifetime, and rotate refresh tokens on use",
+      "level": "recommended"
+    },
+    {
+      "id": "account-recovery",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/identity/recovery",
+      "exists": true,
+      "message": "no account recovery path declared",
+      "fix": "state identity.recovery (verified email, recovery codes) and make it non-enumerable (never confirm whether an account exists)",
+      "level": "advanced"
+    },
+    {
+      "id": "passkey-or-sso",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.kt", "**/*.swift"],
+      "pattern": "(passkey|webauthn|WebAuthn|PublicKeyCredential|passkeys)",
+      "mode": "any",
+      "message": "no passkey / WebAuthn support",
+      "fix": "offer passkeys as a phishing-resistant option (built into better-auth and most IdPs)",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

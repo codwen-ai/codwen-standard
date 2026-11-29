@@ -1,0 +1,88 @@
+{
+  "id": "tenancy.model",
+  "title": "Tenancy and isolation",
+  "version": "1.0.0",
+  "summary": "Whether the product is single-tenant or multi-tenant, how one tenant's data is kept away from another's, and the test that proves the boundary holds.",
+  "why": "A cross-tenant leak is the failure that ends a B2B product. Isolation that lives only in developer discipline (a WHERE clause someone may forget) is not isolation; the model and its enforcement must be named and tested.",
+  "severity": "critical",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "service", "app"], "surfaces": ["service", "web"] },
+  "paths": ["codwen.platform.json", "**/*.ts", "**/*.sql", "**/schema/**", "**/migrations/**"],
+  "docs": [
+    { "title": "Multi-tenant data isolation", "url": "https://standard.codwen.com/facets/tenancy.model" },
+    { "title": "PostgreSQL row-level security", "url": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html" }
+  ],
+  "agent": {
+    "instruction": "Every tenant-scoped query goes through the org-scoped helper; never a bare table read. If you add a table that holds tenant data, it gets the isolation column and the policy in the same change.",
+    "recipe": "Pick a model (shared-schema + RLS is the usual start), name the isolation key, enforce it in one query helper or in RLS, and add a leak test."
+  },
+  "checks": [
+    {
+      "id": "tenancy-declared",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/tenancy/model",
+      "exists": true,
+      "message": "the tenancy model is not declared",
+      "fix": "state tenancy.model (single-tenant, shared-schema, schema-per-tenant, database-per-tenant, hybrid) in codwen.platform.json",
+      "level": "core"
+    },
+    {
+      "id": "isolation-key",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/tenancy/isolateBy",
+      "exists": true,
+      "message": "the tenant isolation key is not named",
+      "fix": "name the column/key that scopes every row (e.g. organization_id) under tenancy.isolateBy",
+      "level": "recommended"
+    },
+    {
+      "id": "isolation-enforced",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/tenancy/enforcedBy",
+      "exists": true,
+      "message": "how isolation is enforced is not declared",
+      "fix": "list the enforcement points (app-query-helper, db-rls, schema, middleware) under tenancy.enforcedBy",
+      "level": "recommended"
+    },
+    {
+      "id": "scoping-in-code",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.py", "**/*.sql"],
+      "pattern": "(organizationId|organization_id|orgId|org_id|tenantId|tenant_id|workspaceId|workspace_id|accountId)",
+      "mode": "any",
+      "message": "no tenant scoping visible in the data layer",
+      "fix": "scope every tenant query by the isolation key, ideally through one helper (and RLS at the database)",
+      "level": "core"
+    },
+    {
+      "id": "leak-test",
+      "type": "file-exists",
+      "anyOf": ["**/*tenant*.test.*", "**/*isolation*.test.*", "**/*cross-tenant*.*", "**/tests/**/tenancy*", "**/*multi-tenant*.test.*"],
+      "message": "no test proving one tenant cannot read another's data",
+      "fix": "add a cross-tenant leak test: authenticate as tenant A, request tenant B's id, assert 404/403",
+      "level": "recommended"
+    },
+    {
+      "id": "rls-policy",
+      "type": "text-match",
+      "globs": ["**/*.sql", "**/migrations/**"],
+      "pattern": "(ENABLE ROW LEVEL SECURITY|CREATE POLICY|rls|SET LOCAL app\\.)",
+      "mode": "any",
+      "message": "no row-level security policy (if the model relies on the database)",
+      "fix": "add RLS policies keyed on the tenant for shared-schema tenancy, or record why enforcement is application-only",
+      "level": "advanced"
+    },
+    {
+      "id": "per-tenant-config",
+      "type": "manual-attest",
+      "key": "tenancy.per-tenant-config",
+      "message": "no record of whether tenants can be configured differently",
+      "fix": "attest whether any per-tenant settings, limits or theming exist and where they live",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": []
+}

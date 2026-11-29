@@ -6,7 +6,10 @@
   "why": "Without a correlation id and structured logs, a production problem becomes a treasure hunt where the only source of information is the user. This is the facet that removes 'please send us more details'.",
   "severity": "high",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "service", "app", "site"], "surfaces": ["service", "web", "desktop", "android", "ios"] },
+  "appliesTo": {
+    "kinds": ["product", "service", "app", "site"],
+    "surfaces": ["service", "web", "desktop", "android", "ios"]
+  },
   "agent": {
     "instruction": "Log structured fields, never free-text interpolation. Attach the correlation id at the edge and thread it through every call.",
     "recipe": "Sentry (with dataCollection set explicitly), pino for JSON logs, a request id middleware that reads or mints X-Request-Id."
@@ -16,7 +19,15 @@
       "id": "structured-logging",
       "type": "dep-present",
       "manifest": "package.json",
-      "deps": ["pino", "winston", "bunyan", "signale", "@sentry/node", "loguru", "structlog"],
+      "deps": [
+        "pino",
+        "winston",
+        "bunyan",
+        "signale",
+        "@sentry/node",
+        "loguru",
+        "structlog"
+      ],
       "message": "no structured logger among the dependencies",
       "fix": "add a JSON logger (pino, winston, structlog, loguru) and log fields, not sentences",
       "level": "recommended"
@@ -50,7 +61,14 @@
     {
       "id": "correlation-id",
       "type": "text-match",
-      "globs": ["**/*.ts", "**/*.mjs", "**/*.js", "**/*.py", "**/*.go", "**/*.rs"],
+      "globs": [
+        "**/*.ts",
+        "**/*.mjs",
+        "**/*.js",
+        "**/*.py",
+        "**/*.go",
+        "**/*.rs"
+      ],
       "pattern": "(correlationId|correlation_id|requestId|request_id|traceId|trace_id|X-Request-Id)",
       "mode": "any",
       "message": "no request correlation identifier",
@@ -61,7 +79,11 @@
       "id": "tracing",
       "type": "dep-present",
       "manifest": "package.json",
-      "deps": ["@opentelemetry/api", "@opentelemetry/sdk-node", "@sentry/opentelemetry"],
+      "deps": [
+        "@opentelemetry/api",
+        "@opentelemetry/sdk-node",
+        "@sentry/opentelemetry"
+      ],
       "message": "no distributed tracing",
       "fix": "add OpenTelemetry (or Sentry traces) once there is more than one hop to blame",
       "level": "advanced"

@@ -82,6 +82,7 @@ export function applyScaffold({ root, catalog, project, report, facets = [], dry
   const base = resolve(root);
   const created = [];
   const skipped = [];
+  const planned = new Set();
   const vars = {
     'project.slug': project?.slug ?? 'project',
     profile: project?.profiles?.[0] ?? 'core',
@@ -106,6 +107,12 @@ export function applyScaffold({ root, catalog, project, report, facets = [], dry
         skipped.push(`${rel} (refused: destination escapes the repository root)`);
         continue;
       }
+      // Two facets may legitimately want the same file (a LICENSE, a docs index). Plan it once:
+      // the first facet to claim it wins and the rest are reported, so the list has no duplicates.
+      if (planned.has(dest)) {
+        skipped.push(`${rel} (already planned by another facet)`);
+        continue;
+      }
 
       const templatePath = join(TEMPLATES_DIR, entry.template);
       if (!existsSync(templatePath)) {
@@ -113,6 +120,7 @@ export function applyScaffold({ root, catalog, project, report, facets = [], dry
         continue;
       }
       const content = expand(readFileSync(templatePath, 'utf8'), vars);
+      planned.add(dest);
 
       if (basename(entry.template) === APPEND_TEMPLATE) {
         applyAppend({ dest, rel: repoPath(base, dest), content, dryRun, created, skipped });

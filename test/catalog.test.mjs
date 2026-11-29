@@ -4,7 +4,7 @@
 // copying the real catalog into a temp directory and mutating exactly one file there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadCatalog, validateCatalog, resolveProfile, CATALOG_DIR } from '../src/catalog.mjs';
@@ -33,11 +33,16 @@ function mutateJson(file, fn) {
 }
 const DOTTED = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
 
-test('loadCatalog: 27 unique dotted facets and 8 profiles', () => {
-  // Mutation: dropping a facet/profile file, or relaxing the id shape, fails here.
+test('loadCatalog: every facet file on disk is loaded, all unique and dotted', () => {
+  // The count is derived from the catalog directory, not hard-coded, so adding a facet never breaks
+  // the suite. Mutation: silently dropping a facet in loadCatalog makes the loaded count smaller
+  // than the file count and fails here; a relaxed id shape fails on the DOTTED check.
   const catalog = loadCatalog();
-  assert.equal(catalog.facets.length, 27);
-  assert.equal(Object.keys(catalog.profiles).length, 8);
+  const facetFiles = readdirSync(join(CATALOG_DIR, 'facets')).filter((f) => f.endsWith('.json'));
+  const profileFiles = readdirSync(join(CATALOG_DIR, 'profiles')).filter((f) => f.endsWith('.json'));
+  assert.equal(catalog.facets.length, facetFiles.length);
+  assert.equal(Object.keys(catalog.profiles).length, profileFiles.length);
+  assert.ok(catalog.facets.length >= 40, 'the shipped catalog is expected to carry the full facet set');
 
   const ids = catalog.facets.map((f) => f.id);
   for (const id of ids) assert.ok(DOTTED.test(id), `facet id not dotted lowercase: ${id}`);

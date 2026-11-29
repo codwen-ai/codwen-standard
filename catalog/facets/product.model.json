@@ -1,0 +1,44 @@
+{
+  "id": "product.model",
+  "title": "Product model (structured facts)",
+  "version": "1.0.0",
+  "summary": "The product's shape as one machine-checkable document: what is public, who the users are, which roles exist, how tenants are isolated, which hosts and stores it uses, and how routes are organised.",
+  "why": "Every one of those questions is answered somewhere today - a wiki page, a chat, a migration - and the answer differs by who you ask. A committed document makes them facts an agent can read and a reviewer can diff.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": { "kinds": ["product", "app", "service", "site", "tool"], "surfaces": ["*"] },
+  "docs": [{ "title": "Product model", "url": "https://standard.codwen.com/facets/product.model" }],
+  "agent": {
+    "instruction": "Declare the product surface once in codwen.platform.json. Never guess: if a section does not apply to this project, remove it and the owning facet reports it as disabled, not as absent.",
+    "recipe": "Start from templates/codwen.platform.json, keep only the sections this project has, and fill each from the code (routes from the router, roles from the middleware, hosts from DNS)."
+  },
+  "checks": [
+    {
+      "id": "platform-document",
+      "type": "file-exists",
+      "anyOf": ["codwen.platform.json"],
+      "message": "no codwen.platform.json - the product shape exists only in prose",
+      "fix": "add codwen.platform.json at the root (start from `codwen apply --facet product.model`) declaring the surface, identity, roles, tenancy, domains and stores this project has",
+      "level": "core"
+    },
+    {
+      "id": "platform-versioned",
+      "type": "json-pointer",
+      "file": "codwen.platform.json",
+      "pointer": "/surface",
+      "exists": true,
+      "message": "codwen.platform.json declares no `surface` (public / private / individual / shared classification)",
+      "fix": "list what is public, private, individual and shared, and the data classes in play",
+      "level": "recommended"
+    },
+    {
+      "id": "platform-reviewed",
+      "type": "manual-attest",
+      "key": "product.model-reviewed",
+      "message": "no record that the product model was reviewed against the running product",
+      "fix": "attest the date and who verified the document matches what the app actually does",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [{ "id": "platform-document", "template": "codwen.platform.json", "to": "codwen.platform.json" }]
+}

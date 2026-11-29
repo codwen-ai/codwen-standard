@@ -6,10 +6,11 @@ package: a data catalog plus the code that executes it. Read this before changin
 ## Verify in one command
 
 ```
-node bin/codwen.mjs validate && node --test test/
+node bin/codwen.mjs validate && node --test
 ```
 
-`validate` checks the catalog and the project document; `node --test test/` runs the test suite.
+`validate` checks the catalog and the project document; `node --test` runs the test suite (a bare
+`node --test test/` does not expand a directory on Node 26 - use auto-discovery).
 Run both before you call a change done, and show the output.
 
 ## Layout
@@ -34,7 +35,7 @@ Run both before you call a change done, and show the output.
 ## The rules
 
 - **A new capability is a new JSON file under `catalog/facets/`, never a change to the runner.** The
-  catalog is data; the runner only knows how to execute the check *types*. Adding a facet must not
+  catalog is data; the runner only knows how to execute the check _types_. Adding a facet must not
   require touching `src/`. If you think you need new code, you almost always want an existing check
   type instead. The facet id is dotted lowercase (`category.name`); the category is the prefix.
 - **A check must not claim a fact it did not verify.** If a scan is capped or inconclusive, report it

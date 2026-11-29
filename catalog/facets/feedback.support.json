@@ -6,8 +6,27 @@
   "why": "The cheapest bug report is the one the user can send without leaving the app. Without a channel, problems are discovered by churn instead of by a message.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv", "extension"] },
-  "paths": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "wear",
+      "google-tv",
+      "tizen-tv",
+      "extension"
+    ]
+  },
+  "paths": [
+    "**/*.tsx",
+    "**/*.jsx",
+    "**/*.vue",
+    "**/*.svelte",
+    "**/*.kt",
+    "**/*.swift"
+  ],
   "agent": {
     "instruction": "Feedback must be reachable from every screen (a persistent affordance), and it must carry the diagnostic context automatically — never ask the user to reproduce it for you.",
     "recipe": "A feedback entry point in the shell that attaches app version, platform, locale, correlation id and the last N log lines."
@@ -16,7 +35,14 @@
     {
       "id": "feedback-entry",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(feedback|Feedback|SendFeedback|reportIssue|Report a problem|Trimite feedback)",
       "mode": "any",
       "message": "no feedback entry point in the product",
@@ -26,7 +52,15 @@
     {
       "id": "help-or-docs-link",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift", "**/*.html"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.kt",
+        "**/*.swift",
+        "**/*.html"
+      ],
       "pattern": "(help|Help|/docs|documentation|support|Support|Ajutor)",
       "mode": "any",
       "message": "no help or documentation link in the product",
@@ -36,7 +70,14 @@
     {
       "id": "error-state-has-action",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.kt", "**/*.swift"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.kt",
+        "**/*.swift"
+      ],
       "pattern": "(Try again|Retry|Reincearca|Reîncearcă|Contact support|Report)",
       "mode": "any",
       "message": "error states offer no next action",
@@ -46,7 +87,13 @@
     {
       "id": "status-or-changelog-page",
       "type": "file-exists",
-      "anyOf": ["app/status/**", "app/changelog/**", "apps/**/status/**", "**/whats-new/**", "CHANGELOG.md"],
+      "anyOf": [
+        "app/status/**",
+        "app/changelog/**",
+        "apps/**/status/**",
+        "**/whats-new/**",
+        "CHANGELOG.md"
+      ],
       "message": "no status or what's-new surface",
       "fix": "publish a status page and a what's-new inside the product so changes are visible where they land",
       "level": "advanced"

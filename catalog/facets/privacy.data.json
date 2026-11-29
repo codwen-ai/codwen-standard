@@ -1,0 +1,89 @@
+{
+  "id": "privacy.data",
+  "title": "Data collection, retention and rights",
+  "version": "1.0.0",
+  "summary": "What personal data is collected and why, how long it is kept, where it goes, and how a person can get it, correct it or delete it - the GDPR article 30 record plus the machinery behind the rights.",
+  "why": "You cannot answer 'what do you collect?' without a data map, and you cannot honour a deletion request without knowing every store. Both are legal obligations and both are cheap once written down.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": { "kinds": ["product", "app", "service", "site"], "surfaces": ["*"] },
+  "paths": ["docs/**", "**/*.ts", "**/*.py", "codwen.platform.json", "**/privacy*"],
+  "docs": [
+    { "title": "Records of processing (GDPR art. 30)", "url": "https://gdpr-info.eu/art-30-gdpr/" },
+    { "title": "Data subject rights", "url": "https://standard.codwen.com/facets/privacy.data" }
+  ],
+  "agent": {
+    "instruction": "Collect nothing you cannot justify, name and delete. Every new field that identifies a person updates the data map and the retention schedule in the same change.",
+    "recipe": "docs/legal/data-map.md (what, why, lawful basis, where stored, retention), docs/legal/retention.md, and code paths for export, delete and consent."
+  },
+  "checks": [
+    {
+      "id": "data-map",
+      "type": "file-exists",
+      "anyOf": ["docs/**/data-map*.md", "docs/**/ropa*.md", "docs/**/processing-records*.md", "docs/**/records-of-processing*.md", "docs/legal/**/*.md"],
+      "message": "no record of what personal data is processed",
+      "fix": "add a data map / records-of-processing document: each data category, its purpose, lawful basis, storage and recipients",
+      "level": "core"
+    },
+    {
+      "id": "retention-schedule",
+      "type": "file-exists",
+      "anyOf": ["docs/**/retention*.md", "docs/**/retention*.json", "docs/legal/**/retention*"],
+      "message": "no retention schedule - data is kept for an undefined time",
+      "fix": "state a retention period and deletion action for every category of personal data",
+      "level": "recommended"
+    },
+    {
+      "id": "dsr-export",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.kt"],
+      "pattern": "(exportData|dataExport|downloadMyData|gdpr.*export|portability|subjectAccess)",
+      "mode": "any",
+      "message": "no data export path for a user",
+      "fix": "implement data portability: a way for a person to download the data they provided",
+      "level": "recommended"
+    },
+    {
+      "id": "dsr-delete",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.kt"],
+      "pattern": "(deleteAccount|deleteUser|eraseUser|gdpr.*delete|rightToErasure|forget)",
+      "mode": "any",
+      "message": "no account deletion path (both major app stores require one when accounts exist)",
+      "fix": "implement account and data deletion (or an anonymisation path for records that must be kept)",
+      "level": "core"
+    },
+    {
+      "id": "consent-records",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
+      "pattern": "(consent|Consent|acceptedTerms|grantedAt|policyVersion)",
+      "mode": "any",
+      "message": "no record that consent was given, or which policy version it covered",
+      "fix": "store the consent decision with a timestamp and the policy version accepted",
+      "level": "recommended"
+    },
+    {
+      "id": "subprocessors",
+      "type": "file-exists",
+      "anyOf": ["docs/**/subprocessors*.md", "docs/legal/**/subprocessors*", "**/DPA*.md"],
+      "message": "no list of third parties that process personal data",
+      "fix": "list every processor (hosting, email, analytics, payments) with what it receives and where it is",
+      "level": "advanced"
+    },
+    {
+      "id": "no-pii-in-logs",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.go", "**/*.kt"],
+      "pattern": "(console\\.(log|error)\\([^)]*(email|password|token|iban|cardNumber)|logger\\.\\w+\\([^)]*password)",
+      "mode": "none",
+      "message": "personal data looks like it is written to the logs",
+      "fix": "never log personal data; log an opaque id and join server-side if you need the link",
+      "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    { "id": "data-map", "template": "docs/legal/data-map.md", "to": "docs/legal/data-map.md" },
+    { "id": "retention-schedule", "template": "docs/legal/retention.md", "to": "docs/legal/retention.md" }
+  ]
+}

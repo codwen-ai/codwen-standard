@@ -7,8 +7,20 @@
   "severity": "medium",
   "level": "recommended",
   "appliesTo": { "kinds": ["product", "site", "app"], "surfaces": ["web"] },
-  "paths": ["**/*.tsx", "**/*.astro", "**/*.html", "**/sitemap*", "**/robots*", "**/metadata*"],
-  "docs": [{ "title": "Google Search Central", "url": "https://developers.google.com/search" }],
+  "paths": [
+    "**/*.tsx",
+    "**/*.astro",
+    "**/*.html",
+    "**/sitemap*",
+    "**/robots*",
+    "**/metadata*"
+  ],
+  "docs": [
+    {
+      "title": "Google Search Central",
+      "url": "https://developers.google.com/search"
+    }
+  ],
   "agent": {
     "instruction": "Metadata is per page, not per app. Never ship the same <title> on every route.",
     "recipe": "generateMetadata per route (or an SEO component), one canonical per page, sitemap.xml generated from the route tree, robots.txt that allows the public surface, JSON-LD for the page type."
@@ -17,7 +29,12 @@
     {
       "id": "per-page-metadata",
       "type": "text-match",
-      "globs": ["**/app/**/page.tsx", "**/pages/**/*.tsx", "**/*.astro", "**/routes/**/*.tsx"],
+      "globs": [
+        "**/app/**/page.tsx",
+        "**/pages/**/*.tsx",
+        "**/*.astro",
+        "**/routes/**/*.tsx"
+      ],
       "pattern": "(generateMetadata|metadata\\s*[:=]|useSeoMeta|<title)",
       "mode": "any",
       "message": "pages do not declare their own metadata",
@@ -27,7 +44,14 @@
     {
       "id": "sitemap",
       "type": "file-exists",
-      "anyOf": ["**/sitemap.ts", "**/sitemap.xml", "**/sitemap.xml.ts", "**/sitemap/index.ts", "**/sitemap-*.xml", "**/routes/sitemap*"],
+      "anyOf": [
+        "**/sitemap.ts",
+        "**/sitemap.xml",
+        "**/sitemap.xml.ts",
+        "**/sitemap/index.ts",
+        "**/sitemap-*.xml",
+        "**/routes/sitemap*"
+      ],
       "message": "no sitemap — crawlers discover pages by luck",
       "fix": "generate sitemap.xml from the public route tree and reference it in robots.txt",
       "level": "recommended"
@@ -63,7 +87,13 @@
     {
       "id": "locale-alternates",
       "type": "text-match",
-      "globs": ["**/*.tsx", "**/*.astro", "**/*.html", "**/i18n*", "**/routing*"],
+      "globs": [
+        "**/*.tsx",
+        "**/*.astro",
+        "**/*.html",
+        "**/i18n*",
+        "**/routing*"
+      ],
       "pattern": "(hreflang|alternates\\.languages|localePrefix|defaultLocale)",
       "mode": "any",
       "message": "multi-locale surface without hreflang alternates",

@@ -6,6 +6,7 @@
   "surfaces": ["library"],
   "facets": {
     "library.packaging": "core",
+    "distribution.stores": "recommended",
     "docs.truth": "core"
   }
 }

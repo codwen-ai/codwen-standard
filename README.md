@@ -2,8 +2,8 @@
 
 The Codwen Standard answers one question for any repository - "what is this project missing?" -
 in milliseconds, from data, without running the project's build and without blocking anything.
-It is a catalog of *facets* (capability areas such as `repo.hygiene`, `observability.health` and
-`test.strategy`), a set of *profiles* that choose the facets a project should have, and an optional
+It is a catalog of _facets_ (capability areas such as `repo.hygiene`, `observability.health` and
+`test.strategy`), a set of _profiles_ that choose the facets a project should have, and an optional
 per-project document (`codwen.standard.json`). The runner walks the repository once and reports every
 missing capability as an advisory finding. Nothing fails a build unless the project itself escalates a
 facet to `error` (or opts in to `--strict`), so adopting the standard is always safe.
@@ -31,7 +31,7 @@ Add `--strict` only in CI, when you want those warnings to fail a build.
 Example (abridged) against a small library:
 
 ```text
-Codwen Standard v1.0.0 - media-tools
+Codwen Standard v1.1.0 - media-tools
 kind=library profiles=[core, library] surfaces=[library] 11ms
 
 Missing (1 facet)
@@ -60,11 +60,15 @@ each check shows the one action that makes it pass. A run that reports only `war
 ## Concepts
 
 - **Facet.** One capability area, a single JSON file under `catalog/facets/`, identified by a dotted
-  lowercase id such as `observability.health`. A facet contains one or more *checks*.
+  lowercase id such as `observability.health`. A facet contains one or more _checks_.
 - **Profile.** A named set of facets, each at a level. Profiles `extend` other profiles, and `core`
   is implied for every project. Named in `catalog/profiles/`.
 - **Manifest.** The per-project document `codwen.standard.json`. It is optional: without it the runner
   derives a profile from `codwen.project.json` and reports everything as `warn`.
+- **Platform document.** `codwen.platform.json` is the second optional document: the product's shape as
+  structured facts (what is public/private/individual, identity methods, roles, tenancy, domains,
+  stores, routes). Several facets read it, so one file answers "who can see this screen", "which host
+  serves the API" and "where is this published". Shape: `catalog/schema/platform.schema.json`.
 - **Check type.** The declarative question a check asks (`file-exists`, `text-match`, `manual-attest`,
   ...). The runner implements the types; a facet never adds code.
 - **Enforcement ladder.** `off` / `warn` / `new` / `error`. `warn` is the default and never changes
@@ -82,87 +86,95 @@ There are 8 profiles. `core` is added to every project; the rest come from the p
 (`codwen.project.json` `kind`) or from `codwen.standard.json`. The "implied by kind" column is what
 the runner derives when nothing is declared.
 
-| profile | title | implied by kind | adds facets (level) |
-|---|---|---|---|
-| `core` | Core (every project) | every project | `repo.hygiene` (core), `agent.knowledge` (core), `docs.truth` (core), `test.strategy` (core), `security.baseline` (core), `release.ripple` (core), `config.env` (recommended), `observability.health` (recommended), `observability.telemetry` (recommended), `legal.baseline` (advanced) |
-| `web` | Web surface | `site`, `product`, `app` | `web.app-shell` (core), `ui.ux-contract` (core), `a11y.contract` (core), `ui.responsive` (recommended), `feedback.support` (recommended), `seo.technical` (recommended), `analytics.events` (recommended), `perf.budgets` (recommended), `seo.aeo` (advanced) |
-| `service` | Backend service | `service`, `product` | `api.contract` (core), `observability.health` (core), `data.migrations` (recommended), `jobs.scheduling` (recommended) |
-| `desktop` | Desktop surface | `app` | `platform.desktop` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended) |
-| `mobile` | Mobile surface | `app` | `platform.mobile` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended), `analytics.events` (advanced) |
-| `library` | Published library | `library` | `library.packaging` (core), `docs.truth` (core) |
-| `cli` | Command-line tool | `tool` | `cli.contract` (core) |
-| `lab` | Research lab | `research` | `research.hygiene` (core), `test.strategy` (recommended) |
+| profile   | title                | implied by kind          | adds facets (level)                                                                                                                                                                                                                                                                       |
+| --------- | -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core`    | Core (every project) | every project            | `repo.hygiene` (core), `agent.knowledge` (core), `docs.truth` (core), `docs.freshness` (core), `product.model` (core), `test.strategy` (core), `security.baseline` (core), `release.ripple` (core), `config.env` (recommended), `observability.health` (recommended), `observability.telemetry` (recommended), `legal.licensing` (recommended), `legal.baseline` (advanced) |
+| `web`     | Web surface          | `site`, `product`, `app` | `web.app-shell` (core), `app.routes` (core), `ui.ux-contract` (core), `a11y.contract` (core), `ui.responsive` (recommended), `feedback.support` (recommended), `seo.technical` (recommended), `analytics.events` (recommended), `perf.budgets` (recommended), `product.visibility` (recommended), `product.workflows` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `domains.registry` (recommended), `collab.model` (advanced), `seo.aeo` (advanced) |
+| `service` | Backend service      | `service`, `product`     | `api.contract` (core), `observability.health` (core), `data.migrations` (recommended), `jobs.scheduling` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `tenancy.model` (recommended), `privacy.data` (recommended), `product.visibility` (recommended), `domains.registry` (recommended) |
+| `desktop` | Desktop surface      | `app`                    | `platform.desktop` (core), `ui.ux-contract` (core), `distribution.stores` (recommended), `app.routes` (recommended), `platform.boundaries` (recommended), `identity.auth` (recommended), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended) |
+| `mobile`  | Mobile surface       | `app`                    | `platform.mobile` (core), `distribution.stores` (core), `ui.ux-contract` (core), `a11y.contract` (recommended), `ui.responsive` (recommended), `feedback.support` (recommended), `app.routes` (recommended), `platform.boundaries` (recommended), `identity.auth` (recommended), `authz.roles` (recommended), `privacy.data` (recommended), `analytics.events` (advanced) |
+| `library` | Published library    | `library`                | `library.packaging` (core), `docs.truth` (core), `distribution.stores` (recommended)                                                                                                                                                                                                      |
+| `cli`     | Command-line tool    | `tool`                   | `cli.contract` (core), `distribution.stores` (advanced)                                                                                                                                                                                                                                   |
+| `lab`     | Research lab         | `research`               | `research.hygiene` (core), `test.strategy` (recommended)                                                                                                                                                                                                                                  |
 
-## The 27 facets, by category
+## The 41 facets, by category
 
 The id prefix is the category. Run `codwen facets` for the live list, or `codwen explain <id>` for one
 facet in full.
 
-| category | facets |
-|---|---|
-| `a11y` | `a11y.contract` |
-| `agent` | `agent.knowledge` |
-| `analytics` | `analytics.events` |
-| `api` | `api.contract` |
-| `cli` | `cli.contract` |
-| `config` | `config.env` |
-| `data` | `data.migrations` |
-| `docs` | `docs.truth` |
-| `feedback` | `feedback.support` |
-| `jobs` | `jobs.scheduling` |
-| `legal` | `legal.baseline` |
-| `library` | `library.packaging` |
-| `observability` | `observability.health`, `observability.telemetry` |
-| `perf` | `perf.budgets` |
-| `platform` | `platform.desktop`, `platform.mobile` |
-| `release` | `release.ripple` |
-| `repo` | `repo.hygiene` |
-| `research` | `research.hygiene` |
-| `security` | `security.baseline` |
-| `seo` | `seo.aeo`, `seo.technical` |
-| `test` | `test.strategy` |
-| `ui` | `ui.responsive`, `ui.ux-contract` |
-| `web` | `web.app-shell` |
+| category        | facets                                            |
+| --------------- | ------------------------------------------------- |
+| `a11y`         | `a11y.contract`                                          |
+| `agent`        | `agent.knowledge`                                        |
+| `analytics`    | `analytics.events`                                       |
+| `api`          | `api.contract`                                           |
+| `app`          | `app.routes`                                             |
+| `authz`        | `authz.roles`                                            |
+| `cli`          | `cli.contract`                                           |
+| `collab`       | `collab.model`                                           |
+| `config`       | `config.env`                                             |
+| `data`         | `data.migrations`                                        |
+| `distribution` | `distribution.stores`                                    |
+| `docs`         | `docs.freshness`, `docs.truth`                           |
+| `domains`      | `domains.registry`                                       |
+| `feedback`     | `feedback.support`                                       |
+| `identity`     | `identity.auth`                                          |
+| `jobs`         | `jobs.scheduling`                                        |
+| `legal`        | `legal.baseline`, `legal.licensing`                      |
+| `library`      | `library.packaging`                                      |
+| `observability`| `observability.health`, `observability.telemetry`        |
+| `perf`         | `perf.budgets`                                           |
+| `platform`     | `platform.boundaries`, `platform.desktop`, `platform.mobile` |
+| `privacy`      | `privacy.data`                                           |
+| `product`      | `product.model`, `product.visibility`, `product.workflows` |
+| `release`      | `release.ripple`                                         |
+| `repo`         | `repo.hygiene`                                           |
+| `research`     | `research.hygiene`                                       |
+| `security`     | `security.baseline`                                      |
+| `seo`          | `seo.aeo`, `seo.technical`                               |
+| `tenancy`      | `tenancy.model`                                          |
+| `test`         | `test.strategy`                                          |
+| `ui`           | `ui.responsive`, `ui.ux-contract`                        |
+| `web`          | `web.app-shell`                                          |
 
 ## CLI
 
-| command | what it does |
-|---|---|
-| `codwen check` | report the facets this project is missing (warn only) |
-| `codwen facets` | list every facet in the catalog (`--json` for the raw array) |
-| `codwen explain <facet>` | one facet in full: checks, why, fix, docs, scaffold |
-| `codwen validate` | validate the catalog and this project's document |
-| `codwen init` | print a `codwen.standard.json` for this project (`--write` to create it) |
+| command                     | what it does                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `codwen check`              | report the facets this project is missing (warn only)                                   |
+| `codwen facets`             | list every facet in the catalog (`--json` for the raw array)                            |
+| `codwen explain <facet>`    | one facet in full: checks, why, fix, docs, scaffold                                     |
+| `codwen validate`           | validate the catalog and this project's document                                        |
+| `codwen init`               | print a `codwen.standard.json` for this project (`--write` to create it)                |
 | `codwen apply [--facet id]` | scaffold the files a missing check needs (`--write` to create them; dry run by default) |
-| `codwen issues [--dry-run]` | one GitHub issue per missing facet, idempotent by a marker line in the body |
-| `codwen mcp` | run the MCP server on stdio, so an agent gets the catalog and the verdict as tools |
-| `codwen version` | print the package version |
-| `codwen help` | the built-in usage text |
+| `codwen issues [--dry-run]` | one GitHub issue per missing facet, idempotent by a marker line in the body             |
+| `codwen mcp`                | run the MCP server on stdio, so an agent gets the catalog and the verdict as tools      |
+| `codwen version`            | print the package version                                                               |
+| `codwen help`               | the built-in usage text                                                                 |
 
 Flags read by `codwen check`:
 
-| flag | effect |
-|---|---|
-| `--json` | machine-readable report (agents, dashboards) |
-| `--md` | markdown report (a PR comment) |
-| `--quiet` | one-line verdict |
-| `--deep` | also run the script and live-probe checks, and remove the scan caps |
-| `--changed` | only facets the changed files can affect (`--base REF` to compare against a ref) |
-| `--facet <id>` | restrict to one or more facets (repeatable) |
-| `--level core\|recommended\|advanced` | only facets at or above this level |
-| `--strict` | treat warnings as failures (CI only) |
-| `--report <file>` | write the JSON report to a file |
-| `--update-baseline` | record current failures as the ratchet baseline (`--write` to persist) |
-| `--write-baseline` | store the bare list of current failures and report resolved ones |
-| `--root <dir>` | the repository to check (default: the working directory) |
-| `--profile <name>` / `--surface <name>` | override the derived profiles / surfaces |
-| `--catalog <dir>` | use a different catalog directory |
-| `--timing` | print a per-facet timing breakdown |
-| `--verbose` | also print passing checks and evidence |
+| flag                                    | effect                                                                           |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| `--json`                                | machine-readable report (agents, dashboards)                                     |
+| `--md`                                  | markdown report (a PR comment)                                                   |
+| `--quiet`                               | one-line verdict                                                                 |
+| `--deep`                                | also run the script and live-probe checks, and remove the scan caps              |
+| `--changed`                             | only facets the changed files can affect (`--base REF` to compare against a ref) |
+| `--facet <id>`                          | restrict to one or more facets (repeatable)                                      |
+| `--level core\|recommended\|advanced`   | only facets at or above this level                                               |
+| `--strict`                              | treat warnings as failures (CI only)                                             |
+| `--report <file>`                       | write the JSON report to a file                                                  |
+| `--update-baseline`                     | record current failures as the ratchet baseline (`--write` to persist)           |
+| `--write-baseline`                      | store the bare list of current failures and report resolved ones                 |
+| `--root <dir>`                          | the repository to check (default: the working directory)                         |
+| `--profile <name>` / `--surface <name>` | override the derived profiles / surfaces                                         |
+| `--catalog <dir>`                       | use a different catalog directory                                                |
+| `--timing`                              | print a per-facet timing breakdown                                               |
+| `--verbose`                             | also print passing checks and evidence                                           |
 
-`codwen help` also names the subcommands `apply`, `issues` and `mcp`, and the flag `--all`. In this
-checkout the modules `src/scaffold.mjs`, `src/issues.mjs` and `src/mcp.mjs` are not present and `--all`
-is not read by the runner, so those subcommands and that flag do not run yet.
+`--all` includes the facets that do not apply to this project (a library has no routes, a CLI no tenancy),
+so their non-applicability is visible and explicit instead of silently absent.
 
 ## What it deliberately does NOT do
 

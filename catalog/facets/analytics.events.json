@@ -6,8 +6,26 @@
   "why": "Ad-hoc tracking calls scattered through the UI produce unusable data and accidental personal-data collection. One taxonomy and one emitter make the data trustworthy and the consent auditable.",
   "severity": "medium",
   "level": "recommended",
-  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "android", "ios", "wear", "google-tv", "tizen-tv"] },
-  "paths": ["**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift", "**/analytics*", "**/tracking*"],
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": [
+      "web",
+      "desktop",
+      "android",
+      "ios",
+      "wear",
+      "google-tv",
+      "tizen-tv"
+    ]
+  },
+  "paths": [
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.kt",
+    "**/*.swift",
+    "**/analytics*",
+    "**/tracking*"
+  ],
   "agent": {
     "instruction": "Never call a vendor SDK directly from a component. Emit a named event through the one module; it decides consent, sampling and destination.",
     "recipe": "analytics.ts exports track(event, props) with a typed union of event names. It no-ops until consent is granted. No PII in props."
@@ -16,7 +34,15 @@
     {
       "id": "analytics-module",
       "type": "file-exists",
-      "anyOf": ["**/analytics.ts", "**/analytics.tsx", "**/lib/analytics.*", "**/analytics/index.*", "**/tracking.*", "**/Analytics.kt", "**/Analytics.swift"],
+      "anyOf": [
+        "**/analytics.ts",
+        "**/analytics.tsx",
+        "**/lib/analytics.*",
+        "**/analytics/index.*",
+        "**/tracking.*",
+        "**/Analytics.kt",
+        "**/Analytics.swift"
+      ],
       "message": "no single analytics entry point",
       "fix": "add one analytics module exposing track(event, props); forbid direct vendor calls elsewhere",
       "level": "core"

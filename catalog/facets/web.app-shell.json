@@ -6,8 +6,19 @@
   "why": "Without an error boundary, one thrown promise takes down the whole surface; without a not-found page, a bad link shows a framework default that looks like a hack.",
   "severity": "high",
   "level": "core",
-  "appliesTo": { "kinds": ["product", "app", "site"], "surfaces": ["web", "desktop", "extension"] },
-  "paths": ["**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.astro", "**/layout.*", "**/page.*"],
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": ["web", "desktop", "extension"]
+  },
+  "paths": [
+    "**/*.tsx",
+    "**/*.jsx",
+    "**/*.vue",
+    "**/*.svelte",
+    "**/*.astro",
+    "**/layout.*",
+    "**/page.*"
+  ],
   "agent": {
     "instruction": "An error boundary belongs at the shell, not per screen; a screen-level boundary hides the bug from the person who can fix it.",
     "recipe": "Next.js: app/layout.tsx + app/error.tsx + app/not-found.tsx + app/loading.tsx. React Router: a root layout route with an errorElement."
@@ -16,7 +27,14 @@
     {
       "id": "layout",
       "type": "file-exists",
-      "anyOf": ["**/app/layout.tsx", "**/app/layout.jsx", "**/src/layout.*", "**/layouts/*.tsx", "**/routes/_layout.*", "**/app/+layout.*"],
+      "anyOf": [
+        "**/app/layout.tsx",
+        "**/app/layout.jsx",
+        "**/src/layout.*",
+        "**/layouts/*.tsx",
+        "**/routes/_layout.*",
+        "**/app/+layout.*"
+      ],
       "message": "no shared layout/shell component",
       "fix": "add a root layout that owns navigation, theme and the page frame",
       "level": "core"
@@ -24,7 +42,14 @@
     {
       "id": "error-boundary",
       "type": "file-exists",
-      "anyOf": ["**/app/error.tsx", "**/app/global-error.tsx", "**/ErrorBoundary.*", "**/error-element.*", "**/ErrorFallback.*", "**/app/+error.*"],
+      "anyOf": [
+        "**/app/error.tsx",
+        "**/app/global-error.tsx",
+        "**/ErrorBoundary.*",
+        "**/error-element.*",
+        "**/ErrorFallback.*",
+        "**/app/+error.*"
+      ],
       "message": "no error boundary — one throw blanks the whole surface",
       "fix": "add an error boundary at the shell that shows a recoverable message and reports to the error tracker",
       "level": "core"
@@ -32,7 +57,12 @@
     {
       "id": "not-found",
       "type": "file-exists",
-      "anyOf": ["**/app/not-found.tsx", "**/404.*", "**/NotFound.*", "**/app/+not-found.*"],
+      "anyOf": [
+        "**/app/not-found.tsx",
+        "**/404.*",
+        "**/NotFound.*",
+        "**/app/+not-found.*"
+      ],
       "message": "no 404 / not-found page",
       "fix": "add a not-found page that offers a route back into the app",
       "level": "recommended"
@@ -40,7 +70,12 @@
     {
       "id": "loading-state",
       "type": "file-exists",
-      "anyOf": ["**/app/loading.tsx", "**/Suspense*.*", "**/Loading.*", "**/app/+loading.*"],
+      "anyOf": [
+        "**/app/loading.tsx",
+        "**/Suspense*.*",
+        "**/Loading.*",
+        "**/app/+loading.*"
+      ],
       "message": "no loading path declared at the shell",
       "fix": "declare a shell-level loading state (skeleton or spinner) rather than a per-screen afterthought",
       "level": "recommended"
@@ -48,7 +83,12 @@
     {
       "id": "metadata",
       "type": "file-exists",
-      "anyOf": ["**/app/layout.tsx", "**/index.html", "**/app/head.*", "**/seo.*"],
+      "anyOf": [
+        "**/app/layout.tsx",
+        "**/index.html",
+        "**/app/head.*",
+        "**/seo.*"
+      ],
       "message": "no place where document metadata is defined",
       "fix": "set title/description/lang/viewport at the shell so every page inherits them",
       "level": "recommended"
