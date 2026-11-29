@@ -5,7 +5,12 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-import { emitIssues, facetMarker, setGhRunner } from '../src/issues.mjs';
+import { emitIssues, facetMarker, setGhRunner, setSleepFn } from '../src/issues.mjs';
+
+// The blind-view guard pauses before the first create; a test must never actually wait. Install a
+// recording no-op for the whole file -- the dedicated guard test asserts on what it recorded.
+const sleeps = [];
+setSleepFn((ms) => sleeps.push(ms));
 
 /** A minimal report: one failing facet with two failing checks, one passing facet. */
 function sampleReport() {
@@ -192,4 +197,93 @@ test('the emitted body and the lookup share one marker definition', () => {
   const rendered = emitIssues(sampleReport()).created[0].body;
   assert.ok(rendered.includes(facetMarker('sec-headers')), 'the body must carry the exported marker');
   assert.equal(facetMarker('x'), '<!-- codwen-standard:facet=x -->');
+});
+
+test('a blind view settles once and re-lists before creating anything', () => {
+  // Measured 2026-11-29: `gh issue list` needs ~7.5 s to see a fresh issue, so a run that starts
+  // seconds after another one sees an empty view and would create a byte-identical duplicate.
+  // When none of the run's markers is visible, the guard pauses and looks again.
+  const body = `already filed\n\n${facetMarker('sec-headers')}\n`;
+  const calls = [];
+  const logs = [];
+  sleeps.length = 0;
+  let listed = 0;
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      listed += 1;
+      // Blind at first (the replica has not caught up), correct on the re-list after the settle.
+      return { ok: true, stdout: listed === 1 ? '[]' : JSON.stringify([{ number: 11, title: 'old', body }]) };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo', log: (m) => logs.push(m), settleMs: 25 });
+    assert.equal(res.ok, true, res.error ?? '');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.deepEqual(sleeps, [25], 'the guard must settle exactly once, for the configured pause');
+  // Three listings: the guard's, the one after the settle (which is what saves the duplicate), and
+  // the reconcile's. Dropping the settle re-list would make this 2 and the create assertion fail.
+  assert.equal(listed, 3, 'guard list, settle re-list, then the reconcile list');
+  assert.equal(calls.some((c) => c.startsWith('issue create')), false, 'a run that saw the issue must not create it');
+  assert.ok(calls.some((c) => c.startsWith('issue edit 11 ')), 'it must refresh the issue the re-list found');
+  assert.ok(logs.some((m) => m.includes('settling 25 ms')), 'the pause must be explained in the log');
+});
+
+test('a visible marker skips the settle entirely', () => {
+  const body = `already filed\n\n${facetMarker('sec-headers')}\n`;
+  sleeps.length = 0;
+  const prev = setGhRunner((args) => {
+    if (args[0] === 'issue' && args[1] === 'list') {
+      return { ok: true, stdout: JSON.stringify([{ number: 5, title: 'old', body }]) };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo', settleMs: 25 });
+    assert.equal(res.ok, true, res.error ?? '');
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.deepEqual(sleeps, [], 'a normal run must not pause at all');
+});
+
+test('the end-of-run reconcile closes the higher number of a duplicated marker', () => {
+  // The safety net: once the run is over the replica has usually caught up, so a duplicate created by
+  // a concurrent run becomes visible and is closed, keeping the lowest number.
+  const body = `duplicated\n\n${facetMarker('sec-headers')}\n`;
+  const calls = [];
+  const logs = [];
+  let listed = 0;
+  const prev = setGhRunner((args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      listed += 1;
+      // 1st list: the lookup view (only #8 visible). 2nd list: the reconcile view (both visible).
+      const rows =
+        listed === 1
+          ? [{ number: 8, title: 'old', body }]
+          : [
+              { number: 8, title: 'old', body },
+              { number: 9, title: 'old', body },
+            ];
+      return { ok: true, stdout: JSON.stringify(rows) };
+    }
+    return { ok: true, stdout: '' };
+  });
+  try {
+    const res = emitIssues(sampleReport(), { dryRun: false, repo: 'owner/repo', log: (m) => logs.push(m) });
+    assert.equal(res.ok, true, res.error ?? '');
+    assert.deepEqual(res.closed, [{ facet: 'sec-headers', number: 9, kept: 8 }]);
+  } finally {
+    setGhRunner(prev);
+  }
+  assert.ok(calls.some((c) => c.startsWith('issue edit 8 ')), 'the lowest number must be refreshed');
+  assert.equal(calls.some((c) => c.startsWith('issue edit 9 ')), false, 'the duplicate must not be edited');
+  const close = calls.find((c) => c.startsWith('issue close'));
+  assert.ok(close?.startsWith('issue close 9 '), `the duplicate 9 must be closed, got: ${close}`);
+  assert.ok(close.includes('--reason not planned'), 'a duplicate is closed as not planned');
+  assert.ok(logs.some((m) => m.includes('closed duplicate #9')), 'the closure must be reported');
 });

@@ -4,6 +4,27 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.3.1 - 2026-11-29
+
+### Fixed
+
+- The issue reporter could file a **duplicate**. It looked a facet up with
+  `gh issue list --search "<marker> in:body"`, and that endpoint is served from an eventually
+  consistent search index: an issue opened three minutes earlier was invisible to the next run, which
+  opened a byte-identical one (measured in mmo: #52 and #53). The lookup now lists the labelled open
+  issues and matches the body marker client-side, from one definition (`facetMarker`) shared by the
+  body writer and the lookup.
+- A **second, narrower** duplicate window, found by measuring the replacement: `gh issue list` is a
+  replica that needs about 7.5 s to show a freshly created issue
+  (`node .copilot-tmp/measure-issue-list-lag.mjs`), so two runs seconds apart could each file the same
+  facet. Two mitigations, both verified live:
+  - a **blind-view guard**: when none of the run's markers is visible, the write pauses
+    (`--settle-ms`, default 8000 ms, `0` disables) and lists once more before creating anything;
+  - an **end-of-run reconcile**: the run re-lists when it finishes and closes any issue that shares a
+    facet marker with another, keeping the lowest number.
+  Live proof of the exact scenario (a create immediately followed by another create): before the fix it
+  produced two issues (#67 and #68), after it produces one (`updated #70`, no duplicate).
+
 ## 1.3.0 - 2026-11-29
 
 ### Added

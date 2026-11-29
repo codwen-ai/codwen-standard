@@ -159,18 +159,44 @@ export function facetMarker(facetId) {
 }
 
 /**
- * Find the open issue already carrying this facet's marker, if any.
+ * A synchronous pause. The write path is deliberately synchronous (the CLI and the tests call
+ * `emitIssues` directly and use its return value), so the settle below cannot be an `await`.
+ * `Atomics.wait` is permitted on the main thread in Node (unlike in a browser).
+ * @param {number} ms
+ */
+function sleepSync(ms) {
+  if (!(ms > 0)) return;
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Indirection so a test can neutralise the settle (and record the requested pause) instead of waiting. */
+let sleeper = sleepSync;
+
+/**
+ * Test seam: replace the pause used by the blind-view guard. The recorder receives the same
+ * milliseconds the real pause would, so a test can pin the guard without spending 8 seconds.
+ * @param {(ms: number) => void} fn
+ * @returns the previous sleep, to restore in a `finally`
+ */
+export function setSleepFn(fn) {
+  const prev = sleeper;
+  sleeper = fn;
+  return prev;
+}
+
+/**
+ * List the open issues carrying the house label, bodies included, in one call.
  *
  * Deliberately NOT `gh issue list --search`: that endpoint is served from an eventually-consistent
- * search index, so an issue this tool created a couple of minutes earlier is simply absent from it
- * and the next run opens a DUPLICATE (measured 2026-11-29 in mmo: two byte-identical issues three
- * minutes apart). The plain list endpoint is immediately consistent, so the marker is matched
- * client-side instead of server-side.
- * @param {string} repo      `owner/name`
- * @param {string} facetId
+ * search index, so an issue this tool created a couple of minutes earlier is absent from it and the
+ * next run opens a DUPLICATE (measured 2026-11-29 in mmo: #52/#53, byte-identical, three minutes
+ * apart). The plain list is a replica too, but it converges in seconds rather than minutes --
+ * measured 7.5 s with `.copilot-tmp/measure-issue-list-lag.mjs`, which is why the write path also
+ * settles when the view looks blind and reconciles duplicates when it finishes.
+ * @param {string} repo  `owner/name`
  * @param {NodeJS.ProcessEnv} env
  */
-function findExisting(repo, facetId, env) {
+function listLabelled(repo, env) {
   const res = ghRunner(
     ['issue', 'list', '--repo', repo, '--label', BASE_LABEL, '--state', 'open', '--limit', '100', '--json', 'number,title,body'],
     env,
@@ -183,9 +209,14 @@ function findExisting(repo, facetId, env) {
     return { ok: false, error: 'could not parse gh issue list output' };
   }
   if (!Array.isArray(list)) return { ok: false, error: 'unexpected gh issue list output' };
+  return { ok: true, list };
+}
+
+/** The number of the issue in `list` whose body carries this facet's marker, or null. */
+function numberIn(list, facetId) {
   const marker = facetMarker(facetId);
   const hit = list.find((issue) => typeof issue?.body === 'string' && issue.body.includes(marker));
-  return { ok: true, number: hit ? hit.number : null };
+  return hit ? hit.number : null;
 }
 
 /** gh issue create prints the issue URL; take the trailing number, best-effort. */
@@ -194,20 +225,24 @@ function parseIssueNumber(stdout) {
   return m ? Number(m[1]) : null;
 }
 
-/** Write the body to a temp file, refresh or open the issue, then always delete the temp dir. */
-function syncIssue(issue, repo, env) {
+/**
+ * Write the body to a temp file, refresh or open the issue, then always delete the temp dir.
+ * @param {{facet: string, title: string, labels: string[], body: string}} issue
+ * @param {string} repo  `owner/name`
+ * @param {Array<{number: number, body?: string}>} view  labelled open issues, listed once per run
+ * @param {NodeJS.ProcessEnv} env
+ */
+function syncIssue(issue, repo, view, env) {
   let dir = null;
   try {
     dir = mkdtempSync(join(tmpdir(), 'codwen-issue-'));
     const file = join(dir, 'body.md');
     writeFileSync(file, issue.body, 'utf8');
 
-    const found = findExisting(repo, issue.facet, env);
-    if (!found.ok) return found;
-
-    if (found.number) {
-      const edit = ghRunner(['issue', 'edit', String(found.number), '--repo', repo, '--body-file', file], env);
-      return edit.ok ? { ok: true, action: 'updated', number: found.number } : edit;
+    const number = numberIn(view, issue.facet);
+    if (number) {
+      const edit = ghRunner(['issue', 'edit', String(number), '--repo', repo, '--body-file', file], env);
+      return edit.ok ? { ok: true, action: 'updated', number } : edit;
     }
 
     ensureLabels(repo, issue.labels, env);
@@ -231,6 +266,58 @@ function syncIssue(issue, repo, env) {
 }
 
 /**
+ * A safety net for the replica lag. Re-list at the END of a write run and, wherever more than one
+ * issue carries the same facet marker, keep the LOWEST number and close the rest as duplicates.
+ *
+ * Rationale: `gh issue list` needs ~7.5 s to see a freshly created issue, so two runs seconds apart
+ * can each file the same facet -- the later run is blind while it writes, but it can see the pair once
+ * it finishes. Best effort by design: a failure here never fails the run, because the issues are
+ * already filed.
+ * @param {string} repo  `owner/name`
+ * @param {string[]} facetIds  the facets this run rendered
+ * @param {NodeJS.ProcessEnv} env
+ * @param {(message: string) => void} log
+ * @returns {Array<{facet: string, number: number, kept: number}>}
+ */
+function reconcileDuplicates(repo, facetIds, env, log) {
+  if (!facetIds.length) return [];
+  const res = listLabelled(repo, env);
+  if (!res.ok) return [];
+  const closed = [];
+  for (const facetId of facetIds) {
+    const marker = facetMarker(facetId);
+    const numbers = res.list
+      .filter((issue) => typeof issue?.body === 'string' && issue.body.includes(marker))
+      .map((issue) => Number(issue.number))
+      .filter((n) => Number.isInteger(n))
+      .sort((a, b) => a - b);
+    const [keep, ...extras] = numbers;
+    if (keep === undefined) continue;
+    for (const extra of extras) {
+      const r = ghRunner(
+        [
+          'issue',
+          'close',
+          String(extra),
+          '--repo',
+          repo,
+          '--reason',
+          'not planned',
+          '--comment',
+          `Closed by codwen-standard: duplicate of #${keep}. The issue list is a lagging replica, so two runs seconds apart can each file the same facet; the lowest number is kept.`,
+        ],
+        env,
+      );
+      if (r.ok) {
+        closed.push({ facet: facetId, number: extra, kept: keep });
+        log(`closed duplicate #${extra} (kept #${keep}) for ${facetId}`);
+      }
+    }
+  }
+  return closed;
+}
+
+/**
  * Render (and, when asked, open) one GitHub issue per missing facet.
  * @param {object} report                     a report from runStandard()
  * @param {object} [opts]
@@ -238,13 +325,17 @@ function syncIssue(issue, repo, env) {
  * @param {string|null} [opts.repo]           `owner/name`; defaults to report.repo.gitRemote
  * @param {string[]} [opts.labels]            extra labels, deduped against the built-ins
  * @param {string} [opts.minSeverity]         `critical`|`high`|`medium`|`low` (default `low`)
+ * @param {number} [opts.settleMs]            pause before the first create when none of the run's
+ *                                            markers is visible yet (default 8000; 0 disables) -- see
+ *                                            the blind-view guard in the write path
  * @param {string} [opts.token]               passed to gh as GH_TOKEN when present
  * @param {(message: string) => void} [opts.log]
- * @returns {{ dryRun: boolean, repo: string|null, created: Array<{facet: string, title: string, labels: string[], body: string}>, skipped: string[], ok: boolean, error?: string }}
+ * @returns {{ dryRun: boolean, repo: string|null, created: Array<{facet: string, title: string, labels: string[], body: string}>, skipped: string[], ok: boolean, error?: string, closed?: Array<{facet: string, number: number, kept: number}> }}
  */
 export function emitIssues(report, opts = {}) {
   const dryRun = opts.dryRun !== false;
   const minSeverity = opts.minSeverity ?? 'low';
+  const settleMs = Number.isFinite(Number(opts.settleMs)) ? Number(opts.settleMs) : 8000;
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const token = opts.token ?? process.env.GITHUB_TOKEN;
   const repo = opts.repo ?? report?.repo?.gitRemote ?? null;
@@ -268,13 +359,35 @@ export function emitIssues(report, opts = {}) {
 
   const env = token ? { ...process.env, GH_TOKEN: token } : process.env;
   ensureLabels(repo, [BASE_LABEL], env);
+
+  let view = listLabelled(repo, env);
+  if (!view.ok) return { dryRun: false, repo, created: [], skipped, ok: false, error: view.error };
+
+  // Blind-view guard: the list is a replica (measured 7.5 s behind). If NONE of the facets we are
+  // about to file is visible, this run may be racing a previous one whose issues have not
+  // propagated yet -- creating now is exactly how a duplicate is born. Settle once and re-list
+  // before writing anything irreversible. Costs nothing on a normal run, where markers are visible.
+  if (settleMs > 0 && created.length && created.every((issue) => numberIn(view.list, issue.facet) === null)) {
+    log(`no filed facet is visible yet - settling ${settleMs} ms in case another run is ahead of the replica`);
+    sleeper(settleMs);
+    const again = listLabelled(repo, env);
+    if (again.ok) view = again;
+  }
+
   const opened = [];
   for (const issue of created) {
-    const res = syncIssue(issue, repo, env);
+    const res = syncIssue(issue, repo, view.list, env);
     if (!res.ok) return { dryRun: false, repo, created: opened, skipped, ok: false, error: res.error };
     opened.push(issue);
     log(`${res.action} #${res.number ?? '?'} ${issue.title}`);
   }
-  log(`${opened.length} issue(s) opened or refreshed in ${repo}`);
-  return { dryRun: false, repo, created: opened, skipped, ok: true };
+
+  const closed = reconcileDuplicates(
+    repo,
+    created.map((issue) => issue.facet),
+    env,
+    log,
+  );
+  log(`${opened.length} issue(s) opened or refreshed in ${repo}${closed.length ? `, ${closed.length} duplicate(s) closed` : ''}`);
+  return { dryRun: false, repo, created: opened, skipped, ok: true, closed };
 }
