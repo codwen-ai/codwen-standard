@@ -33,6 +33,8 @@ codwen — the Codwen Standard runner (advisory by default)
   codwen init [--write]        print (or write) a ${STANDARD_FILENAME} for this project
   codwen apply [--facet id] [--write]   scaffold the files a missing check needs
   codwen issues [--dry-run]    open/refresh one GitHub issue per missing facet (--dry-run only previews)
+  codwen perf [--json] [--update] [--strict]
+                               gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen mcp                   run the MCP server on stdio (agents)
   codwen version | help
 `;
@@ -305,6 +307,29 @@ export async function main(argv) {
         process.stderr.write(`codwen issues: ${res.error ?? 'failed'}\n`);
         process.exitCode = 1;
       }
+      return;
+    }
+
+    case 'perf': {
+      const { runPerf, renderPerf, mergePerfBaseline, writePerfBaseline } = await import('./perf.mjs');
+      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const report = runPerf({ root, project });
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+      } else {
+        process.stdout.write(renderPerf(report));
+      }
+      if (opts.update) {
+        const next = mergePerfBaseline(project.standard, report.gates.map((g) => ({ name: g.name, seconds: g.seconds })));
+        if (!project.standardPath) {
+          process.stderr.write('codwen perf: no codwen.standard.json found to record a baseline\n');
+          process.exitCode = 1;
+          return;
+        }
+        writePerfBaseline(project.standardPath, next, { dryRun: false });
+        process.stdout.write(`baseline updated (${report.gates.length} gate(s)) in ${STANDARD_FILENAME}\n`);
+      }
+      if (opts.strict && report.regressions.length) process.exitCode = 1;
       return;
     }
 

@@ -33,32 +33,16 @@
   "checks": [
     {
       "id": "hooks-scoped-to-staged",
-      "type": "text-match",
-      "globs": [
-        "**/.husky/*",
-        "lefthook.yml",
-        "lefthook.yaml",
-        ".lintstagedrc*",
-        "package.json"
-      ],
-      "pattern": "(lint-staged|staged_files|\\{staged_files\\}|--staged|glob:)",
-      "mode": "any",
+      "type": "hook-scoped",
+      "what": "staged",
       "message": "the pre-commit hook does not scope its work to staged files",
       "fix": "run linters/formatters only on staged files (lint-staged or lefthook `{staged_files}`) so a commit stays under a few seconds",
       "level": "core"
     },
     {
       "id": "parallel-hooks-or-gates",
-      "type": "text-match",
-      "globs": [
-        "lefthook.yml",
-        "lefthook.yaml",
-        "**/.husky/*",
-        ".pre-commit-config.yaml",
-        "package.json"
-      ],
-      "pattern": "(parallel:\\s*true|concurrently|npm-run-all.*--parallel|pnpm -r --parallel|turbo run)",
-      "mode": "any",
+      "type": "hook-scoped",
+      "what": "parallel",
       "message": "hooks/gates run serially",
       "fix": "run independent hook commands and gates in parallel (lefthook `parallel: true`, `turbo run`, `--parallel`); sequential lint+typecheck+test multiplies the wait",
       "level": "recommended"
@@ -97,7 +81,7 @@
     },
     {
       "id": "gate-timings-recorded",
-      "type": "text-match",
+      "type": "hook-timing",
       "globs": [
         "**/*timings*",
         "**/build-logs/**",
@@ -105,8 +89,7 @@
         "**/gate*.mjs",
         "**/gate*.ps1"
       ],
-      "pattern": "(timings|slowest|wall time|elapsed|gate-run: total|duration)",
-      "mode": "any",
+      "pattern": "(timings|slowest|wall time|elapsed|gate-run: total|duration|date \\+%s|stopwatch|measure-command)",
       "message": "no per-gate timing is recorded",
       "fix": "record each gate's wall time (an `agentq timings`-style artifact or a gate summary line) so a regression is visible, not felt",
       "level": "advanced"

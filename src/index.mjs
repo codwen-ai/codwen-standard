@@ -6,3 +6,5 @@ export { runCheck } from './checks.mjs';
 export { runStandard, satisfies } from './run.mjs';
 export { renderHuman, renderJson, renderMarkdown, renderVerdict } from './report.mjs';
 export { mergeBaseline, tightenBaseline, newFailures, resolvedFailures, writeBaseline } from './ratchet.mjs';
+export { runPerf, collectHookFacts, collectTimings, mergePerfBaseline, writePerfBaseline, renderPerf, DEFAULT_TOLERANCE_PCT } from './perf.mjs';
+export { hookSurfaces, configuredHooksPath, gitDirOf, STAGED_RE, PARALLEL_RE } from './hooks.mjs';

@@ -48,6 +48,8 @@ export function validateCatalog(catalog) {
     'file-absent',
     'json-pointer',
     'text-match',
+    'hook-scoped',
+    'hook-timing',
     'dep-present',
     'script-present',
     'manifest-field',

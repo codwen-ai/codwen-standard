@@ -17,6 +17,8 @@ dates, so they are listed in reading order (newest added last).
   (visibility, identity, roles, tenancy, domains, stores, routes) and which facets read it.
 - `optimisation.md` - the standing brief for fast gates and hooks: measure first, then the four levers
   (remote cache, affected-only, staged scope, parallel), with the local-fast / CI-strict scale.
+- `performance-fleet-2026-11-29.md` - the first measured snapshot of the `ci.performance` levers across
+  the active repositories, with codai's gate profile and the open program.
 
 Start with `adopting.md` if you are wiring the standard into a project; start with `architecture.md`
 if you are changing the runner or the catalog.

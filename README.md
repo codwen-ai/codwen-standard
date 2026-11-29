@@ -165,6 +165,7 @@ facet in full.
 | `codwen init`               | print a `codwen.standard.json` for this project (`--write` to create it)                |
 | `codwen apply [--facet id]` | scaffold the files a missing check needs (`--write` to create them; dry run by default) |
 | `codwen issues [--dry-run]` | one GitHub issue per missing facet, idempotent by a marker line in the body             |
+| `codwen perf [--json] [--update] [--strict]` | gate/hook timings vs baseline (`--update` records, `--strict` fails on a regression) |
 | `codwen mcp`                | run the MCP server on stdio, so an agent gets the catalog and the verdict as tools      |
 | `codwen version`            | print the package version                                                               |
 | `codwen help`               | the built-in usage text                                                                 |

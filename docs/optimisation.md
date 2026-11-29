@@ -75,8 +75,34 @@ Every removal is a change in a trust surface (a hook) - propose it, do not sneak
 
 - Facet `ci.performance`: machine-checks that hooks are staged-scoped and (preferably) parallel, that a
   remote cache is configured, that CI is affected-only, and that timings are recorded.
+- **`codwen perf`** — the measurement tool. It resolves the repository's real hook surfaces (through
+   `core.hooksPath`, `.husky`, `.githooks`, `tool/hooks/bin`, and one level of delegate script) and reads
+   the timings the repo already records (`docs/performance.md`'s `| gate | seconds |` table, or a gate
+   runner's `gate-run: X took Ns` lines). `codwen perf --update` stores them in `codwen.standard.json` →
+   `perf.baseline`; a gate that grows past `perf.tolerancePct` (default 25) is reported as a REGRESSION,
+   and `codwen perf --strict` exits 1 for CI. It is advisory otherwise.
+   The checked-in baseline is what makes a slow-down a **diff** rather than a feeling.
 - `codwen check --changed`: the standard's own gate is affected-only by construction.
 - The gate runner's per-member timing table is the measurement surface already present in every repo.
+
+## Research notes (checked 2026-11-29)
+
+- **knip** invests in caching, not parallelism: worker threads and child-process forking are a measured
+   dead end, and a Rust AST port regressed. `knip --cache` roughly halves warm runs (codai's gate went
+   **178 s → ~79 s** with `--cache`; the gate already passes it, so that number is banked). Note the known
+   caveat: the cache is keyed on mtime+size per file, so a configuration change does not invalidate it —
+   bump `KNIP_RATCHET_NO_CACHE=1` for a guaranteed cold run after a `knip.json` change.
+- **Turborepo remote cache** is free on Vercel (`turbo login` / `turbo link`, or `TURBO_TOKEN` +
+   `TURBO_TEAM` in CI) and self-hostable (`ducktors/turborepo-remote-cache`, a small Docker service over
+   S3/GCS). It is the single biggest CI lever (10x on repeated runs for unchanged code, 6 min → 45 s in
+   the reported case). Correct `outputs` in `turbo.json` is mandatory, or a "hit" restores nothing.
+- **lefthook** replaces husky + lint-staged with one Go binary: `parallel: true` plus `{staged_files}`
+   with globs, `stage_fixed` to re-add formatted files. Reported pre-commit drops of 45 s → ~15 s from
+   parallelism alone. The split that matters: file-aware work in `pre-commit`, whole-codebase work in
+   `pre-push`.
+
+Sources: knip `.agents/PERFORMANCE.md`; Turborepo "Remote Caching" docs and Vercel's free-cache
+announcement; lefthook docs and the 2026 husky-vs-lefthook comparisons.
 
 ## Open work (the program)
 

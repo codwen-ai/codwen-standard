@@ -4,6 +4,7 @@
 // the network, so `codwen check` is a few milliseconds on a whole repository. The DEEP types
 // (custom-script, http-probe) run only with `--deep`, so a CI job or a live audit opts in.
 import { createFileReader } from './fsread.mjs';
+import { hookSurfaces } from './hooks.mjs';
 
 const MAX_FILES = 150;
 /** Bytes any single text-match check may scan. Bounds the worst case on very large files. */
@@ -152,6 +153,60 @@ export async function runCheck(check, ctx) {
         };
       }
       return { status: ok ? PASS : FAIL, evidence: matched.slice(0, 5) };
+    }
+
+    case 'hook-scoped': {
+      // `what: 'staged' | 'parallel'`. The files are resolved from core.hooksPath, the known hook dirs
+      // and the standalone managers, and a one-line delegate hook is followed to its script — the
+      // narrow `.husky/pre-commit` scan reported a false failure on four repositories here.
+      const surfaces = hookSurfaces(root);
+      const what = check.what === 'parallel' ? 'parallel' : 'staged';
+      if (!surfaces.exists) {
+        return {
+          status: 'info',
+          message: `no git hook surface found (checked ${surfaces.sources.length} candidate(s)); nothing to scope`,
+          evidence: surfaces.sources.slice(0, 5),
+        };
+      }
+      // A hook that only takes a lock or prints a banner does no file work, so "scoped to staged
+      // files" is not applicable — reporting it as a failure would train people to ignore the check.
+      if (!surfaces.work) {
+        return {
+          status: 'info',
+          message: `hook surfaces do no lint/format/test work; ${what} scoping is not applicable`,
+          evidence: surfaces.files.slice(0, 5).map((f) => f.path),
+        };
+      }
+      const hit = surfaces.files.filter((f) => f[what]);
+      if (hit.length) {
+        return { status: PASS, evidence: hit.slice(0, 5).map((f) => `${f.path}${f.via ? ` (via ${f.via})` : ''}`) };
+      }
+      return {
+        status: FAIL,
+        message: `${check.message} (${surfaces.files.length} hook surface(s) read, none ${what === 'staged' ? 'scoped to staged files' : 'parallel'})`,
+        evidence: surfaces.files.slice(0, 5).map((f) => f.path),
+      };
+    }
+
+    case 'hook-timing': {
+      // Timing evidence usually lives where the hook lives (HIDE prints `elapsed` from
+      // `.husky/pre-commit`), which the glob-only scan could not see because the file is not under the
+      // scanned patterns. Both the resolved hook surfaces and `check.globs` count.
+      const re = compile(check.pattern ?? '(elapsed|duration|timings?|took|wall\\s*time|date \\+%s|stopwatch|measure-command)');
+      if (!re) return { status: FAIL, message: `invalid regex ${JSON.stringify(check.pattern)}` };
+      const surfaces = hookSurfaces(root);
+      const hookHit = surfaces.files.filter((f) => re.test(f.text)).map((f) => f.path);
+      const globHit = [];
+      for (const f of (check.globs ?? []).flatMap((g) => search(g)).slice(0, MAX_FILES)) {
+        const text = reader.text(f);
+        if (text != null && re.test(text)) globHit.push(f);
+      }
+      const hit = [...hookHit, ...globHit];
+      if (hit.length) return { status: PASS, evidence: hit.slice(0, 5) };
+      if (!surfaces.exists && !(check.globs ?? []).length) {
+        return { status: 'info', message: 'no hook surface and no globs to scan; nothing to time' };
+      }
+      return { status: FAIL, message: check.message, evidence: surfaces.files.slice(0, 3).map((f) => f.path) };
     }
 
     case 'manual-attest': {

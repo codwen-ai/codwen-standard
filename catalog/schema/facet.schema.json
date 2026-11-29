@@ -95,6 +95,8 @@
               "file-absent",
               "json-pointer",
               "text-match",
+              "hook-scoped",
+              "hook-timing",
               "dep-present",
               "script-present",
               "manifest-field",
@@ -102,6 +104,10 @@
               "http-probe",
               "manual-attest"
             ]
+          },
+          "what": {
+            "enum": ["staged", "parallel"],
+            "description": "hook-scoped only: which property of the resolved hook surfaces to require."
           },
           "level": { "enum": ["core", "recommended", "advanced"] },
           "message": {
