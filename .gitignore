@@ -5,3 +5,26 @@ node_modules/
 out/
 standard-report.json
 .standard-cache/
+# --- Environment: never commit real values -----------------------------------
+.env
+.env.*
+!.env.example
+# --- Build output ------------------------------------------------------------
+dist/
+build/
+.next/
+.turbo/
+coverage/
+target/
+.gradle/
+*.tsbuildinfo
+# --- Editor and OS -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+# --- Logs and local scratch --------------------------------------------------
