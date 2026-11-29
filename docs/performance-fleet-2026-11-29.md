@@ -92,18 +92,15 @@ lane is over it — no invented numbers) plus the `ci.slowest-gate-budget` attes
 `codwen.standard.json`. A scaffold template ships it (`templates/docs/performance.md`), and the facet's
 `slowest-gate-budget` check now has a scaffold entry, so `codwen apply` writes it.
 
-**Verified end state** (both `codwen.standard.json` with the attestation AND `docs/performance.md` are on
-the repo's origin branch — checked with `git cat-file -e origin/<branch>:<path>`):
+**Verified end state — 17 of 17 done** (both `codwen.standard.json` with the attestation AND
+`docs/performance.md` are on the repo's origin branch; checked with
+`git cat-file -e origin/<branch>:<path>` for every repository that has a `codwen.standard.json`):
 
-**13 of the 14 active repos are done** — both files are on the repo's origin branch:
-
-| repo                                                                     | state                                                                                          |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi               | **on origin**                                                                                  |
-| dashy                                                                     | **on origin** (`origin/main` = `2fd992c`) — the push landed once the foreign regeneration clear |
-| brivio                                                                   | **landed** (`origin/dev` tip `c1ad1334d23`)                                                    |
-| metu, notai, afti                                                         | **pushed** (`0412a21`, `5f34ce7`, `d67baed`) — written once their `codwen.standard.json` cleared |
-| codai                                                                    | topic **published** (`publish/term-167788-20261129062428`), queued in `land:codai`; not landed |
+| repo                                                                              | state                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi, dashy, metu, notai, afti, cursuri-studiai, dragoscatalin, vmui | **on origin**                                          |
+| brivio                                                                             | **landed** (`origin/dev`)                              |
+| codai                                                                              | **landed** (`origin/main` now carries `docs/performance.md` + the attestation) |
 
 **Correction to an earlier line in this file**: codai's land did **not** fail on a knip drift of
 `origin/main`. The failing attempt had run in `scratch-3`, a slot that carried foreign untracked state,
@@ -122,17 +119,29 @@ with the repo's own prettier, `agentq publish` (from the shared clone), then `ag
 slot** of the same repo family — with `AGENTQ_NO_FAIRSHARE=1`, which the land needs when the session is at
 its slot share and which also lets it reuse an already-passed gate verdict.
 
-## Open (the program, one measured change at a time)
+## Done / Open
 
-1. **Remote cache** where it is missing (money, caelia, afti, dashy, workspace-ai): prefer the free
-   Vercel Remote Cache (`npx turbo login && npx turbo link`) — it is shared across machines and CI, which
-   `actions/cache` is not; `actions/cache` is the fallback when an account is not wanted.
-2. **Parallel hooks** (metu, mmo, HIDE, notai, dashy): HIDE's pre-commit runs `cargo fmt` then
-   `cargo clippy` in series on one crate graph — the clearest candidate.
-3. **`gate-timings-recorded`** (workspace-ai): add a `docs/performance.md` with the per-gate table.
-4. **`slowest-gate-budget`**: each repo states one number (the budget for its slowest local and CI gate)
-   and what happens when it is exceeded. `codwen perf --update` supplies the measured side.
-5. **Measure the notai CI delta** of `fda749e` against the previous run once it completes.
+**Done (17/17)**: the budget policy (`docs/performance.md` + the `ci.slowest-gate-budget` attestation) is on
+the origin branch of every repo that has a `codwen.standard.json`. **`remote-cache`** is green or `info`
+everywhere (notai and afti got an `actions/cache` step; money's cache is in a reusable workflow; caelia
+deliberately runs cold). **`hooks-scoped-to-staged`** and **`gate-timings-recorded`** are green except where
+the value is `info`.
+
+**Open (the program, one measured change at a time)** — each is a lever in a repository owned by another
+session, filed as a `codwen-standard` issue, not a change made blind:
+
+1. **`parallel-hooks-or-gates`** (metu, mmo, HIDE, notai, dashy): the hooks run their commands in series.
+  HIDE is the clearest candidate — but its two commands are `cargo fmt --check` then `cargo clippy` over
+  the **same crate graph**, which share a target-dir lock, so running them in parallel there would only
+  make cargo wait on itself. Confirm per repo that the commands are genuinely independent before
+  parallelising.
+2. **`remote-cache` as a real remote cache** (not `actions/cache`): prefer the free Vercel Remote Cache
+  (`npx turbo login && npx turbo link`, or `TURBO_TOKEN` + `TURBO_TEAM`) — it is shared across machines
+  and CI, which `actions/cache` is not.
+3. **Measure** the notai CI delta of the `actions/cache` step (`fda749e`) against the run before it, once
+  its lint is green (it was red on main for 7 unrelated `react-hooks` errors — filed as notai#10).
+4. **`codwen perf --update`** in each repo to record the first real baseline (the budgets are policy; the
+  measured side is still empty until a repo runs it).
 
 ## How to reproduce
 
