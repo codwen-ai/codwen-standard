@@ -6,30 +6,24 @@ is a lever that is missing, and the program ticks them one measured change at a 
 
 ## What the snapshot says
 
-The measured end state after this round (the `codwen check --facet ci.performance` verdict per repo):
+The measured end state after this round (the `codwen check --facet ci.performance` verdict per repo —
+`slowest-gate-budget` is now GREEN everywhere, because every repo carries the budget attestation):
 
-| repo         | still failing                                    | notes                                      |
-| ------------ | ------------------------------------------------ | ------------------------------------------ |
-| codai        | —                                                | reference: every lever, budget attested    |
-| brivio       | —                                                | budget attested                            |
-| vitals       | —                                                |                                            |
-| titi         | —                                                |                                            |
-| axiom        | —                                                |                                            |
-| money        | —                                                | cache is in the reusable workflow (`info`) |
-| caelia       | —                                                | `CAELIA_VERIFY_NO_CACHE=1` is deliberate   |
-| workspace-ai | —                                                | no turbo/nx pipeline (`info`)              |
-| mmo          | `parallel-hooks-or-gates`                        | budget attested                            |
-| HIDE         | `parallel-hooks-or-gates`                        | budget attested                            |
-| dashy        | `parallel-hooks-or-gates`                        | budget attested                            |
-| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget` | blocked: a live sibling edits the doc      |
-| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget` | blocked: same                              |
-| afti         | `slowest-gate-budget`                            | blocked: same                              |
+| repo                                                          | still failing             | notes                                                  |
+| ------------------------------------------------------------- | ------------------------- | ------------------------------------------------------ |
+| codai, brivio, vitals, titi, axiom, afti                       | —                         | full lever set                                          |
+| money                                                          | — (`info` × 3)            | cache is in the reusable workflow                       |
+| caelia                                                         | — (`info`)                | `CAELIA_VERIFY_NO_CACHE=1` is deliberate (cold run)     |
+| workspace-ai                                                   | — (`info` × 3)            | no turbo/nx pipeline at all                             |
+| vmui                                                           | — (`info` × 2)            | hooks do no file work / no pipeline                     |
+| cursuri-studiai                                                | `affected-only`           | legacy Firebase/Vercel stack; the other levers are `info` |
+| mmo, HIDE, notai, dashy, metu, dragoscatalin                   | `parallel-hooks-or-gates` | the hooks run their commands in series                  |
 
-The only lever left across the fleet is **`parallel-hooks-or-gates`** (metu, mmo, HIDE, notai, dashy):
-those hooks run their commands in series. HIDE is the clearest case — `cargo fmt` then `cargo clippy`
-over the same crate graph, sequentially. metu / notai / afti also carry the budget attestation as an
-open item: their `codwen.standard.json` is being edited by another session right now, so the change was
-not written there (a shared-clone rule: never touch a file with an active owner).
+The only lever left across the fleet is **`parallel-hooks-or-gates`**: those hooks run their commands in
+series. Each is a repository owned by another session, so it is filed as a `codwen-standard` issue rather
+than changed blind. HIDE is the obvious-looking case — `cargo fmt --check` then `cargo clippy` — but both
+operate on the **same crate graph** and share a target-dir lock, so parallelising them would only make
+cargo wait on itself; the finding is correct, the fix is not mechanical.
 
 `remote-cache`, `hooks-scoped-to-staged` and `parallel-hooks-or-gates` are **not** naive glob+regex
 checks any more: a global scan cannot see a cache inside a reusable workflow, a staged scope inside a
