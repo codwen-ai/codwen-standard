@@ -41,7 +41,12 @@
           "items": { "type": "string" },
           "description": "web, desktop, android, ios, tizen-tv, wear, google-tv, service, library, cli, docs, extension, lab. `[\"*\"]` means every surface."
         },
-        "excludeKinds": { "type": "array", "items": { "type": "string" } }
+        "excludeKinds": { "type": "array", "items": { "type": "string" } },
+        "whenFiles": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Repository-SHAPE gate: the facet applies only when at least one of these paths exists at the repository root (e.g. a workspace marker for a monorepo facet). When none is present the facet is reported as skipped with the reason, never as passing."
+        }
       }
     },
     "paths": {

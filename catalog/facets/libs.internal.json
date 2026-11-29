@@ -8,7 +8,8 @@
   "level": "advanced",
   "appliesTo": {
     "kinds": ["product", "service", "app", "library", "repo"],
-    "surfaces": ["*"]
+    "surfaces": ["*"],
+    "whenFiles": ["pnpm-workspace.yaml", "lerna.json", "turbo.json", "rush.json", "nx.json"]
   },
   "paths": [
     "**/package.json",

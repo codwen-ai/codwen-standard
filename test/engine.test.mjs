@@ -209,6 +209,60 @@ function catalogWithOneFailingCheck(checkId = 'gate') {
   };
 }
 
+/** One facet gated on a workspace marker and one ungated, so a gate can be told from a global off. */
+function catalogWithShapeGate() {
+  const mk = (id, whenFiles) => ({
+    id,
+    title: id,
+    summary: 's',
+    severity: 'high',
+    level: 'core',
+    appliesTo: whenFiles ? { kinds: ['*'], whenFiles } : { kinds: ['*'] },
+    checks: [
+      { id: 'gate', type: 'file-exists', anyOf: ['definitely-missing-codwen.txt'], message: 'missing', level: 'core' },
+    ],
+  });
+  const gated = mk('fx.gated', ['pnpm-workspace.yaml']);
+  const plain = mk('fx.plain');
+  return {
+    manifest: { catalogVersion: '1.0.0' },
+    facets: [gated, plain],
+    profiles: {
+      core: { id: 'core', extends: [], surfaces: ['*'], facets: { 'fx.gated': 'core', 'fx.plain': 'core' } },
+    },
+    byId: new Map([
+      [gated.id, gated],
+      [plain.id, plain],
+    ]),
+  };
+}
+
+test('shape gate: a facet gated on a repository marker is SKIPPED with its reason, never counted as a pass', async () => {
+  // Two mutations this pins: ignoring `whenFiles` makes the gated facet RUN (so its failing check
+  // appears), and reporting a skip as a pass makes `pass` move without evidence.
+  const root = mkroot('codwen-shape-');
+  write(root, 'package.json', '{}\n'); // a plain repository: no workspace marker
+  const project = projectFor(root);
+  const catalog = catalogWithShapeGate();
+
+  const without = await runStandard({ root, project, catalog, fileList: [], all: true });
+  const gated = without.facets.find((f) => f.id === 'fx.gated');
+  assert.equal(gated.status, 'skip');
+  assert.match(gated.note, /not applicable: none of pnpm-workspace\.yaml/);
+  assert.equal(gated.checks.length, 0, 'a skipped facet runs no checks');
+  // The ungated facet still ran: the gate is per facet, not a global switch.
+  const plain = without.facets.find((f) => f.id === 'fx.plain');
+  assert.notEqual(plain.status, 'skip');
+  assert.equal(plain.checks[0].status, 'fail');
+
+  // With the marker present the same facet applies and runs its check.
+  write(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  const withMarker = await runStandard({ root, project, catalog, fileList: [], all: true });
+  const nowGated = withMarker.facets.find((f) => f.id === 'fx.gated');
+  assert.notEqual(nowGated.status, 'skip');
+  assert.equal(nowGated.checks[0].status, 'fail');
+});
+
 test('ladder: warn never blocks', async () => {
   // Mutation: treating the default as "error" makes blocking non-zero here.
   const root = mkroot('codwen-ladder-warn-');

@@ -11,6 +11,8 @@ import { createGlobber, buildFileList } from './glob.mjs';
 import { createFileReader } from './fsread.mjs';
 import { runCheck } from './checks.mjs';
 import { API_VERSION } from './catalog.mjs';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 const LEVELS = ['advanced', 'recommended', 'core'];
 
@@ -40,6 +42,26 @@ function applicable(facet, kind, surfaces) {
   const want = at.surfaces ?? ['*'];
   if (want.includes('*') || surfaces.includes('*')) return true;
   return want.some((s) => surfaces.includes(s));
+}
+
+/**
+ * A facet can also be gated on the SHAPE of the repository rather than on its kind: `libs.internal`
+ * asks about shared workspace packages, which a single-package library cannot have, and the store
+ * facets ask about distribution channels a repository that declares none does not have. Without this,
+ * those facets reported as MISSING on every repository that is not a monorepo (measured 2026-11-30:
+ * 300 missing facets across 18 repositories, a large share of them this class).
+ *
+ * Returns the reason string when the gate closes, or null when the facet applies. `whenFiles` is an
+ * "any of these" list: one marker is enough.
+ * @param {object} facet
+ * @param {(rel: string) => boolean} hasFile
+ * @returns {string|null}
+ */
+export function shapeGateReason(facet, hasFile) {
+  const want = facet.appliesTo?.whenFiles;
+  if (!Array.isArray(want) || want.length === 0) return null;
+  if (want.some((rel) => hasFile(rel))) return null;
+  return `not applicable: none of ${want.join(', ')} is present (this repository has no such shape)`;
 }
 
 function globAny(globs, patterns) {
@@ -115,7 +137,15 @@ export async function runStandard(args) {
     const disabled = (standard.off ?? []).includes(facet.id) || enforce === 'off';
 
     if (levelFilter && LEVELS.indexOf(level) > LEVELS.indexOf(levelFilter)) continue;
-    if (!applicable(facet, project.kind, surfaces)) {
+    // Two ways a facet can be out of scope: the project's kind/surface, or the SHAPE of the repository
+    // (a shared-workspace facet on a single-package repo). Both are reported as `skip` with the reason,
+    // never as a pass: an absent facet and a satisfied facet are different facts.
+    const skipReason =
+      (applicable(facet, project.kind, surfaces)
+        ? null
+        : 'not applicable to this project kind/surface') ??
+      shapeGateReason(facet, (rel) => existsSync(join(project.root, rel)));
+    if (skipReason) {
       notApplicable++;
       if (args.all) {
         facetResults.push({
@@ -129,7 +159,7 @@ export async function runStandard(args) {
           agent: facet.agent ?? null,
           scaffold: [],
           ms: 0,
-          note: 'not applicable to this project kind/surface',
+          note: skipReason,
           checks: [],
         });
       }
