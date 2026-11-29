@@ -6,22 +6,30 @@ is a lever that is missing, and the program ticks them one measured change at a 
 
 ## What the snapshot says
 
-| repo         | failing levers                                 |
-| ------------ | ---------------------------------------------- |
-| codai        | `slowest-gate-budget` (attestation)            |
-| brivio       | `slowest-gate-budget` (attestation)            |
-| vitals       | `slowest-gate-budget` (attestation)            |
-| titi         | `slowest-gate-budget` (attestation)            |
-| axiom        | `slowest-gate-budget` (attestation)            |
-| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget` |
-| mmo          | `parallel-hooks-or-gates`, `slowest-gate-budget` |
-| HIDE         | `parallel-hooks-or-gates`, `slowest-gate-budget` |
-| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget` |
-| dashy        | `parallel-hooks-or-gates`, `slowest-gate-budget` |
-| money        | `slowest-gate-budget`                          |
-| caelia       | `slowest-gate-budget`                          |
-| afti         | `slowest-gate-budget`                          |
-| workspace-ai | `gate-timings-recorded`, `slowest-gate-budget` |
+The measured end state after this round (the `codwen check --facet ci.performance` verdict per repo):
+
+| repo         | still failing                                     | notes                                     |
+| ------------ | ------------------------------------------------- | ----------------------------------------- |
+| codai        | —                                                 | reference: every lever, budget attested   |
+| brivio       | —                                                 | budget attested                           |
+| vitals       | —                                                 |                                           |
+| titi         | —                                                 |                                           |
+| axiom        | —                                                 |                                           |
+| money        | —                                                 | cache is in the reusable workflow (`info`)|
+| caelia       | —                                                 | `CAELIA_VERIFY_NO_CACHE=1` is deliberate  |
+| workspace-ai | —                                                 | no turbo/nx pipeline (`info`)             |
+| mmo          | `parallel-hooks-or-gates`                         | budget attested                           |
+| HIDE         | `parallel-hooks-or-gates`                         | budget attested                           |
+| dashy        | `parallel-hooks-or-gates`                         | budget attested                           |
+| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget`  | blocked: a live sibling edits the doc     |
+| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget`  | blocked: same                             |
+| afti         | `slowest-gate-budget`                             | blocked: same                             |
+
+The only lever left across the fleet is **`parallel-hooks-or-gates`** (metu, mmo, HIDE, notai, dashy):
+those hooks run their commands in series. HIDE is the clearest case — `cargo fmt` then `cargo clippy`
+over the same crate graph, sequentially. metu / notai / afti also carry the budget attestation as an
+open item: their `codwen.standard.json` is being edited by another session right now, so the change was
+not written there (a shared-clone rule: never touch a file with an active owner).
 
 `remote-cache`, `hooks-scoped-to-staged` and `parallel-hooks-or-gates` are **not** naive glob+regex
 checks any more: a global scan cannot see a cache inside a reusable workflow, a staged scope inside a
