@@ -7,19 +7,8 @@
   "severity": "high",
   "level": "core",
   "appliesTo": {
-    "kinds": [
-      "product",
-      "app",
-      "site",
-      "service"
-    ],
-    "surfaces": [
-      "web",
-      "desktop",
-      "android",
-      "ios",
-      "extension"
-    ]
+    "kinds": ["product", "app", "site", "service"],
+    "surfaces": ["web", "desktop", "android", "ios", "extension"]
   },
   "paths": [
     "**/app/**",

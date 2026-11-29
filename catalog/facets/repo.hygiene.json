@@ -7,12 +7,8 @@
   "severity": "high",
   "level": "core",
   "appliesTo": {
-    "kinds": [
-      "*"
-    ],
-    "surfaces": [
-      "*"
-    ]
+    "kinds": ["*"],
+    "surfaces": ["*"]
   },
   "agent": {
     "instruction": "Add the missing file at the repo root; never rewrite an existing one just to match this facet.",
@@ -36,9 +32,7 @@
     {
       "id": "gitignore",
       "type": "file-exists",
-      "anyOf": [
-        ".gitignore"
-      ],
+      "anyOf": [".gitignore"],
       "message": "no .gitignore",
       "fix": "add .gitignore covering node_modules, build output, .env*, editor and OS files",
       "level": "core"
@@ -46,9 +40,7 @@
     {
       "id": "gitattributes",
       "type": "file-exists",
-      "anyOf": [
-        ".gitattributes"
-      ],
+      "anyOf": [".gitattributes"],
       "message": "no .gitattributes",
       "fix": "add .gitattributes pinning line endings (`* text=auto eol=lf`, `*.ps1 text eol=crlf`) — system core.autocrlf=true makes this load-bearing on Windows",
       "level": "recommended"
@@ -56,9 +48,7 @@
     {
       "id": "gitignore-covers-env",
       "type": "text-match",
-      "globs": [
-        ".gitignore"
-      ],
+      "globs": [".gitignore"],
       "pattern": "^\\s*\\*?\\.env",
       "flags": "m",
       "mode": "any",
@@ -69,13 +59,7 @@
     {
       "id": "license-or-notice",
       "type": "file-exists",
-      "anyOf": [
-        "LICENSE",
-        "LICENSE.md",
-        "LICENSE.txt",
-        "COPYING",
-        "NOTICE"
-      ],
+      "anyOf": ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "NOTICE"],
       "message": "no LICENSE or NOTICE — the default is 'all rights reserved', which blocks every consumer",
       "fix": "add LICENSE (or NOTICE with the terms) and reference it from README",
       "level": "recommended"
@@ -83,9 +67,7 @@
     {
       "id": "editorconfig",
       "type": "file-exists",
-      "anyOf": [
-        ".editorconfig"
-      ],
+      "anyOf": [".editorconfig"],
       "message": "no .editorconfig",
       "fix": "add .editorconfig with charset=utf-8, end_of_line=lf, insert_final_newline=true",
       "level": "advanced"
