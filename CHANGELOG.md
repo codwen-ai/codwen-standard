@@ -4,6 +4,22 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## Catalog 1.5.0 - 2026-11-29
+
+### Added
+
+- `brand.identity` **1.2.0 -> 1.3.0**, now **21 checks**: `icon-sizes-gate`. Nothing in a normal brand
+  pipeline catches a generated icon that is the wrong SIZE — the file is present, the sync `--check` is
+  green because the surface copy equals the generated file, and the generator is deterministic. Only the
+  pixel count is wrong, and the OS then upscales a 32 px layer into a 96 px slot: soft on screen,
+  invisible in a diff. The check also asserts the exact layer set of every `.ico` (a missing layer is
+  the same defect as a wrong one).
+- `templates/brand/scripts/icon-sizes.mjs` — the gate itself, scaffolded with the check and ready to
+  adopt: it derives the expected size from each generated file's NAME, so a new size never needs an
+  edit, and it skips a name that carries no size rather than guessing. Two tables are meant to be
+  edited per pack (`ICO_LAYERS` for the `.ico` layer sets, `FIXED` for role-named assets such as the
+  Open Graph card and the Apple touch icon).
+
 ## Catalog 1.4.0 - 2026-11-29
 
 ### Added
@@ -38,7 +54,7 @@ a time and is what a project pins in `codwen.standard.json`).
 - `codwen issues --dry-run --duplicates`: reads the open issues back and reports every facet whose
   marker is filed twice, still writing nothing.
 - `scripts/verify-pack.mjs`: packs the tarball and refuses a `bin` entry npm would strip. `npm pack
-  --dry-run` warns about nothing, so this is the only pre-publish signal for the defect that nearly
+--dry-run` warns about nothing, so this is the only pre-publish signal for the defect that nearly
   shipped a package with no CLI.
 - CI for this repository (`.github/workflows/ci.yml`): the tests, the catalog validation and the tarball
   gate on every push and pull request, with no install step, because the package has no dependencies.

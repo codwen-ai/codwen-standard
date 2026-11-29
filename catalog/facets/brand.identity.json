@@ -1,7 +1,7 @@
 {
   "id": "brand.identity",
   "title": "Brand identity assets",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "summary": "One source for the brand: the logo set, every platform's icon and favicon, the wordmark's rules, and a contrast proof on the palette - generated from tokens, never hand-edited per surface.",
   "why": "A brand that lives in six folders drifts into six logos. Shipping the wrong favicon or a transparent iOS icon is a visible defect that costs minutes to fix and is invisible until a user sees it.",
   "severity": "medium",
@@ -242,6 +242,19 @@
       "level": "recommended"
     },
     {
+      "id": "icon-sizes-gate",
+      "type": "file-exists",
+      "anyOf": [
+        "brand/scripts/icon-sizes.mjs",
+        "**/icon-sizes.mjs",
+        "**/check-icon-sizes.mjs",
+        "**/*icon-size*"
+      ],
+      "message": "nothing asserts that a generated icon is the pixel size its name promises",
+      "fix": "add a check that derives the expected size from each generated file's NAME and asserts the real PNG/ICO size (and the exact layer set of every .ico). A wrong-size icon passes every other gate - the file is present, in sync and deterministic, and the OS upscales it, which looks soft and is invisible in a diff",
+      "level": "advanced"
+    },
+    {
       "id": "brand-tokens-type",
       "type": "file-exists",
       "anyOf": [
@@ -301,6 +314,11 @@
       "id": "brand-fonts-licence",
       "template": "brand/fonts/README.md",
       "to": "brand/fonts/README.md"
+    },
+    {
+      "id": "icon-sizes-gate",
+      "template": "brand/scripts/icon-sizes.mjs",
+      "to": "brand/scripts/icon-sizes.mjs"
     }
   ]
 }
