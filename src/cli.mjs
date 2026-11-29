@@ -44,11 +44,14 @@ codwen — the Codwen Standard runner (advisory by default)
                                scan, and the version must not be published yet), then npm publish,
                                the tag, the GitHub release and a shasum check. A dry run by default;
                                --yes performs it.
-  codwen fleet --repos <dir> [--repos <dir> ...] [--json] [--md] [--html]
+  codwen fleet --repos <dir> [--repos <dir> ...] [--json] [--md] [--html] [--push [url]]
                                one verdict per repository, in one document: the counts and the missing
                                facets, worst severity first. --md renders a table (a job summary or a
                                 static page), --json the machine form a dashboard reads, and --html a
-                                self-contained page (no external request) for people.
+                                self-contained page (no external request) for people. --push POSTs the
+                                same document to the fleet panel (default
+                                https://ai.codai.ro/v1/standard/push) and reports on stderr; the key
+                                comes from --token or CODAI_API_KEY.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen mcp                   run the MCP server on stdio (agents)
@@ -69,6 +72,8 @@ function parseArgs(argv) {
     'catalog',
     'repo',
     'label-min',
+    'push',
+    'token',
   ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -363,7 +368,7 @@ export async function main(argv) {
     }
 
     case 'fleet': {
-      const { collectFleet, renderFleetHtml, renderFleetMd } = await import('./fleet.mjs');
+      const { buildPushPayload, collectFleet, pushFleet, renderFleetHtml, renderFleetMd } = await import('./fleet.mjs');
       const roots = (opts.repos ?? []).map((r) => resolve(r));
       if (!roots.length) {
         process.stderr.write('codwen fleet: pass at least one --repos <dir>\n');
@@ -382,6 +387,18 @@ export async function main(argv) {
       if (opts.html) process.stdout.write(renderFleetHtml(fleet));
       else if (opts.md && !opts.json) process.stdout.write(renderFleetMd(fleet));
       else process.stdout.write(`${JSON.stringify(fleet, null, 2)}\n`);
+      // The push is the LAST step and reports on stderr, so `--html > page.html --push` still writes a
+      // clean document while the operator sees whether the panel was fed.
+      if (opts.push) {
+        const token = opts.token ?? process.env.CODAI_API_KEY ?? process.env.CODWEN_API_KEY ?? '';
+        const result = await pushFleet(buildPushPayload(fleet), {
+          url: opts.push === true ? undefined : opts.push,
+          token,
+        });
+        process.stderr.write(
+          `codwen fleet: pushed ${fleet.repos.length} verdict(s) - ${result.repos ?? '?'} stored, ${result.removed ?? 0} removed\n`,
+        );
+      }
       return;
     }
 

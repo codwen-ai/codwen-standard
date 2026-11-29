@@ -20,6 +20,12 @@ a time and is what a project pins in `codwen.standard.json`).
   colour scheme, and it scrolls inside its own box on a narrow screen instead of clipping the columns.
 - This repository now onboards ITSELF: `codwen.standard.json` (profile `library`), which makes its own
   fleet row truthful instead of "not onboarded".
+- `codwen fleet --push [url]` (with `--token` or `CODAI_API_KEY`): POSTs the same document to the fleet
+  panel — `POST /v1/standard/push`, the gateway route that stores one verdict per repository — so the
+  page a person reads and the numbers an agent reads come from one collection. The push is the LAST step
+  and reports on stderr, so `codwen fleet --html > page.html --push` still writes a clean document; a
+  non-2xx THROWS (a failed push must never look like a success, or the panel shows a stale fleet as
+  current), the URL must be http(s), and the key is required — checked before anything is sent.
 - `SECURITY.md`: a private reporting path, and what the tool does with the machine it runs on.
 
 ### Fixed

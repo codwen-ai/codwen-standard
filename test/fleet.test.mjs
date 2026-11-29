@@ -6,7 +6,17 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { loadCatalog } from '../src/catalog.mjs';
-import { collectFleet, escapeHtml, renderFleetHtml, renderFleetMd, summarise } from '../src/fleet.mjs';
+import {
+  buildPushPayload,
+  collectFleet,
+  DEFAULT_PUSH_URL,
+  escapeHtml,
+  PUSH_SEVERITIES,
+  pushFleet,
+  renderFleetHtml,
+  renderFleetMd,
+  summarise,
+} from '../src/fleet.mjs';
 
 const roots = [];
 function mkroot(prefix) {
@@ -229,4 +239,168 @@ test('the table sits in its own scroll box, so a narrow screen scrolls it instea
   assert.ok(wrapStart > -1 && wrapEnd > wrapStart, 'the wrapper must exist');
   assert.ok(tableStart > wrapStart && tableStart < wrapEnd, 'the table must be inside the wrapper');
   assert.ok(html.includes('overflow-x: auto'), 'the wrapper must scroll');
+});
+
+// --- the push: the document the panel ingests, and the client that sends it -------------------------
+// The endpoint's zod schema is the contract. These tests pin OUR side of it, so a field renamed here
+// fails here instead of being silently dropped by the route.
+
+const iso = () => '2026-11-29T10:00:00.000Z';
+
+test('buildPushPayload maps a fleet onto the ingest schema, field for field', () => {
+  const payload = buildPushPayload({
+    generatedAt: iso(),
+    repos: [
+      {
+        root: 'E:/gh/x',
+        name: 'x',
+        kind: 'library',
+        standardJson: true,
+        profileError: false,
+        ok: false,
+        counts: { pass: 3, fail: 1, info: 2 },
+        failing: [
+          { facet: 'repo.hygiene', severity: 'high', checks: [{ id: 'absent', message: 'missing x', fix: 'add x' }] },
+        ],
+      },
+    ],
+  });
+  assert.equal(payload.generatedAt, iso());
+  const repo = payload.repos[0];
+  assert.deepEqual(Object.keys(repo), [
+    'repo',
+    'root',
+    'kind',
+    'onboarded',
+    'ok',
+    'pass',
+    'fail',
+    'info',
+    'worstSeverity',
+    'failing',
+  ]);
+  assert.deepEqual(repo, {
+    repo: 'x',
+    root: 'E:/gh/x',
+    kind: 'library',
+    onboarded: true,
+    ok: false,
+    pass: 3,
+    fail: 1,
+    info: 2,
+    worstSeverity: 'high',
+    failing: [
+      { facet: 'repo.hygiene', severity: 'high', checks: [{ id: 'absent', message: 'missing x', fix: 'add x' }] },
+    ],
+  });
+});
+
+test('the worst severity is the harshest one, and a label the endpoint does not know becomes none', () => {
+  const worstOf = (failing) =>
+    buildPushPayload({ generatedAt: iso(), repos: [{ name: 'r', ok: false, counts: {}, failing }] }).repos[0]
+      .worstSeverity;
+  assert.equal(
+    worstOf([
+      { facet: 'a', severity: 'low', checks: [] },
+      { facet: 'b', severity: 'critical', checks: [] },
+    ]),
+    'critical',
+  );
+  assert.equal(worstOf([{ facet: 'a', severity: 'medium', checks: [] }]), 'medium');
+  // Not in the enum the route validates against: sending it would reject the WHOLE push, so it is
+  // reported as "no worst severity" rather than guessed at.
+  assert.equal(worstOf([{ facet: 'a', severity: 'blocker', checks: [] }]), null);
+  assert.equal(worstOf([]), null);
+});
+
+test('a repository with no manifest goes out as not onboarded, and a count is always a non-negative integer', () => {
+  const repo = buildPushPayload({
+    generatedAt: iso(),
+    repos: [{ name: 'r', ok: true, counts: { pass: '4', fail: undefined, info: -2 } }],
+  }).repos[0];
+  assert.equal(repo.onboarded, false);
+  assert.equal(repo.pass, 4);
+  assert.equal(repo.fail, 0);
+  assert.equal(repo.info, 0);
+  assert.equal(repo.worstSeverity, null);
+  assert.deepEqual(repo.failing, []);
+});
+
+test('optional fields are dropped from the wire body instead of being sent as null', () => {
+  const wire = JSON.parse(
+    JSON.stringify(
+      buildPushPayload({
+        generatedAt: iso(),
+        repos: [
+          {
+            name: 'r',
+            ok: false,
+            counts: {},
+            failing: [{ facet: 'f', severity: 'low', checks: [{ id: 'c' }] }],
+          },
+        ],
+      }),
+    ),
+  );
+  assert.equal('root' in wire.repos[0], false, 'no root -> the key must be absent');
+  assert.equal('kind' in wire.repos[0], false, 'no kind -> the key must be absent');
+  assert.deepEqual(wire.repos[0].failing[0].checks[0], { id: 'c' }, 'an absent message/fix must not be null');
+});
+
+test('a long check message is truncated to the endpoint limit instead of rejecting the whole push', () => {
+  const long = 'x'.repeat(700);
+  const check = buildPushPayload({
+    generatedAt: iso(),
+    repos: [
+      { name: 'r', ok: false, counts: {}, failing: [{ facet: 'f', severity: 'low', checks: [{ id: 'c', message: long, fix: long }] }] },
+    ],
+  }).repos[0].failing[0].checks[0];
+  assert.equal(check.message.length, 600);
+  assert.equal(check.fix.length, 600);
+});
+
+test('pushFleet POSTs the document with the operator key and returns the endpoint reply', async () => {
+  let seen = null;
+  const reply = await pushFleet(
+    { generatedAt: iso(), repos: [] },
+    {
+      url: 'https://ai.codai.ro/v1/standard/push',
+      token: 'k',
+      fetch: async (url, init) => {
+        seen = { url, init };
+        return { ok: true, status: 200, text: async () => '{"ok":true,"repos":1,"removed":0}' };
+      },
+    },
+  );
+  assert.deepEqual(reply, { ok: true, repos: 1, removed: 0 });
+  assert.equal(seen.url, 'https://ai.codai.ro/v1/standard/push');
+  assert.equal(seen.init.method, 'POST');
+  assert.equal(seen.init.headers.authorization, 'Bearer k');
+  assert.equal(seen.init.headers['content-type'], 'application/json');
+  assert.deepEqual(JSON.parse(seen.init.body), { generatedAt: iso(), repos: [] });
+  assert.ok(seen.init.signal, 'a timeout must be attached, so a hung panel cannot hang the run');
+});
+
+test('pushFleet fails loudly: a non-2xx, a missing key and a non-http url are refused', async () => {
+  const payload = { generatedAt: iso(), repos: [] };
+  await assert.rejects(
+    () =>
+      pushFleet(payload, {
+        url: 'https://x/push',
+        token: 'k',
+        fetch: async () => ({ ok: false, status: 403, text: async () => 'forbidden' }),
+      }),
+    /HTTP 403 from https:\/\/x\/push - forbidden/,
+    'a failed push must never look like a success, or the panel shows a stale fleet as current',
+  );
+  await assert.rejects(() => pushFleet(payload, { url: 'https://x/push', token: '' }), /no key/);
+  await assert.rejects(
+    () => pushFleet(payload, { url: 'file:///tmp/x', token: 'k' }),
+    /url must be http\(s\)/,
+  );
+});
+
+test('the default push target is the gateway that already serves the agentq mirror', () => {
+  assert.equal(DEFAULT_PUSH_URL, 'https://ai.codai.ro/v1/standard/push');
+  assert.deepEqual([...PUSH_SEVERITIES].sort(), ['critical', 'high', 'low', 'medium']);
 });

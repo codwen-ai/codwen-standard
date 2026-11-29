@@ -147,7 +147,86 @@ export function escapeHtml(value) {
 /** The worst severity a repository reports, or null when it has none. */
 function worstSeverity(repo) {
   const rank = { critical: 0, high: 1, medium: 2, low: 3 };
-  return repo.failing.map((f) => f.severity).sort((a, b) => (rank[a] ?? 9) - (rank[b] ?? 9))[0] ?? null;
+  // `?? []`: a report assembled elsewhere (or a hand-written document passed to --push) may carry no
+  // `failing` list at all, and "no findings" must not be a crash.
+  return (repo.failing ?? []).map((f) => f.severity).sort((a, b) => (rank[a] ?? 9) - (rank[b] ?? 9))[0] ?? null;
+}
+
+/** The severities the ingest endpoint accepts. A catalog could carry another label, and the endpoint
+ *  would reject the whole push for it, so anything off this list is reported as "no worst severity". */
+export const PUSH_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
+
+/** Where an operator push goes by default: the gateway serves `/v1/standard/push` beside `/v1/agentq/sync`. */
+export const DEFAULT_PUSH_URL = 'https://ai.codai.ro/v1/standard/push';
+
+/** A count from a report, as a non-negative integer the schema accepts. */
+function count(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/**
+ * The document `POST /v1/standard/push` accepts. The endpoint's schema is the contract, so this mapping
+ * is pure and pinned by a test: a field renamed here would otherwise be silently dropped by the route.
+ * `message`/`fix` are omitted when absent (the schema makes them optional) and truncated to its limits.
+ * @param {Awaited<ReturnType<typeof collectFleet>>} fleet
+ */
+export function buildPushPayload(fleet) {
+  const worst = (repo) => {
+    const value = worstSeverity(repo);
+    return value && PUSH_SEVERITIES.has(value) ? value : null;
+  };
+  return {
+    generatedAt: new Date(fleet.generatedAt).toISOString(),
+    repos: (fleet.repos ?? []).map((repo) => ({
+      repo: String(repo.name),
+      root: repo.root ? String(repo.root) : undefined,
+      kind: repo.kind ? String(repo.kind) : undefined,
+      onboarded: Boolean(repo.standardJson),
+      ok: Boolean(repo.ok),
+      pass: count(repo.counts?.pass),
+      fail: count(repo.counts?.fail),
+      info: count(repo.counts?.info),
+      worstSeverity: worst(repo),
+      failing: (repo.failing ?? []).map((facet) => ({
+        facet: String(facet.facet),
+        severity: String(facet.severity ?? 'medium'),
+        checks: (facet.checks ?? []).map((c) => ({
+          id: String(c.id),
+          ...(c.message ? { message: String(c.message).slice(0, 600) } : {}),
+          ...(c.fix ? { fix: String(c.fix).slice(0, 600) } : {}),
+        })),
+      })),
+    })),
+  };
+}
+
+/**
+ * Send one fleet document to the ingest endpoint. Throws on a non-2xx: a push that failed must never be
+ * reported as a success, because the panel would then show a stale fleet as if it were current.
+ * @param {object} payload  from buildPushPayload
+ * @param {{url?: string, token?: string, fetch?: Function, timeoutMs?: number}} [opts]
+ */
+export async function pushFleet(payload, opts = {}) {
+  const url = opts.url ?? DEFAULT_PUSH_URL;
+  if (!/^https?:\/\//.test(url)) throw new Error(`codwen fleet --push: url must be http(s), got ${url}`);
+  const token = opts.token ?? '';
+  if (!token) throw new Error('codwen fleet --push: no key - pass --token or set CODAI_API_KEY');
+  const fetchImpl = opts.fetch ?? globalThis.fetch;
+  if (typeof fetchImpl !== 'function') throw new Error('codwen fleet --push: no fetch available (node >= 22)');
+  const response = await fetchImpl(url, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`codwen fleet --push: HTTP ${response.status} from ${url} - ${text.slice(0, 300)}`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { raw: text };
+  }
 }
 
 /**
