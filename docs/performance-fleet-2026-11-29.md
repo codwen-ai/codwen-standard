@@ -95,14 +95,15 @@ lane is over it — no invented numbers) plus the `ci.slowest-gate-budget` attes
 **Verified end state** (both `codwen.standard.json` with the attestation AND `docs/performance.md` are on
 the repo's origin branch — checked with `git cat-file -e origin/<branch>:<path>`):
 
-| repo                                                        | state                                                                                         |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi | **on origin**                                                                                 |
-| dashy                                                       | **on origin** (`origin/main` = `2fd992c`) — the push landed once the foreign regeneration clear |
-| brivio                                                      | **landed** (`origin/dev` tip `c1ad1334d23`)                                                    |
-| afti                                                        | adoption + the CI cache are **on origin** (`fd10996`); the perf doc + attestation are not      |
-| codai                                                       | topic **published** (`publish/term-167788-20261129062428`), queued in `land:codai`; not landed |
-| metu, notai, afti                                           | perf doc + attestation NOT written — a live sibling session holds `codwen.standard.json`       |
+**13 of the 14 active repos are done** — both files are on the repo's origin branch:
+
+| repo                                                                     | state                                                                                          |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi               | **on origin**                                                                                  |
+| dashy                                                                     | **on origin** (`origin/main` = `2fd992c`) — the push landed once the foreign regeneration clear |
+| brivio                                                                   | **landed** (`origin/dev` tip `c1ad1334d23`)                                                    |
+| metu, notai, afti                                                         | **pushed** (`0412a21`, `5f34ce7`, `d67baed`) — written once their `codwen.standard.json` cleared |
+| codai                                                                    | topic **published** (`publish/term-167788-20261129062428`), queued in `land:codai`; not landed |
 
 **Correction to an earlier line in this file**: codai's land did **not** fail on a knip drift of
 `origin/main`. The failing attempt had run in `scratch-3`, a slot that carried foreign untracked state,
