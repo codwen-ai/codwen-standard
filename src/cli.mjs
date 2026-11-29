@@ -44,10 +44,11 @@ codwen — the Codwen Standard runner (advisory by default)
                                scan, and the version must not be published yet), then npm publish,
                                the tag, the GitHub release and a shasum check. A dry run by default;
                                --yes performs it.
-  codwen fleet --repos <dir> [--repos <dir> ...] [--md] [--json]
+  codwen fleet --repos <dir> [--repos <dir> ...] [--json] [--md] [--html]
                                one verdict per repository, in one document: the counts and the missing
                                facets, worst severity first. --md renders a table (a job summary or a
-                               static page), --json the machine form a dashboard reads.
+                                static page), --json the machine form a dashboard reads, and --html a
+                                self-contained page (no external request) for people.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen mcp                   run the MCP server on stdio (agents)
@@ -362,7 +363,7 @@ export async function main(argv) {
     }
 
     case 'fleet': {
-      const { collectFleet, renderFleetMd } = await import('./fleet.mjs');
+      const { collectFleet, renderFleetHtml, renderFleetMd } = await import('./fleet.mjs');
       const roots = (opts.repos ?? []).map((r) => resolve(r));
       if (!roots.length) {
         process.stderr.write('codwen fleet: pass at least one --repos <dir>\n');
@@ -378,7 +379,8 @@ export async function main(argv) {
       });
       // A fleet report is for a machine first: `--json` is the default so a missing flag cannot make a
       // dashboard parse a Markdown table.
-      if (opts.md && !opts.json) process.stdout.write(renderFleetMd(fleet));
+      if (opts.html) process.stdout.write(renderFleetHtml(fleet));
+      else if (opts.md && !opts.json) process.stdout.write(renderFleetMd(fleet));
       else process.stdout.write(`${JSON.stringify(fleet, null, 2)}\n`);
       return;
     }

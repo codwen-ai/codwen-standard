@@ -132,3 +132,149 @@ export function renderFleetMd(fleet) {
   }
   return `${lines.join('\n')}\n`;
 }
+
+/** Escape text for HTML. Everything interpolated into the page goes through this: a check message or a
+ *  directory name is DATA, and a repository called `<script>` must not become executable markup. */
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** The worst severity a repository reports, or null when it has none. */
+function worstSeverity(repo) {
+  const rank = { critical: 0, high: 1, medium: 2, low: 3 };
+  return repo.failing.map((f) => f.severity).sort((a, b) => (rank[a] ?? 9) - (rank[b] ?? 9))[0] ?? null;
+}
+
+/**
+ * The fleet as ONE self-contained HTML page: no external stylesheet, font, image or script, so it works
+ * offline, from a file, behind a strict CSP -- and opening it leaks nothing about a private repository to
+ * a third party. Pure, so the escaping and the structure are pinned by tests.
+ * @param {Awaited<ReturnType<typeof collectFleet>>} fleet
+ * @returns {string}
+ */
+export function renderFleetHtml(fleet) {
+  const e = escapeHtml;
+  const rows = fleet.repos
+    .map((repo) => {
+      const worst = worstSeverity(repo);
+      return `        <tr>
+          <th scope="row"><code>${e(repo.name)}</code></th>
+          <td>${e(repo.kind)}</td>
+          <td>${repo.standardJson ? 'yes' : '<strong>no</strong>'}</td>
+          <td class="num">${repo.counts.pass}</td>
+          <td class="num ${repo.ok ? 'ok' : 'bad'}">${repo.counts.fail}</td>
+          <td class="num">${repo.counts.info}</td>
+          <td>${worst ? `<span class="sev sev-${e(worst)}">${e(worst)}</span>` : '&mdash;'}</td>
+        </tr>`;
+    })
+    .join('\n');
+
+  const details = fleet.repos
+    .filter((repo) => repo.failing.length)
+    .map((repo) => {
+      const items = repo.failing
+        .map((facet) => {
+          const checks = facet.checks
+            .map(
+              (c) =>
+                `              <li><code>${e(c.id)}</code>${c.message ? ` &mdash; ${e(c.message)}` : ''}${c.fix ? `<br><span class="muted">fix: ${e(c.fix)}</span>` : ''}</li>`,
+            )
+            .join('\n');
+          return `          <li>
+            <strong>${e(facet.facet)}</strong> <span class="sev sev-${e(facet.severity)}">${e(facet.severity)}</span>
+            <ul>
+${checks}
+            </ul>
+          </li>`;
+        })
+        .join('\n');
+      return `      <section aria-labelledby="r-${e(repo.name)}">
+        <h3 id="r-${e(repo.name)}">${e(repo.name)} <span class="muted">&mdash; ${repo.failing.length} missing facet(s)</span></h3>
+        <ul>
+${items}
+        </ul>
+      </section>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codwen fleet verdict (${fleet.repos.length} repositories)</title>
+  <style>
+    :root {
+      --bg: #ffffff; --fg: #14161a; --muted: #5a6270; --line: #d6dae1; --card: #f6f7f9;
+      --ok: #1a6b3c; --bad: #a4262c; --crit: #7a1620; --med: #7a5200; --low: #444c59;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14161a; --fg: #eceef2; --muted: #a5adba; --line: #333a45; --card: #1c2029;
+        --ok: #6ed49a; --bad: #ff9aa2; --crit: #ffb3ba; --med: #f0c674; --low: #b6bdc9;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 2rem 1rem 4rem; background: var(--bg); color: var(--fg);
+      font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 68rem; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+    h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+    .muted { color: var(--muted); font-weight: 400; }
+    .summary { color: var(--muted); margin: 0 0 1.5rem; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); }
+     /* A seven-column table does not fit a phone. Scrolling it inside its own box keeps the page usable
+       instead of clipping the columns a reader needs most (fail count, severity). */
+     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    caption { text-align: left; padding: .5rem 0; color: var(--muted); }
+    th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+    thead th { background: var(--card); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.ok { color: var(--ok); }
+    td.bad { color: var(--bad); font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+    .sev { font-weight: 600; text-transform: uppercase; font-size: .72em; letter-spacing: .04em; }
+    .sev-critical { color: var(--crit); } .sev-high { color: var(--bad); }
+    .sev-medium { color: var(--med); } .sev-low { color: var(--low); }
+    section { border-top: 1px solid var(--line); padding-top: .5rem; }
+    ul { margin: .25rem 0 .5rem; padding-left: 1.2rem; }
+    li { margin: .2rem 0; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Codwen fleet verdict</h1>
+    <p class="summary">${fleet.repos.length} repositories &middot; <strong>${fleet.totals.ok}</strong> passing &middot; <strong>${fleet.totals.failing}</strong> with findings &middot; generated ${e(fleet.generatedAt)}</p>
+    <div class="table-wrap">
+    <table>
+      <caption>Verdict per repository. A repository without <code>codwen.standard.json</code> is reported as not onboarded, never as passing.</caption>
+      <thead>
+        <tr>
+          <th scope="col">repository</th>
+          <th scope="col">kind</th>
+          <th scope="col">onboarded</th>
+          <th scope="col">pass</th>
+          <th scope="col">fail</th>
+          <th scope="col">info</th>
+          <th scope="col">worst severity</th>
+        </tr>
+      </thead>
+      <tbody>
+${rows}
+      </tbody>
+    </table>
+    </div>
+${details}
+  </main>
+</body>
+</html>
+`;
+}

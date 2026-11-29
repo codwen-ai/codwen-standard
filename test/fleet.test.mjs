@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { loadCatalog } from '../src/catalog.mjs';
-import { collectFleet, renderFleetMd, summarise } from '../src/fleet.mjs';
+import { collectFleet, escapeHtml, renderFleetHtml, renderFleetMd, summarise } from '../src/fleet.mjs';
 
 const roots = [];
 function mkroot(prefix) {
@@ -134,4 +134,99 @@ test('renderFleetMd says how many repositories are passing', () => {
 test('the shipped catalog is loadable by the fleet command', () => {
   // collectFleet defaults to loadCatalog(); this pins that the default works, independent of the CLI.
   assert.ok(loadCatalog().facets.length > 50);
+});
+
+// --- the HTML page -----------------------------------------------------------------------------
+
+function fakeFleet(repos) {
+  return {
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    repos,
+    totals: { repos: repos.length, ok: repos.filter((r) => r.ok).length, failing: repos.filter((r) => !r.ok).length, bySeverity: {} },
+  };
+}
+
+const repo = (over = {}) => ({
+  root: 'E:/x',
+  name: 'x',
+  kind: 'library',
+  standardJson: true,
+  profileError: false,
+  ok: true,
+  counts: { pass: 3, fail: 0, info: 0 },
+  failing: [],
+  ...over,
+});
+
+test('escapeHtml neutralises every character that can break out of markup or an attribute', () => {
+  assert.equal(escapeHtml('<script>alert(1)</script>'), '&lt;script&gt;alert(1)&lt;/script&gt;');
+  assert.equal(escapeHtml('a & b'), 'a &amp; b');
+  assert.equal(escapeHtml(`" onmouseover="x`), '&quot; onmouseover=&quot;x');
+  assert.equal(escapeHtml(`it's`), 'it&#39;s');
+  assert.equal(escapeHtml(undefined), '');
+});
+
+test('a hostile repository name or message cannot inject markup into the page', () => {
+  // A directory name and a check message are DATA. The page is opened in a browser, so this is the one
+  // place in the tool where unescaped output is executable.
+  const hostile = fakeFleet([
+    repo({
+      name: '<img src=x onerror=alert(1)>',
+      counts: { pass: 0, fail: 1, info: 0 },
+      ok: false,
+      failing: [
+        {
+          facet: 'x.y',
+          severity: 'high',
+          checks: [{ id: 'c', message: '</li><script>alert(2)</script>', fix: '"><b>bold</b>' }],
+        },
+      ],
+    }),
+  ]);
+  const html = renderFleetHtml(hostile);
+  assert.equal(html.includes('<img src=x'), false, 'the repository name must be escaped');
+  assert.equal(html.includes('<script>alert(2)'), false, 'the message must be escaped');
+  assert.equal(html.includes('<b>bold</b>'), false, 'the fix text must be escaped');
+  assert.ok(html.includes('&lt;script&gt;alert(2)'), 'the escaped form must still be visible');
+});
+
+test('the page is self-contained: no script, no external resource', () => {
+  // Opening a page about PRIVATE repositories must not tell a third party anything, and it must work
+  // offline from a file:// path.
+  const html = renderFleetHtml(fakeFleet([repo()]));
+  assert.equal(/<script/i.test(html), false, 'no script tags');
+  assert.equal(/\ssrc=/i.test(html), false, 'no src attributes');
+  assert.equal(/\shref=/i.test(html), false, 'no links out');
+  assert.equal(/https?:\/\//i.test(html.replace(/https:\/\/standard\.codwen\.com/g, '')), false, 'no external URLs');
+  assert.ok(html.startsWith('<!doctype html>'));
+});
+
+test('the page is a real table with column headers, and one row per repository', () => {
+  const html = renderFleetHtml(fakeFleet([repo({ name: 'alpha' }), repo({ name: 'beta' })]));
+  assert.ok(html.includes('<html lang="en">'), 'the language must be declared');
+  assert.ok((html.match(/<th scope="col">/g) ?? []).length >= 6, 'every column needs a scope');
+  assert.ok((html.match(/<th scope="row">/g) ?? []).length === 2, 'one row header per repository');
+  assert.ok(html.includes('alpha') && html.includes('beta'));
+  assert.ok(html.includes('<caption>'), 'the table needs a caption');
+});
+
+test('a repository without findings is not given a detail section', () => {
+  const html = renderFleetHtml(fakeFleet([repo({ name: 'clean' }), repo({ name: 'dirty', ok: false, counts: { pass: 0, fail: 1, info: 0 }, failing: [{ facet: 'a.b', severity: 'low', checks: [{ id: 'c', message: 'm' }] }] })]));
+  assert.equal(html.includes('id="r-clean"'), false);
+  assert.ok(html.includes('id="r-dirty"'));
+});
+
+test('the page says how many repositories are passing', () => {
+  const html = renderFleetHtml(fakeFleet([repo({ name: 'a' })]));
+  assert.ok(html.includes('<strong>1</strong> passing'));
+});
+
+test('the table sits in its own scroll box, so a narrow screen scrolls it instead of clipping it', () => {
+  const html = renderFleetHtml(fakeFleet([repo()]));
+  const wrapStart = html.indexOf('<div class="table-wrap">');
+  const wrapEnd = html.indexOf('</div>', wrapStart);
+  const tableStart = html.indexOf('<table>');
+  assert.ok(wrapStart > -1 && wrapEnd > wrapStart, 'the wrapper must exist');
+  assert.ok(tableStart > wrapStart && tableStart < wrapEnd, 'the table must be inside the wrapper');
+  assert.ok(html.includes('overflow-x: auto'), 'the wrapper must scroll');
 });

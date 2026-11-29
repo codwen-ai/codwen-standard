@@ -13,6 +13,11 @@ a time and is what a project pins in `codwen.standard.json`).
   job summary or a static page). It runs in-process, so seventeen repositories cost one Node start. The
   first version of this logic was a PowerShell script that shelled out per repository; it could not be
   tested, lost its counters to a wrong regex, and twice swept zero repositories while reporting success.
+- `codwen fleet --html`: the same fleet as ONE self-contained page — no stylesheet, font, image or
+  script to fetch, so it works offline, from a file, behind a strict CSP, and opening it tells no third
+  party anything about a private repository. Every interpolated value is escaped (a repository name or a
+  check message is data), the table has column and row headers plus a caption, it follows the OS
+  colour scheme, and it scrolls inside its own box on a narrow screen instead of clipping the columns.
 - This repository now onboards ITSELF: `codwen.standard.json` (profile `library`), which makes its own
   fleet row truthful instead of "not onboarded".
 - `SECURITY.md`: a private reporting path, and what the tool does with the machine it runs on.
