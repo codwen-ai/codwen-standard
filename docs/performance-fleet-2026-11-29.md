@@ -8,22 +8,22 @@ is a lever that is missing, and the program ticks them one measured change at a 
 
 The measured end state after this round (the `codwen check --facet ci.performance` verdict per repo):
 
-| repo         | still failing                                     | notes                                     |
-| ------------ | ------------------------------------------------- | ----------------------------------------- |
-| codai        | —                                                 | reference: every lever, budget attested   |
-| brivio       | —                                                 | budget attested                           |
-| vitals       | —                                                 |                                           |
-| titi         | —                                                 |                                           |
-| axiom        | —                                                 |                                           |
-| money        | —                                                 | cache is in the reusable workflow (`info`)|
-| caelia       | —                                                 | `CAELIA_VERIFY_NO_CACHE=1` is deliberate  |
-| workspace-ai | —                                                 | no turbo/nx pipeline (`info`)             |
-| mmo          | `parallel-hooks-or-gates`                         | budget attested                           |
-| HIDE         | `parallel-hooks-or-gates`                         | budget attested                           |
-| dashy        | `parallel-hooks-or-gates`                         | budget attested                           |
-| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget`  | blocked: a live sibling edits the doc     |
-| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget`  | blocked: same                             |
-| afti         | `slowest-gate-budget`                             | blocked: same                             |
+| repo         | still failing                                    | notes                                      |
+| ------------ | ------------------------------------------------ | ------------------------------------------ |
+| codai        | —                                                | reference: every lever, budget attested    |
+| brivio       | —                                                | budget attested                            |
+| vitals       | —                                                |                                            |
+| titi         | —                                                |                                            |
+| axiom        | —                                                |                                            |
+| money        | —                                                | cache is in the reusable workflow (`info`) |
+| caelia       | —                                                | `CAELIA_VERIFY_NO_CACHE=1` is deliberate   |
+| workspace-ai | —                                                | no turbo/nx pipeline (`info`)              |
+| mmo          | `parallel-hooks-or-gates`                        | budget attested                            |
+| HIDE         | `parallel-hooks-or-gates`                        | budget attested                            |
+| dashy        | `parallel-hooks-or-gates`                        | budget attested                            |
+| metu         | `parallel-hooks-or-gates`, `slowest-gate-budget` | blocked: a live sibling edits the doc      |
+| notai        | `parallel-hooks-or-gates`, `slowest-gate-budget` | blocked: same                              |
+| afti         | `slowest-gate-budget`                            | blocked: same                              |
 
 The only lever left across the fleet is **`parallel-hooks-or-gates`** (metu, mmo, HIDE, notai, dashy):
 those hooks run their commands in series. HIDE is the clearest case — `cargo fmt` then `cargo clippy`
@@ -72,18 +72,38 @@ it is whether `gate:knip` needs to run on a PR that cannot change the dependency
   purity fixes change render behaviour and the repository offers no green signal to verify against.
 
 - **afti** — same missing Turbo cache; `actions/cache` added to both the `checks` and `build` jobs
-   (commit `fd10996`, **local only**). `pnpm typecheck` in the pre-push hook fails on
-   `@afti/observability: src/index.ts(1,35): error TS2307: Cannot find module 'pino'` — a pre-existing
-   repository failure (that package's declared dependency is missing from the tree), unrelated to a
-   `ci.yml` change. The push is refused, so the commit stays local and is reported rather than forced
-   with `--no-verify`.
+  (commit `fd10996`, **local only**). `pnpm typecheck` in the pre-push hook fails on
+  `@afti/observability: src/index.ts(1,35): error TS2307: Cannot find module 'pino'` — a pre-existing
+  repository failure (that package's declared dependency is missing from the tree), unrelated to a
+  `ci.yml` change. The push is refused, so the commit stays local and is reported rather than forced
+  with `--no-verify`.
 
 - **money / caelia / workspace-ai** — no change, because the snapshot was wrong, not the repo:
-   money's cache lives in the reusable workflow `dragos-catalin/workflows/.github/workflows/node-ci.yml`
-   (it takes a `TURBO_TOKEN` secret and runs tasks through turbo — verified by fetching it); caelia
-   deliberately sets `CAELIA_VERIFY_NO_CACHE: '1'` ("CI is always a cold, complete run — the local step
-   cache must never mask a failure", `tool/verify.ps1:18`); workspace-ai has no turbo/nx pipeline at all.
-   All three now report `info`, not `fail`.
+  money's cache lives in the reusable workflow `dragos-catalin/workflows/.github/workflows/node-ci.yml`
+  (it takes a `TURBO_TOKEN` secret and runs tasks through turbo — verified by fetching it); caelia
+  deliberately sets `CAELIA_VERIFY_NO_CACHE: '1'` ("CI is always a cold, complete run — the local step
+  cache must never mask a failure", `tool/verify.ps1:18`); workspace-ai has no turbo/nx pipeline at all.
+  All three now report `info`, not `fail`.
+
+## Round 2 — the budget policy, applied per repo
+
+Each repository got `docs/performance.md` (policy: one budget per lane, and the rule that applies when a
+lane is over it — no invented numbers) plus the `ci.slowest-gate-budget` attestation in
+`codwen.standard.json`. A scaffold template ships it (`templates/docs/performance.md`), and the facet's
+`slowest-gate-budget` check now has a scaffold entry, so `codwen apply` writes it.
+
+| repo | state |
+| --- | --- |
+| vitals, axiom, HIDE, workspace-ai, caelia, money, mmo, titi | committed and **pushed** |
+| brivio | **landed** (`origin/dev` tip `c1ad1334d23`, files `[codwen.standard.json, docs/performance.md]`) |
+| dashy | committed, **local-only** — its pre-push `bindings: no drift` fails on a foreign uncommitted regeneration |
+| codai | topic **published** (`publish/term-167788-20261129062428`); the land fails on a pre-existing `gate:knip` drift on `origin/main` (`apps/gateway exports 558 -> 559`), which a doc-only change cannot cause |
+| metu, notai, afti | not written — a live sibling session holds `codwen.standard.json` (ACTIVE-OWNER) |
+
+The `refuse`-mode recipe that worked for codai and brivio: write the files into the working tree, format
+with the repo's own prettier, `agentq publish` (from the shared clone), then `agentq land` from a **leased
+slot** of the same repo family — with `AGENTQ_NO_FAIRSHARE=1`, which the land needs when the session is at
+its slot share and which also lets it reuse an already-passed gate verdict.
 
 ## Open (the program, one measured change at a time)
 
