@@ -1,0 +1,20 @@
+[
+  {
+    "date": "2026-11-30",
+    "dead": [
+      "brand.identity#icon-sizes-gate",
+      "notifications.channels#templates",
+      "release.provenance#provenance-script"
+    ],
+    "deadText": [],
+    "unproven": [
+      "privacy.consent#att-for-tracking",
+      "privacy.data#dsr-export",
+      "release.environment#env-key",
+      "release.environment#env-enum",
+      "release.environment#banner-rendered",
+      "security.baseline#no-credentials-in-source",
+      "suite.model#product-switcher"
+    ]
+  }
+]

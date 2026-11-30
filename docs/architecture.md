@@ -78,8 +78,9 @@ The catalog is JSON. Adding a capability is a new file under `catalog/facets/`; 
 The runner implements only the check _types_ (the 10 questions below). This split has three effects:
 the same catalog can be read by any language (a port re-implements the types, not the facets); a typo
 in a facet is a validation error, not a code path; and the catalog can be versioned and pinned
-independently of the runner. `catalog.json` carries `catalogVersion` (currently `1.1.0`), and the
-runner reports `catalogDrift: true` when a project pins `standard` and the catalog does not satisfy it.
+independently of the runner. `catalog.json` carries `catalogVersion` (a facet moves it; `1.7.0` at the
+time of writing), and the runner reports `catalogDrift: true` when a project pins `standard` and the
+catalog does not satisfy it.
 
 ## The check-type registry
 
@@ -101,3 +102,54 @@ without spawning anything; `deep` means it runs only with `--deep`.
 
 `custom-script` and `http-probe` return `skip` (not `fail`) when run without `--deep`, so a normal run
 is silent about them rather than wrong.
+
+## The `dead-probes` audit, and its `--json` contract
+
+`codwen dead-probes --repos <dir> ... --json` answers a different question from `codwen check`: not "is
+this repository conformant" but "can this CATALOG be satisfied at all". A check whose glob or regex
+matches nothing anywhere can never pass, so it files a finding no fix can close — that is a defect in
+the catalogue, and it is invisible in a report that only says `fail`.
+
+Read it as a contract: the top-level keys below are the fixed part, and a consumer may rely on them.
+An entry is always `{ facet, id, ... }`, with `facet` and `id` forming the key `facet#id`.
+
+| field              | meaning                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `repositories`     | the repository names the verdict is over (by last path segment)                                                 |
+| `checks`           | how many `file-exists` checks were judged                                                                       |
+| `dead[]`           | `file-exists`: every pattern matched 0 repositories (`patterns`) — a broken probe, or a feature nobody has yet |
+| `partial[]`        | the check matches somewhere, but `neverMatched` lists patterns that matched nothing anywhere                    |
+| `textChecks`       | how many `text-match` checks were judged                                                                        |
+| `deadText[]`       | the regex matched nothing in any repository (`pattern`, `mode`)                                                 |
+| `inconclusiveText[]` | 0 passes, but `unproven` says why (`truncated scan`: the caps bound; `silent none-check`: a `none` guard staying silent is what it is FOR) |
+| `manifestChecks`   | how many `dep-present` / `script-present` checks were judged                                                    |
+| `unadopted[]`      | no repository declares the name (`names`); `nearMiss[]` carries the same tokens in another order — that one IS a defect |
+| `since`            | per dead entry, present only with `--history`: the first date the history saw it                                 |
+| `refused`          | set instead of a verdict when fewer than `--min-roots` roots were given                                          |
+
+```json
+{
+  "repositories": ["codai", "brivio"],
+  "checks": 118,
+  "dead": [{ "facet": "release.provenance", "id": "provenance-script", "patterns": ["scripts/verify-provenance.mjs"], "matched": [], "matchedCount": 0, "since": "2026-11-30" }],
+  "partial": [],
+  "textChecks": 151,
+  "deadText": [],
+  "inconclusiveText": [{ "facet": "config.env", "id": "env-validated", "unproven": "truncated scan" }],
+  "manifestChecks": 3,
+  "unadopted": [{ "facet": "observability.telemetry", "id": "tracing", "type": "dep-present", "names": ["@opentelemetry/api"], "nearMiss": [] }]
+}
+```
+
+Two readings the shape forces, both learned by getting them wrong first:
+
+- **UNADOPTED is not DEAD.** A manifest check names a dependency or a script directly, so there is no
+  pattern that can be wrong — nobody declaring it measures ADOPTION, and the fix is a repository adding
+  it. Only `nearMiss` (the same tokens in another order, `check:brand` where the check asks for
+  `brand:check`) is a defect, because that is a check that can never fire while looking satisfied.
+- **UNPROVEN is not DEAD.** The text scan is capped (see `docs/perf.md`); a truncated scan is reported
+  instead of a verdict, and `--deep` is what settles it. A `none`-mode guard that stays silent is the
+  same class: silence is what that mode is for, so it cannot be told apart from "nothing to detect".
+
+`--fail-on dead,dead-text,unproven` chooses which classes make the command exit 1 (default
+`dead,dead-text`); exit 2 means refused or bad input, never a verdict.

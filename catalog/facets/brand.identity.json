@@ -1,7 +1,7 @@
 {
   "id": "brand.identity",
   "title": "Brand identity assets",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "summary": "One source for the brand: the logo set, every platform's icon and favicon, the wordmark's rules, and a contrast proof on the palette - generated from tokens, never hand-edited per surface.",
   "why": "A brand that lives in six folders drifts into six logos. Shipping the wrong favicon or a transparent iOS icon is a visible defect that costs minutes to fix and is invisible until a user sees it.",
   "severity": "medium",
@@ -188,7 +188,12 @@
     {
       "id": "brand-book-imagery",
       "type": "text-match",
-      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
+      "globs": [
+        "**/BRAND.md",
+        "brand/**/*.md",
+        "**/brand/**/*.md",
+        "docs/**/brand*.md"
+      ],
       "pattern": "(^|\\n)#{1,3} *Imagery|illustration (style|rules)|banned imagery|stock (photo|imagery)",
       "mode": "any",
       "message": "the brand book does not document imagery (what to show and what is banned)",
@@ -198,8 +203,14 @@
     {
       "id": "brand-book-usage-policy",
       "type": "text-match",
-      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
-      "pattern": "(^|\\n)#{1,3} *(Trademark|Brand usage|Usage policy)|\\btrademark\\b|may not .{0,40}(logo|mark)",
+      "globs": [
+        "**/BRAND.md",
+        "brand/**/*.md",
+        "**/brand/**/*.md",
+        "docs/**/brand*.md",
+        "**/TRADEMARK*.md"
+      ],
+      "pattern": "(^|\\n)#{1,3} *(Trademark|Brand usage|Usage policy)|\\btrade[- ]?mark\\b|may not .{0,40}(logo|mark)",
       "mode": "any",
       "message": "no trademark / brand-usage policy (who may use the mark and how)",
       "fix": "state who owns the mark, what a third party may do without asking, what is forbidden, and how a fork or a client may be described in words",
@@ -208,8 +219,13 @@
     {
       "id": "brand-book-placement",
       "type": "text-match",
-      "globs": ["**/BRAND.md", "brand/**/*.md", "docs/**/brand*.md"],
-      "pattern": "(^|\\n)#{1,3} *(Logo placement|Placement|Sizes)|which form|per (placement|use case)",
+      "globs": [
+        "**/BRAND.md",
+        "brand/**/*.md",
+        "**/brand/**/*.md",
+        "docs/**/brand*.md"
+      ],
+      "pattern": "(^|\\n)#{1,3} *(Logo placement|Placement|Sizes)|which form|per (placement|use case)|[Mm]inimum size|clear space",
       "mode": "any",
       "message": "no placement matrix: which form of the logo at which size for which surface",
       "fix": "add a table of placement to form to minimum size, and the rule that below a minimum you step down the form rather than scale it up",

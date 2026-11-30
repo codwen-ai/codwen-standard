@@ -18,6 +18,8 @@
 import { loadCatalog } from './catalog.mjs';
 import { buildFileList, createGlobber } from './glob.mjs';
 import { runCheck } from './checks.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // `checks.mjs` keeps its two verdict literals private; mirroring them here is cheaper than widening
 // another module's public surface for the sake of one caller that compares its verdicts.
@@ -64,6 +66,82 @@ export function textMatchChecks(catalog = loadCatalog()) {
   return checks;
 }
 
+/** Every manifest check — `dep-present` and `script-present`: a NAME, with no pattern that can be wrong. */
+export function manifestChecks(catalog = loadCatalog()) {
+  const checks = [];
+  for (const facet of catalog.facets) {
+    for (const check of facet.checks ?? []) {
+      if (check.type === 'dep-present') {
+        const names = check.deps ?? [];
+        if (names.length) checks.push({ facet: facet.id, id: check.id, type: check.type, names, kind: check });
+      } else if (check.type === 'script-present' && check.script) {
+        checks.push({ facet: facet.id, id: check.id, type: check.type, names: [check.script], kind: check });
+      }
+    }
+  }
+  return checks;
+}
+
+/** `check:brand` and `brand:check` are the same tokens in another order — a real defect, not a wording. */
+export function tokenKey(name) {
+  return String(name)
+    .toLowerCase()
+    .split(/[:\-_.]+/)
+    .filter(Boolean)
+    .sort()
+    .join(':');
+}
+
+/**
+ * The manifest checks no repository satisfies.
+ *
+ * These are deliberately NOT called DEAD. A glob can be WRONG — the artefact exists and the probe cannot
+ * see it — but a manifest check names a dependency or a script key directly, so "no repository declares
+ * it" measures ADOPTION, which is the whole point of a standard: the repository is expected to add it.
+ * One thing here IS a defect, and it is reported separately: a key one repository spells as the same
+ * tokens in another order (a `check:brand` where the check asks for `brand:check`), which is how a check
+ * silently measures nothing at all.
+ *
+ * @returns {Promise<Array<{facet: string, id: string, type: string, names: string[], nearMiss: string[]}>>}
+ */
+export async function auditManifestChecks(repos, catalog = loadCatalog()) {
+  const checks = manifestChecks(catalog);
+  const declared = { 'dep-present': new Set(), 'script-present': new Set() };
+  for (const repo of repos) {
+    let pkg;
+    try {
+      pkg = JSON.parse(readFileSync(join(repo.root, 'package.json'), 'utf8'));
+    } catch {
+      // A repository with no readable package.json declares nothing; that is not an error here.
+      continue;
+    }
+    const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}), ...(pkg.peerDependencies ?? {}), ...(pkg.optionalDependencies ?? {}) };
+    for (const key of Object.keys(deps)) declared['dep-present'].add(key);
+    for (const key of Object.keys(pkg.scripts ?? {})) declared['script-present'].add(key);
+  }
+
+  const unadopted = [];
+  for (const check of checks) {
+    let adopted = false;
+    for (const repo of repos) {
+      const glob = createGlobber(repo.root, { files: repo.files });
+      const res = await runCheck(check.kind, { root: repo.root, glob });
+      if (res.status === PASS) {
+        adopted = true;
+        break;
+      }
+    }
+    if (adopted) continue;
+    const near = new Set();
+    for (const name of check.names) {
+      const want = tokenKey(name);
+      for (const key of declared[check.type]) if (tokenKey(key) === want) near.add(key);
+    }
+    unadopted.push({ facet: check.facet, id: check.id, type: check.type, names: check.names, nearMiss: [...near] });
+  }
+  return unadopted;
+}
+
 /**
  * @param {{roots?: string[], catalog?: object}} [options]
  * @returns {Promise<{repositories: string[], checks: number, dead: object[], partial: object[]}>}
@@ -72,6 +150,7 @@ export async function auditDeadProbes({
   roots = [],
   minRoots = MIN_ROOTS,
   deep = false,
+  history = [],
   catalog = loadCatalog(),
 } = {}) {
   // A single repository cannot separate "no pattern matches this anywhere" from "this repository does
@@ -158,7 +237,10 @@ export async function auditDeadProbes({
     else deadText.push(entry);
   }
 
-  return {
+  const manifest = manifestChecks(catalog);
+  const unadopted = await auditManifestChecks(repos, catalog);
+
+  const report = {
     repositories: repos.map((r) => r.name),
     checks: checks.length,
     dead,
@@ -166,7 +248,11 @@ export async function auditDeadProbes({
     textChecks: textChecks.length,
     deadText,
     inconclusiveText,
+    manifestChecks: manifest.length,
+    unadopted,
   };
+  if (history.length) annotateSince(report, history);
+  return report;
 }
 
 /** The human form. DEAD first, because that is the class that needs a decision. */
@@ -183,7 +269,7 @@ export function renderDeadProbes(report) {
   const lines = [];
   for (const entry of report.dead) {
     lines.push(
-      `DEAD     ${entry.facet}#${entry.id} — matched 0/${report.repositories.length} repositories`,
+      `DEAD     ${entry.facet}#${entry.id}${entry.since ? ` (since ${entry.since})` : ""} — matched 0/${report.repositories.length} repositories`,
     );
     lines.push(`         patterns: ${entry.patterns.join(" | ")}`);
   }
@@ -197,7 +283,7 @@ export function renderDeadProbes(report) {
   }
   for (const entry of report.deadText ?? []) {
     lines.push(
-      `DEAD-TEXT ${entry.facet}#${entry.id} — matched 0/${report.repositories.length} repositories`,
+      `DEAD-TEXT ${entry.facet}#${entry.id}${entry.since ? ` (since ${entry.since})` : ""} — matched 0/${report.repositories.length} repositories`,
     );
     lines.push(`          pattern: ${entry.pattern}`);
   }
@@ -224,5 +310,75 @@ export function renderDeadProbes(report) {
       "leave it if the feature is genuinely absent — do NOT widen a check to make a finding go away.",
     );
   }
+  const nearMiss = (report.unadopted ?? []).filter((u) => (u.nearMiss ?? []).length);
+  for (const entry of nearMiss) {
+    lines.push(`NEAR-MISS ${entry.facet}#${entry.id} — asks for ${entry.names.join("/")}, but a repository declares ${entry.nearMiss.join("/")}`);
+  }
+  for (const entry of report.unadopted ?? []) {
+    if ((entry.nearMiss ?? []).length) continue;
+    lines.push(`UNADOPTED ${entry.facet}#${entry.id} — no repository declares ${entry.type === "dep-present" ? "dep" : "script"} ${entry.names.join("/")}`);
+  }
+  if (report.manifestChecks !== undefined) {
+    lines.push(
+      `manifest checks: ${report.manifestChecks}; UNADOPTED ${(report.unadopted ?? []).length} (of which ${nearMiss.length} near-miss)`,
+    );
+    if ((report.unadopted ?? []).length) {
+      lines.push(
+        "UNADOPTED is not a defect: a manifest check names a dep or a script directly, so nobody declaring it",
+      );
+      lines.push(
+        "is ADOPTION, and the fix is a repository adding it. A NEAR-MISS is a defect: the same tokens in",
+      );
+      lines.push("another order is how a check measures nothing while looking satisfied.");
+    }
+  }
   return `${lines.join("\n")}\n`;
+}
+
+/** A history record is one run: the date, and the ids that were dead on it. */
+export function readHistory(path) {
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    // No file, or an unreadable one: an empty history is the honest answer, and the first run creates it.
+    return [];
+  }
+}
+
+/** The id form a history record stores, so a facet's check can be looked up by one key. */
+export function deadKey(entry) {
+  return `${entry.facet}#${entry.id}`;
+}
+
+/**
+ * Annotate every dead entry with the first date the history saw it, so a report can say "dead on the
+ * fleet since <date>" instead of only "dead now". An entry with no record is NEW and is dated today -
+ * which is exactly what the recorder writes if it is asked to.
+ */
+export function annotateSince(report, history, today = new Date().toISOString().slice(0, 10)) {
+  const firstSeen = new Map();
+  for (const record of history) {
+    for (const key of [...(record.dead ?? []), ...(record.deadText ?? [])]) {
+      const seen = firstSeen.get(key);
+      if (!seen || String(record.date) < String(seen)) firstSeen.set(key, record.date);
+    }
+  }
+  for (const entry of [...(report.dead ?? []), ...(report.deadText ?? [])]) {
+    entry.since = firstSeen.get(deadKey(entry)) ?? today;
+  }
+  return report;
+}
+
+/** Today's record, replacing any earlier record for the same date: a re-run the same day is not history. */
+export function recordHistory(report, history, today = new Date().toISOString().slice(0, 10)) {
+  const record = {
+    date: today,
+    dead: (report.dead ?? []).map(deadKey),
+    deadText: (report.deadText ?? []).map(deadKey),
+    unproven: (report.inconclusiveText ?? []).map(deadKey),
+  };
+  return [...history.filter((r) => r.date !== today), record].sort((a, b) =>
+    String(a.date).localeCompare(String(b.date)),
+  );
 }

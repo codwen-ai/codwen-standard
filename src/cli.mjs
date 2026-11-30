@@ -1,7 +1,7 @@
 // The `codwen` CLI. Dependency-free argument parsing; every heavy module is imported lazily so
 // `codwen check` starts in a few milliseconds.
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve, join, dirname } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { loadCatalog, validateCatalog } from './catalog.mjs';
 import { loadProject, deriveProfiles, STANDARD_FILENAME } from './manifest.mjs';
@@ -54,17 +54,16 @@ codwen — the Codwen Standard runner (advisory by default)
                                 comes from --token or CODAI_API_KEY.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
-  codwen dead-probes --repos <dir> [--repos <dir> ...] [--min-roots <n>] [--deep] [--json]
-    audits the catalogue itself: file-exists globs and text-match regexes that match nothing in any
-    repository. It refuses fewer than --min-roots repositories (default 2), because a single repository
-    cannot tell "dead everywhere" from "absent here". Exit 1 = a dead check, 2 = refused or bad input.
-    --deep removes the scan caps, which is the only way to settle a text check reported as UNPROVEN.
-                               audit the catalog's file-exists checks against real repositories: a DEAD
-                               check matched nothing anywhere (so no repository can satisfy it and it can
-                               never be closed); a PARTIAL one has a pattern that matched nothing
-                               anywhere, which is expected when the list offers alternatives for other
-                               ecosystems and is therefore a decision, not an automatic defect. Exit 1
-                               when at least one check is DEAD.
+  codwen dead-probes --repos <dir> [--repos <dir> ...] [--repos-file <file>] [--min-roots <n>]
+                     [--fail-on dead,dead-text,unproven] [--history <file>] [--record] [--deep] [--json]
+    audits the catalogue itself against REAL repositories. A file-exists glob or a text-match regex that
+    matches nothing anywhere can never be satisfied, so it files a finding no fix can close (DEAD /
+    DEAD-TEXT). A manifest check (dep-present, script-present) is reported as UNADOPTED instead, since a
+    name is not a pattern that can be wrong - except a NEAR-MISS, the same tokens in another order.
+    Refuses fewer than --min-roots repositories (default 2): one repository cannot tell "dead everywhere"
+    from "absent here". --deep removes the scan caps, the only way to settle an UNPROVEN text check.
+    --history dates a dead check ("since <date>") and --record writes today's record to that file.
+    Exit 1 when a class listed in --fail-on has entries (default dead,dead-text); 2 = refused/bad input.
   codwen track|handoff|memory <cmd> ...
                                the append-only ledger. One command records one record, regenerates the
                                CSV/Markdown views and commits exactly those paths. Commands: init add set
@@ -84,6 +83,9 @@ function parseArgs(argv) {
     'facet',
     'min-roots',
     'repos',
+    'repos-file',
+    'fail-on',
+    'history',
     'level',
     'profile',
     'surface',
@@ -342,6 +344,12 @@ export async function main(argv) {
       return;
     }
 
+    case 'import': {
+      const { runLedgerCommand } = await import('./track.mjs');
+      process.exitCode = runLedgerCommand('track', ['import', ...argv.slice(argv.indexOf('import') + 1)], { root });
+      return;
+    }
+
     case 'facets': {
       const catalog = loadCatalog(catalogDir);
       if (opts.json) {
@@ -590,25 +598,52 @@ export async function main(argv) {
     }
 
     case 'dead-probes': {
-      const { auditDeadProbes, renderDeadProbes } = await import('./dead-probes.mjs');
+      const { auditDeadProbes, readHistory, recordHistory, renderDeadProbes } = await import('./dead-probes.mjs');
       const roots = (opts.repos ?? []).map((r) => resolve(r));
+      if (opts.reposFile) {
+        const file = resolve(opts.reposFile);
+        let text;
+        try {
+          text = readFileSync(file, 'utf8');
+        } catch (error) {
+          process.stderr.write(`codwen dead-probes: cannot read --repos-file ${file}: ${error.message}\n`);
+          process.exitCode = 2;
+          return;
+        }
+        // Relative entries resolve against the FILE, so the list can live anywhere and still describe
+        // the fleet; `#` starts a comment and a blank line is ignored.
+        for (const line of text.split(/\r?\n/)) {
+          const entry = line.replace(/#.*$/, '').trim();
+          if (entry) roots.push(resolve(dirname(file), entry));
+        }
+      }
       if (!roots.length) {
-        process.stderr.write('codwen dead-probes: pass at least one --repos <dir>\n');
+        process.stderr.write('codwen dead-probes: pass at least one --repos <dir> (or --repos-file <file>)\n');
         process.exitCode = 2;
         return;
       }
-      const catalog = loadCatalog(catalogDir);
       const minRoots = opts.minRoots === undefined ? undefined : Number(opts.minRoots);
       if (minRoots !== undefined && !Number.isInteger(minRoots)) {
         process.stderr.write(`codwen dead-probes: --min-roots must be a whole number, got ${opts.minRoots}\n`);
         process.exitCode = 2;
         return;
       }
+      const classes = String(opts.failOn ?? 'dead,dead-text').split(',').map((s) => s.trim()).filter(Boolean);
+      const known = new Set(['dead', 'dead-text', 'unproven']);
+      const unknown = classes.filter((c) => !known.has(c));
+      if (unknown.length) {
+        process.stderr.write(`codwen dead-probes: --fail-on takes ${[...known].join(',')}; got ${unknown.join(',')}\n`);
+        process.exitCode = 2;
+        return;
+      }
+      const catalog = loadCatalog(catalogDir);
+      const historyPath = opts.history ? resolve(opts.history) : null;
       const audit = await auditDeadProbes({
         catalog,
         roots,
         minRoots,
         deep: Boolean(opts.deep),
+        history: historyPath ? readHistory(historyPath) : [],
       });
       if (opts.json) process.stdout.write(`${JSON.stringify(audit, null, 2)}\n`);
       else process.stdout.write(renderDeadProbes(audit));
@@ -616,7 +651,20 @@ export async function main(argv) {
         process.exitCode = 2;
         return;
       }
-      if ((audit.dead ?? []).length || (audit.deadText ?? []).length) process.exitCode = 1;
+      if (opts.record) {
+        if (!historyPath) {
+          process.stderr.write('codwen dead-probes: --record needs --history <file>\n');
+          process.exitCode = 2;
+          return;
+        }
+        writeFileSync(historyPath, `${JSON.stringify(recordHistory(audit, readHistory(historyPath)), null, 2)}\n`);
+      }
+      const counts = {
+        dead: (audit.dead ?? []).length,
+        'dead-text': (audit.deadText ?? []).length,
+        unproven: (audit.inconclusiveText ?? []).length,
+      };
+      if (classes.some((c) => counts[c] > 0)) process.exitCode = 1;
       return;
     }
 

@@ -296,3 +296,38 @@ test('the standard schema allows the fields the tool actually writes', () => {
     assert.ok(key in schema.properties, `the schema must describe "${key}"`);
   }
 });
+
+test('the brand-book checks select the paths the fleet actually uses, and the words it writes', async () => {
+  // Found LIVE 2026-11-30 by `codwen dead-probes`: all three matched nothing in 16 repositories, and
+  // both causes hid a real artefact. `brand/**/*.md` needs a TOP-LEVEL `brand/` directory, so brivio's
+  // `docs/brand/README.md` was never selected; and the heading branch only matched a heading that
+  // STARTS with the keyword, so "Clear space & minimum sizes" (codai, mmo, caelia, dragoscatalin,
+  // vmui) and a root `TRADEMARKS.md` (mmo) were invisible while `\btrademark\b` missed caelia's
+  // "Trade-mark".
+  const root = mkroot('codwen-brand-');
+  write(root, 'docs/brand/README.md', '# Brand\n\nPrefer screenshots over stock photos.\n');
+  write(root, 'TRADEMARKS.md', '# Trademark Policy\n\nYou may not use the mark.\n');
+  write(root, 'brand/BRAND.md', '# Brand\n\n## Clear space & minimum sizes\n\nThe mark needs 24px.\n');
+  const files = await buildFileList(root);
+  const glob = createGlobber(root, { files });
+
+  for (const id of ['brand-book-imagery', 'brand-book-usage-policy', 'brand-book-placement']) {
+    const check = shippedCheck('brand.identity', id);
+    const res = await runCheck(check, { root, glob });
+    assert.equal(res.status, 'pass', `${id} must fire on the fixture: ${JSON.stringify(res)}`);
+    assert.ok((res.evidence ?? []).length > 0, `${id} must name the file it matched`);
+  }
+
+  // Non-vacuity: the OLD glob set must NOT reach brivio's file, or the fix was never load-bearing.
+  const oldGlobs = ['**/BRAND.md', 'brand/**/*.md', 'docs/**/brand*.md'];
+  const reachedByOldGlobs = oldGlobs.some((g) => glob(g).includes('docs/brand/README.md'));
+  assert.equal(
+    reachedByOldGlobs,
+    false,
+    'the pre-fix globs must not select docs/brand/README.md, or this test proves nothing',
+  );
+  assert.ok(
+    (shippedCheck('brand.identity', 'brand-book-imagery').globs ?? []).includes('**/brand/**/*.md'),
+    'the shipped globs must carry the fix',
+  );
+});
