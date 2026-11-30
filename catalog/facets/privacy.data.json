@@ -7,15 +7,8 @@
   "severity": "high",
   "level": "recommended",
   "appliesTo": {
-    "kinds": [
-      "product",
-      "app",
-      "service",
-      "site"
-    ],
-    "surfaces": [
-      "*"
-    ]
+    "kinds": ["product", "app", "service", "site"],
+    "surfaces": ["*"]
   },
   "paths": [
     "docs/**",
@@ -64,12 +57,7 @@
     {
       "id": "dsr-export",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py",
-        "**/*.kt"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.kt"],
       "pattern": "(exportData|dataExport|downloadMyData|gdpr.*export|portability|subjectAccess)",
       "mode": "any",
       "message": "no data export path for a user",
@@ -79,12 +67,7 @@
     {
       "id": "dsr-delete",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py",
-        "**/*.kt"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.kt"],
       "pattern": "(deleteAccount|deleteUser|eraseUser|gdpr.*delete|rightToErasure|forget)",
       "mode": "any",
       "message": "no account deletion path (both major app stores require one when accounts exist)",
@@ -94,11 +77,7 @@
     {
       "id": "consent-records",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py"],
       "pattern": "(consent|Consent|acceptedTerms|grantedAt|policyVersion)",
       "mode": "any",
       "message": "no record that consent was given, or which policy version it covered",
@@ -111,6 +90,7 @@
       "anyOf": [
         "docs/**/subprocessors*.md",
         "docs/legal/**/subprocessors*",
+        "**/subprocessors*",
         "**/DPA*.md"
       ],
       "message": "no list of third parties that process personal data",
@@ -120,13 +100,7 @@
     {
       "id": "no-pii-in-logs",
       "type": "text-match",
-      "globs": [
-        "**/*.ts",
-        "**/*.mjs",
-        "**/*.py",
-        "**/*.go",
-        "**/*.kt"
-      ],
+      "globs": ["**/*.ts", "**/*.mjs", "**/*.py", "**/*.go", "**/*.kt"],
       "pattern": "(console\\.(log|error)\\([^)]*(email|password|token|iban|cardNumber)|logger\\.\\w+\\([^)]*password)",
       "mode": "none",
       "message": "personal data looks like it is written to the logs",
