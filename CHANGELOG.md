@@ -23,13 +23,21 @@ a time and is what a project pins in `codwen.standard.json`).
 
 ### Added
 
-- `codwen dead-probes --repos <dir> [--repos <dir> ...] [--json]`: audits every `file-exists` check in the
-  catalog against real repositories. A DEAD check matched nothing anywhere and can never be closed; a
+- `codwen dead-probes --repos <dir> [--repos <dir> ...] [--min-roots <n>] [--deep] [--json]`: audits the
+  catalog against real repositories — every `file-exists` check AND every `text-match` regex. A DEAD check
+  matched nothing anywhere and can never be closed; a
   PARTIAL one has a pattern that matched nothing anywhere, which is expected when the list offers
   alternatives for other ecosystems and is therefore a decision, not an automatic defect. Exits 1 when at
   least one check is DEAD. It is what found the three fixes above (5 DEAD before, 3 after; the remaining
   three are correct negatives: no email templates anywhere and the facet declares no scaffold, no icon-size
   gate, and the prescribed `scripts/verify-provenance.mjs` which this package ships and nobody has adopted).
+  The text half adds a second class of detector that can never fire: over the same 16 repositories, 141
+  `text-match` checks yielded 3 DEAD-TEXT patterns (`brand.identity#brand-book-imagery`,
+  `#brand-book-usage-policy`, `#brand-book-placement`). Fewer than `--min-roots` repositories (2 by
+  default) is refused with exit 2, because one repository cannot tell "dead everywhere" from "absent
+  here" — a one-root run printed 17 DEAD checks that meant nothing. A truncated scan, and a silent
+  `mode: "none"` check (which passes BY matching nothing), are reported as UNPROVEN and never as DEAD;
+  `--deep` is how the truncated ones are settled.
 
 ## 1.5.2 - 2026-11-30
 
