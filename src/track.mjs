@@ -101,16 +101,19 @@ function cmdInit(root, kind, flags) {
     const regPath = join(root, REGISTRY_PATH);
     const reg = existsSync(regPath) ? loadRegistry(root) : { $schema: 'https://codwen.com/schemas/ledger.schema.json', version: LEDGER_VERSION, ledgers: [] };
     const id = typeof flags.ledger === 'string' ? flags.ledger : basename(resolve(root)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'main';
-    if (findLedger(reg, id)) {
+    const existing = findLedger(reg, id);
+    if (existing) {
         // Already declared: still (re)write the generated files, so an existing
         // repo picks up a new shim or checker without touching its registry.
         const attr = ensureGitattributesUnion(root);
         const shim = writeShim(root, kind);
         const checker = writeChecker(root);
         const fullShim = writeFullShim(root);
+        const pi = ensurePrettierIgnore(root, existing);
         console.log(`ledger '${id}' already declared; shims refreshed`);
         console.log(`  shim: ${shim}  full: ${fullShim}  checker: ${checker}`);
         console.log(`  union rule: ${attr.added ? 'added' : 'present'} (.gitattributes)`);
+        console.log(`  prettierignore: ${pi.added} view(s) added`);
         return 0;
     }
     const path = typeof flags.path === 'string' ? flags.path : join('docs', `${id.toUpperCase()}.ledger.jsonl`).replace(/\\/g, '/');
@@ -127,15 +130,35 @@ function cmdInit(root, kind, flags) {
     const shim = writeShim(root, kind);
     const checker = writeChecker(root);
     const fullShim = writeFullShim(root);
+    const pi = ensurePrettierIgnore(root, reg.ledgers[reg.ledgers.length - 1]);
     console.log(`ledger '${id}' -> ${path}`);
     console.log(`  registry: ${REGISTRY_PATH}`);
     console.log(`  union rule: ${attr.added ? 'added' : 'present'} (.gitattributes)`);
     console.log(`  shim: ${shim}`);
     console.log(`  full shim: ${fullShim}`);
     console.log(`  checker: ${checker}`);
+    console.log(`  prettierignore: ${pi.added} view(s) added`);
     console.log(`  pre-commit (add where the repo runs its hooks): node ${checker}`);
     console.log(`  record with: node scripts/${kind}.mjs add --tracker ${id} --id <ITEM> --title "..."`);
     return 0;
+}
+
+// The generated CSV/Markdown views are a deterministic FOLD of the ledger. A
+// repo's pre-commit prettier rewrites the Markdown (pads table cells), which makes
+// the committed view differ from a fresh fold and fails `codwen track check`. A
+// generated file must be formatter-ignored, so init appends the view paths to
+// `.prettierignore` (idempotent).
+function ensurePrettierIgnore(root, ledger) {
+    const file = join(root, '.prettierignore');
+    const views = (ledger.views || []).map((v) => v.path);
+    if (!views.length) return { added: 0 };
+    const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    const have = new Set(existing.split('\n').map((l) => l.trim()));
+    const add = views.filter((v) => !have.has(v));
+    if (!add.length) return { added: 0 };
+    const body = `${existing.replace(/\n*$/, '')}${existing ? '\n' : ''}# generated ledger views - do not let a formatter rewrite a fold\n${add.join('\n')}\n`;
+    writeFileSync(file, body, 'utf8');
+    return { added: add.length };
 }
 
 function writeShim(root, kind) {
