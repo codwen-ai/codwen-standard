@@ -320,7 +320,9 @@ test('the catalogue health rides as one reserved row, and only when it was asked
   const withHealth = buildPushPayload(fleet, { catalogHealth: audit });
   assert.equal(withHealth.repos.length, 2, 'the row is appended, never replacing a repository');
   const row = withHealth.repos[1];
-  assert.deepEqual(Object.keys(row), ['repo', 'root', 'kind', 'onboarded', 'ok', 'pass', 'fail', 'info', 'worstSeverity', 'failing']);
+  // No `root`: the row is about the catalogue, not a checkout, and the schema makes that field optional -
+  // so it is omitted from the body rather than sent as null (the same rule the repository rows follow).
+  assert.deepEqual(Object.keys(row), ['repo', 'kind', 'onboarded', 'ok', 'pass', 'fail', 'info', 'worstSeverity', 'failing']);
   assert.equal(row.repo, CATALOG_ROW);
   assert.equal(row.kind, 'catalog');
   assert.equal(row.onboarded, true);
