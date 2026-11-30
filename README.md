@@ -167,7 +167,10 @@ facet in full.
 | `codwen issues [--dry-run]`                  | one GitHub issue per missing facet, idempotent by a marker line in the body             |
 | `codwen perf [--json] [--update] [--strict]` | gate/hook timings vs baseline (`--update` records, `--strict` fails on a regression)    |
 | `codwen mcp`                                 | run the MCP server on stdio, so an agent gets the catalog and the verdict as tools      |
-| `codwen dead-probes --repos <dir>...`        | audit the CATALOG itself: checks no repository can satisfy (`--min-roots` floor)         |
+| `codwen dead-probes --repos <dir>...`        | audit the CATALOG itself: checks no repository can satisfy (`--min-roots` floor)        |
+| `codwen track <cmd> ...`                     | the append-only ledger: record tracker state in `*.ledger.jsonl`, regenerate CSV/MD     |
+| `codwen handoff <cmd> ...`                   | the same ledger, for handoffs (`docs/HANDOFFS.ledger.jsonl`)                            |
+| `codwen memory <cmd> ...`                    | the same ledger, for shared memory notes                                                |
 | `codwen version`                             | print the package version                                                               |
 | `codwen help`                                | the built-in usage text                                                                 |
 
