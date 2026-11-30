@@ -101,7 +101,15 @@ function cmdInit(root, kind, flags) {
     const reg = existsSync(regPath) ? loadRegistry(root) : { $schema: 'https://codwen.com/schemas/ledger.schema.json', version: LEDGER_VERSION, ledgers: [] };
     const id = typeof flags.ledger === 'string' ? flags.ledger : basename(resolve(root)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'main';
     if (findLedger(reg, id)) {
-        console.log(`ledger '${id}' already declared in ${REGISTRY_PATH}`);
+        // Already declared: still (re)write the generated files, so an existing
+        // repo picks up a new shim or checker without touching its registry.
+        const attr = ensureGitattributesUnion(root);
+        const shim = writeShim(root, kind);
+        const checker = writeChecker(root);
+        const fullShim = writeFullShim(root);
+        console.log(`ledger '${id}' already declared; shims refreshed`);
+        console.log(`  shim: ${shim}  full: ${fullShim}  checker: ${checker}`);
+        console.log(`  union rule: ${attr.added ? 'added' : 'present'} (.gitattributes)`);
         return 0;
     }
     const path = typeof flags.path === 'string' ? flags.path : join('docs', `${id.toUpperCase()}.ledger.jsonl`).replace(/\\/g, '/');
