@@ -1,0 +1,52 @@
+{
+  "id": "tracker.ledger",
+  "title": "Ledger (append-only trackers, handoffs and memory)",
+  "version": "1.0.0",
+  "summary": "A repository that carries state agents must not lose keeps it in an append-only *.ledger.jsonl log that git merges with `union`, never in a file several agents edit in place.",
+  "why": "One shared tracker file edited by many agents loses updates and conflicts on every merge; measured on this machine, 446 mentions across 167 sessions and 535 duplicate/torn rows. An append-only ledger makes a lost update impossible and a merge conflict on the ledger impossible.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": ["*"],
+    "surfaces": ["*"],
+    "whenFiles": [".agentq/ledgers.json"]
+  },
+  "agent": {
+    "instruction": "Record state with `codwen track add|set|close|note`, never by editing the CSV/Markdown view (it is generated).",
+    "recipe": "1) codwen track init  ->  writes .agentq/ledgers.json, the .gitattributes union rule and scripts/track.mjs. 2) codwen track add --id ITEM --title '...'. 3) The CSV/Markdown are regenerated from the fold; a hand-edited view fails `codwen track check`."
+  },
+  "docs": [
+    { "title": "The Codwen Ledger", "path": "docs/ledger.md" }
+  ],
+  "checks": [
+    {
+      "id": "ledger-union-merge",
+      "type": "text-match",
+      "globs": [".gitattributes"],
+      "pattern": "\\*\\.ledger\\.jsonl\\s+merge=union",
+      "mode": "any",
+      "message": ".gitattributes does not declare `*.ledger.jsonl merge=union`, so two agents appending at once would conflict",
+      "fix": "add `*.ledger.jsonl merge=union` to .gitattributes (codwen track init does this)",
+      "level": "recommended"
+    },
+    {
+      "id": "ledger-registry",
+      "type": "file-exists",
+      "anyOf": [".agentq/ledgers.json"],
+      "message": "no .agentq/ledgers.json - the ledger has no committed declaration of its path and views",
+      "fix": "run `codwen track init` in the repository root",
+      "level": "recommended"
+    },
+    {
+      "id": "ledger-folds-clean",
+      "type": "custom-script",
+      "cmd": "node scripts/track.mjs check --json",
+      "expectExit": 0,
+      "timeoutMs": 20000,
+      "deep": true,
+      "message": "the ledger does not fold cleanly (a malformed line, a torn record, or a hand-edited generated view)",
+      "fix": "run `node scripts/track.mjs check` and resolve each finding; regenerate views with `node scripts/track.mjs view`",
+      "level": "advanced"
+    }
+  ]
+}

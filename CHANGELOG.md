@@ -4,6 +4,28 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.6.0 - 2026-11-30
+
+### Added
+
+- **The Codwen Ledger**: an append-only, git-native record log for the state agents must not lose
+  (work trackers, handoffs, memory notes). A `*.ledger.jsonl` file is the source of truth; each change
+  is one JSON record on its own line, keyed by a ULID; git merges two appends with the built-in `union`
+  driver, so several agents write with no lock, no queue and no lost update. A deterministic fold turns
+  the log into the current state and the CSV/Markdown people read are GENERATED from it - a hand-edited
+  view fails the check. New commands: `codwen track|handoff|memory init add set note close reopen drop
+  claim release list show view check status`, and `codwen track init` writes `.agentq/ledgers.json`, the
+  `.gitattributes` union rule and a dependency-free `scripts/<kind>.mjs` shim that runs in any clone.
+- The facet `tracker.ledger` (in the `core` profile): a repository that carries a ledger must declare
+  its path/views, pin the union merge, and fold cleanly.
+- `catalog/schema/ledger.schema.json`: the record, view, ledger and registry shapes.
+- `docs/ledger.md`: the format in full.
+
+### Changed
+
+- The package is now open source under **Apache-2.0** (was UNLICENSED). `LICENSE` carries the full text
+  and `package.json` sets the SPDX identifier.
+
 ## 1.5.3 - 2026-11-30
 
 ### Fixed

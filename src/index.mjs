@@ -8,3 +8,24 @@ export { renderHuman, renderJson, renderMarkdown, renderVerdict } from './report
 export { mergeBaseline, tightenBaseline, newFailures, resolvedFailures, writeBaseline } from './ratchet.mjs';
 export { runPerf, collectHookFacts, collectTimings, mergePerfBaseline, writePerfBaseline, renderPerf, DEFAULT_TOLERANCE_PCT } from './perf.mjs';
 export { hookSurfaces, configuredHooksPath, gitDirOf, STAGED_RE, PARALLEL_RE } from './hooks.mjs';
+export { runLedgerCommand, LEDGER_STATUS } from './track.mjs';
+export {
+	LEDGER_VERSION,
+	REGISTRY_PATH,
+	LEDGER_EXT,
+	STATUS as LEDGER_OPS_STATUS,
+	ulid,
+	makeRecord,
+	readLedger,
+	fold,
+	renderCsv as renderLedgerCsv,
+	renderMarkdown as renderLedgerMarkdown,
+	renderViews,
+	loadRegistry,
+	findLedger,
+	appendRecord,
+	writeViewFiles,
+	commitPaths,
+	ensureGitattributesUnion,
+	checkLedger,
+} from './ledger.mjs';

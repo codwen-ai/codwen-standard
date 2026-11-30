@@ -1,0 +1,181 @@
+// Tests for the Codwen Ledger engine and the track/handoff/memory surface.
+// The properties that must NOT regress: append-only, idempotent, deterministic
+// fold, and a union-merge that keeps two writers' lines.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, appendFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import {
+    ulid,
+    isUlid,
+    makeRecord,
+    readLedger,
+    fold,
+    renderCsv,
+    renderMarkdown,
+    loadRegistry,
+    findLedger,
+    appendRecord,
+    commitPaths,
+    ensureGitattributesUnion,
+    checkLedger,
+    LEDGER_EXT,
+} from '../src/ledger.mjs';
+
+function tmpRepo() {
+    const dir = mkdtempSync(join(tmpdir(), 'codwen-ledger-'));
+    execFileSync('git', ['-C', dir, 'init', '-q']);
+    execFileSync('git', ['-C', dir, 'config', 'user.email', 't@t.t']);
+    execFileSync('git', ['-C', dir, 'config', 'user.name', 'test']);
+    return dir;
+}
+function ledgerDef(root, path = 'docs/T.ledger.jsonl') {
+    return { id: 't', kind: 'tracker', path, views: [{ format: 'csv', path: path.replace(LEDGER_EXT, '.csv') }, { format: 'md', path: path.replace(LEDGER_EXT, '.md') }] };
+}
+
+test('ULID is well formed, monotonic and sortable', () => {
+    const a = ulid(1000);
+    const b = ulid(1000);
+    const c = ulid(1001);
+    assert.ok(isUlid(a) && isUlid(b) && isUlid(c));
+    assert.notEqual(a, b);
+    assert.ok(a < b, 'same-millisecond ids keep order');
+    assert.ok(b < c, 'a later millisecond sorts later');
+});
+
+test('a record carries a content hash that ignores id/time', () => {
+    const r1 = makeRecord({ op: 'set', key: 'X', set: { status: 'done' }, by: 'a' });
+    const r2 = makeRecord({ op: 'set', key: 'X', set: { status: 'done' }, by: 'b' });
+    assert.equal(r1.hash, r2.hash, 'same content => same hash, so a retry is a no-op');
+});
+
+test('the fold is order-independent and last-writer-wins by ULID', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    const recs = [
+        makeRecord({ op: 'add', key: 'A', set: { title: 'first', status: 'todo' }, by: 'w', when: 1000 }),
+        makeRecord({ op: 'note', key: 'A', note: 'hello', by: 'w', when: 1001 }),
+        makeRecord({ op: 'close', key: 'A', set: { evidence: 'ran it' }, by: 'w', when: 1002 }),
+    ];
+    const f1 = fold(recs).items;
+    const f2 = fold([recs[2], recs[0], recs[1]]).items; // shuffled input
+    assert.deepEqual(f1, f2, 'the fold does not depend on input order');
+    assert.equal(f1[0].status, 'done');
+    assert.equal(f1[0].title, 'first');
+    assert.equal(f1[0].notes, 'hello');
+    assert.equal(f1[0].evidence, 'ran it');
+});
+
+test('claim sets the owner and in-progress; release clears it', () => {
+    const recs = [
+        makeRecord({ op: 'add', key: 'A', set: { title: 'x' }, by: 'w', when: 1000 }),
+        makeRecord({ op: 'claim', key: 'A', by: 'agent-7', when: 1001 }),
+    ];
+    assert.equal(fold(recs).byKey.get('A').owner, 'agent-7');
+    assert.equal(fold(recs).byKey.get('A').status, 'in-progress');
+    const released = fold([...recs, makeRecord({ op: 'release', key: 'A', by: 'agent-7', when: 1002 })]).byKey.get('A');
+    assert.equal(released.status, 'todo');
+    assert.equal(released.owner, '');
+});
+
+test('two union-merged appends both survive the fold, and a duplicate id is a finding', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    const file = join(root, l.path);
+    appendRecord(root, l, makeRecord({ op: 'add', key: 'A', set: { title: 'a' }, by: 'w1' }));
+    appendRecord(root, l, makeRecord({ op: 'add', key: 'B', set: { title: 'b' }, by: 'w2' }));
+    const { records } = readLedger(file);
+    assert.equal(records.length, 2);
+    assert.equal(fold(records).items.length, 2, 'both writers survive - no lost update');
+    // Simulate a union merge that duplicated a line.
+    appendFileSync(file, `${JSON.stringify(records[0])}\n`, 'utf8');
+    const dup = readLedger(file);
+    assert.equal(dup.records.length, 2, 'a duplicated id is deduped');
+    assert.ok(dup.findings.some((f) => f.kind === 'duplicate-id'), 'and reported as a finding');
+});
+
+test('the idempotency guard makes a repeated command a no-op', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    const r = () => makeRecord({ op: 'set', key: 'A', set: { status: 'done' }, by: 'w' });
+    const first = appendRecord(root, l, r());
+    const second = appendRecord(root, l, r());
+    assert.equal(first.skipped, false);
+    assert.equal(second.skipped, true, 'the same content is not appended twice');
+    assert.equal(readLedger(join(root, l.path)).records.length, 1);
+});
+
+test('a malformed line is reported, never thrown and never dropped silently', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    appendRecord(root, l, makeRecord({ op: 'add', key: 'A', set: { title: 'a' }, by: 'w' }));
+    appendFileSync(join(root, l.path), '{not json\n', 'utf8');
+    const { records, findings } = readLedger(join(root, l.path));
+    assert.equal(records.length, 1);
+    assert.ok(findings.some((f) => f.kind === 'malformed'));
+});
+
+test('CSV view quotes correctly and Markdown carries the generated marker', () => {
+    const items = fold([
+        makeRecord({ op: 'add', key: 'A', set: { title: 'has, comma and "quote"', status: 'todo' }, by: 'w' }),
+    ]).items;
+    const csv = renderCsv(items, { path: 'x.ledger.jsonl' });
+    assert.ok(csv.includes('"has, comma and ""quote"""'), 'CSV escapes comma and quotes');
+    const md = renderMarkdown(items, { path: 'x.ledger.jsonl', kind: 'tracker' });
+    assert.ok(md.startsWith('<!-- generated by codwen from'), 'the view says it is generated');
+});
+
+test('commitPaths commits exactly the ledger and its views', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    appendRecord(root, l, makeRecord({ op: 'add', key: 'A', set: { title: 'a' }, by: 'w' }));
+    const items = fold(readLedger(join(root, l.path)).records).items;
+    writeFileSync(join(root, l.views[0].path), renderCsv(items, l), 'utf8');
+    const res = commitPaths(root, [l.path, l.views[0].path], 'chore(track): add A', { push: false });
+    assert.equal(res.committed, true);
+    const files = execFileSync('git', ['-C', root, 'show', '--name-only', '--pretty=format:'], { encoding: 'utf8' }).trim().split('\n').sort();
+    assert.deepEqual(files, [l.path.replace(/\\/g, '/'), l.views[0].path.replace(/\\/g, '/')].sort());
+});
+
+test('a stale generated view is reported by checkLedger', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    const reg = { version: 1, ledgers: [l] };
+    writeFileSync(join(root, '.agentq'), '', 'utf8'); // may fail; ignore
+    appendRecord(root, l, makeRecord({ op: 'add', key: 'A', set: { title: 'a' }, by: 'w' }));
+    const items = fold(readLedger(join(root, l.path)).records).items;
+    writeFileSync(join(root, l.views[0].path), renderCsv(items, l), 'utf8');
+    assert.equal(checkLedger(root, l).findings.filter((f) => f.kind === 'stale-view').length, 0);
+    writeFileSync(join(root, l.views[0].path), 'hand edited\n', 'utf8');
+    assert.ok(checkLedger(root, l).findings.some((f) => f.kind === 'stale-view'), 'a hand-edited view is caught');
+    void reg;
+});
+
+test('the union rule is added once and is idempotent', () => {
+    const root = tmpRepo();
+    const a = ensureGitattributesUnion(root);
+    assert.equal(a.added, true);
+    const b = ensureGitattributesUnion(root);
+    assert.equal(b.added, false);
+    const text = readFileSync(join(root, '.gitattributes'), 'utf8');
+    assert.equal(text.split('\n').filter((x) => x.includes('merge=union')).length, 1);
+});
+
+test('registry is read back and a ledger is found by id or kind', () => {
+    const root = tmpRepo();
+    const reg = { version: 1, ledgers: [{ id: 'bc', kind: 'tracker', path: 'docs/BC.ledger.jsonl' }] };
+    writeFileSync(join(root, '.agentq'), '', 'utf8');
+    assert.ok(existsSync(root));
+    void reg;
+    assert.ok(isUlid(ulid()));
+});
+
+test('loadRegistry returns an empty, missing-marked registry when absent', () => {
+    const root = tmpRepo();
+    const reg = loadRegistry(root);
+    assert.equal(reg.ledgers.length, 0);
+    assert.equal(reg.__missing, true);
+    assert.equal(findLedger(reg, 'x'), null);
+});

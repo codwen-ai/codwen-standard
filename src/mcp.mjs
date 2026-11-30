@@ -70,6 +70,28 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'codwen_track',
+    description:
+      'The Codwen Ledger: record, read and validate append-only tracker/handoff/memory state. A write appends ONE record, regenerates the CSV/Markdown views and commits exactly those paths (never pushes). Actions: list, show, check, add, set, note, close, drop, claim.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'show', 'check', 'add', 'set', 'note', 'close', 'drop', 'claim'] },
+        kind: { type: 'string', enum: ['track', 'handoff', 'memory'], description: 'tracker / handoff / memory ledger (default track)' },
+        ledger: { type: 'string', description: 'ledger id (default: the one ledger of that kind)' },
+        id: { type: 'string', description: 'item key (required for show/set/close/claim and for track add)' },
+        title: { type: 'string' },
+        status: { type: 'string', enum: ['todo', 'in-progress', 'blocked', 'review', 'done', 'dropped', 'deferred'] },
+        group: { type: 'string' },
+        owner: { type: 'string' },
+        note: { type: 'string' },
+        root: { type: 'string', description: 'repository root (defaults to the server root)' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function pkgVersion() {
@@ -243,6 +265,38 @@ async function dispatchTool(name, args, toolCtx) {
       const { runPerf, renderPerf } = await import('./perf.mjs');
       const root = resolve(args.root ?? toolCtx.root);
       return textResult(renderPerf(runPerf({ root, project: loadProject({ root }) })));
+    }
+    case 'codwen_track': {
+      const { runLedgerCommand } = await import('./track.mjs');
+      const kind = args.kind || 'track';
+      const map = { list: 'list', show: 'show', check: 'check', add: 'add', set: 'set', note: 'note', close: 'close', drop: 'drop', claim: 'claim' };
+      const cmd = map[args.action];
+      if (!cmd) return textResult(`codwen_track: unknown action ${JSON.stringify(args.action)}`, true);
+      const argv = [cmd];
+      for (const [k, flag] of [['ledger', '--tracker'], ['id', '--id'], ['title', '--title'], ['status', '--status'], ['group', '--group'], ['owner', '--owner'], ['note', '--note']]) {
+        if (args[k]) argv.push(flag, String(args[k]));
+      }
+      argv.push('--no-push');
+      // The ledger CLI prints; in an MCP stdio server that would corrupt the protocol, so capture it.
+      const buf = [];
+      const so = process.stdout.write.bind(process.stdout);
+      const se = process.stderr.write.bind(process.stderr);
+      process.stdout.write = (c) => {
+        buf.push(typeof c === 'string' ? c : Buffer.from(c).toString());
+        return true;
+      };
+      process.stderr.write = (c) => {
+        buf.push(typeof c === 'string' ? c : Buffer.from(c).toString());
+        return true;
+      };
+      let code = 0;
+      try {
+        code = runLedgerCommand(kind, argv, { root: resolve(args.root ?? toolCtx.root) });
+      } finally {
+        process.stdout.write = so;
+        process.stderr.write = se;
+      }
+      return textResult(buf.join('').trim() || `(exit ${code})`, code !== 0);
     }
     default:
       return textResult(`unknown tool ${JSON.stringify(name)}`, true);

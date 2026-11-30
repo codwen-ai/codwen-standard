@@ -65,6 +65,13 @@ codwen — the Codwen Standard runner (advisory by default)
                                anywhere, which is expected when the list offers alternatives for other
                                ecosystems and is therefore a decision, not an automatic defect. Exit 1
                                when at least one check is DEAD.
+  codwen track|handoff|memory <cmd> ...
+                               the append-only ledger. One command records one record, regenerates the
+                               CSV/Markdown views and commits exactly those paths. Commands: init add set
+                               note close reopen drop claim release list show view check status.
+                               'init' writes .agentq/ledgers.json, the .gitattributes union rule and
+                               scripts/<kind>.mjs. Several agents append without a lock: git merges the
+                               log with union, the fold is deterministic, a retry is a no-op.
   codwen mcp                   run the MCP server on stdio (agents)
   codwen version | help
 `;
@@ -173,6 +180,14 @@ export async function main(argv) {
     case 'version':
       process.stdout.write(`@codwen/standard ${pkgVersion()}\n`);
       return;
+
+    case 'track':
+    case 'handoff':
+    case 'memory': {
+      const { runLedgerCommand } = await import('./track.mjs');
+      process.exitCode = runLedgerCommand(command, argv.slice(argv.indexOf(command) + 1), { root });
+      return;
+    }
 
     case 'facets': {
       const catalog = loadCatalog(catalogDir);

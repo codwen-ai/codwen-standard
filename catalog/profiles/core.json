@@ -20,6 +20,7 @@
     "observability.health": "recommended",
     "observability.telemetry": "recommended",
     "legal.licensing": "recommended",
-    "legal.baseline": "advanced"
+    "legal.baseline": "advanced",
+    "tracker.ledger": "recommended"
   }
 }
