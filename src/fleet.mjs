@@ -171,14 +171,12 @@ function count(value) {
  * `message`/`fix` are omitted when absent (the schema makes them optional) and truncated to its limits.
  * @param {Awaited<ReturnType<typeof collectFleet>>} fleet
  */
-export function buildPushPayload(fleet) {
+export function buildPushPayload(fleet, opts = {}) {
   const worst = (repo) => {
     const value = worstSeverity(repo);
     return value && PUSH_SEVERITIES.has(value) ? value : null;
   };
-  return {
-    generatedAt: new Date(fleet.generatedAt).toISOString(),
-    repos: (fleet.repos ?? []).map((repo) => ({
+  const repos = (fleet.repos ?? []).map((repo) => ({
       repo: String(repo.name),
       root: repo.root ? String(repo.root) : undefined,
       kind: repo.kind ? String(repo.kind) : undefined,
@@ -197,7 +195,50 @@ export function buildPushPayload(fleet) {
           ...(c.fix ? { fix: String(c.fix).slice(0, 600) } : {}),
         })),
       })),
-    })),
+    }));
+  // The catalogue's own health rides as a RESERVED ROW, not a new top-level field: the ingest schema is
+  // closed (a key it does not know is dropped in silence, and adding one would need a migration), while
+  // `kind` and `severity` are free strings there - so a row is the one shape accepted with no DDL.
+  if (opts.catalogHealth) repos.push(catalogHealthRow(opts.catalogHealth));
+  return { generatedAt: new Date(fleet.generatedAt).toISOString(), repos };
+}
+
+/** The reserved repository name the catalogue-health row travels under. Consumers must filter it out. */
+export const CATALOG_ROW = '__catalog__';
+
+/**
+ * The dead-probe audit as a row. `pass`/`fail`/`info` are what the panel already renders, so they are
+ * used to mean "probes that can fire" / "probes that cannot" / "undecided" - the one reading that keeps
+ * a NEW dead check showing up as a regression against the previous push.
+ * @param {Awaited<ReturnType<import('./dead-probes.mjs').auditDeadProbes>>} audit
+ */
+export function catalogHealthRow(audit) {
+  const broken = [
+    ...(audit.dead ?? []).map((e) => ({ cls: 'dead', entry: e })),
+    ...(audit.deadText ?? []).map((e) => ({ cls: 'dead-text', entry: e })),
+  ];
+  const judged = count(audit.checks) + count(audit.textChecks);
+  return {
+    repo: CATALOG_ROW,
+    kind: 'catalog',
+    onboarded: true,
+    ok: broken.length === 0,
+    pass: Math.max(0, judged - broken.length),
+    fail: broken.length,
+    info: count((audit.inconclusiveText ?? []).length),
+    worstSeverity: broken.length ? 'medium' : null,
+    failing: broken.length
+      ? [
+          {
+            facet: 'catalog.dead-probes',
+            severity: 'medium',
+            checks: broken.slice(0, 400).map(({ cls, entry }) => ({
+              id: `${cls}:${entry.facet}#${entry.id}`,
+              message: String(entry.patterns ? entry.patterns.join(' | ') : entry.pattern ?? '').slice(0, 600),
+            })),
+          },
+        ]
+      : [],
   };
 }
 

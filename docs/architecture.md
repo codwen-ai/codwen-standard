@@ -153,3 +153,10 @@ Two readings the shape forces, both learned by getting them wrong first:
 
 `--fail-on dead,dead-text,unproven` chooses which classes make the command exit 1 (default
 `dead,dead-text`); exit 2 means refused or bad input, never a verdict.
+
+`codwen fleet --catalog-health --push` sends the same audit to the panel as one reserved
+`__catalog__` row (see `CATALOG_ROW` in `src/fleet.mjs`): the ingest schema is closed, so a new
+top-level field would be dropped in silence and a column would need a migration, while a row is
+accepted as it stands. A consumer must filter the reserved name out of the repository list - it is a
+row about the catalogue, not a repository. The counts keep their meaning: `fail` is the number of
+probes that can never fire, so a NEW dead check arrives at the panel as a regression.

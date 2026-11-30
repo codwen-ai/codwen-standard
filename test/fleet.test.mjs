@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { loadCatalog } from '../src/catalog.mjs';
 import {
   buildPushPayload,
+  CATALOG_ROW,
   collectFleet,
   DEFAULT_PUSH_URL,
   escapeHtml,
@@ -293,6 +294,56 @@ test('buildPushPayload maps a fleet onto the ingest schema, field for field', ()
       { facet: 'repo.hygiene', severity: 'high', checks: [{ id: 'absent', message: 'missing x', fix: 'add x' }] },
     ],
   });
+});
+
+test('the catalogue health rides as one reserved row, and only when it was asked for', () => {
+  const fleet = { generatedAt: iso(), repos: [{ name: 'a', ok: true, counts: { pass: 5, fail: 0, info: 0 }, failing: [] }] };
+  const audit = {
+    repositories: ['a', 'b'],
+    checks: 100,
+    dead: [
+      { facet: 'release.provenance', id: 'provenance-script', patterns: ['scripts/verify-provenance.mjs'], matched: [], matchedCount: 0 },
+    ],
+    partial: [],
+    textChecks: 50,
+    deadText: [{ facet: 'brand.identity', id: 'brand-book-imagery', pattern: 'Imagery', mode: 'any', matched: [], matchedCount: 0 }],
+    inconclusiveText: [{ facet: 'config.env', id: 'env-validated' }],
+    manifestChecks: 3,
+    unadopted: [],
+  };
+
+  // The control: without the option there is NO reserved row, or the page would grow a phantom repository.
+  const bare = buildPushPayload(fleet);
+  assert.equal(bare.repos.length, 1);
+  assert.ok(!bare.repos.some((r) => r.repo === CATALOG_ROW));
+
+  const withHealth = buildPushPayload(fleet, { catalogHealth: audit });
+  assert.equal(withHealth.repos.length, 2, 'the row is appended, never replacing a repository');
+  const row = withHealth.repos[1];
+  assert.deepEqual(Object.keys(row), ['repo', 'root', 'kind', 'onboarded', 'ok', 'pass', 'fail', 'info', 'worstSeverity', 'failing']);
+  assert.equal(row.repo, CATALOG_ROW);
+  assert.equal(row.kind, 'catalog');
+  assert.equal(row.onboarded, true);
+  assert.equal(row.ok, false, 'a dead probe means the catalogue is not healthy');
+  assert.equal(row.fail, 2, 'a dead glob and a dead regex are both failures');
+  assert.equal(row.pass, 148, 'the probes that can still fire');
+  assert.equal(row.info, 1, 'the undecided ones are counted, not silently dropped');
+  assert.equal(row.worstSeverity, 'medium');
+  assert.equal(row.failing.length, 1);
+  assert.equal(row.failing[0].facet, 'catalog.dead-probes');
+  assert.deepEqual(
+    row.failing[0].checks.map((c) => c.id),
+    ['dead:release.provenance#provenance-script', 'dead-text:brand.identity#brand-book-imagery'],
+    'the class prefix is what lets a reader tell a wrong glob from a dead regex',
+  );
+
+  // A clean audit says so, and says nothing else: no failing facet, no severity, ok.
+  const clean = buildPushPayload(fleet, { catalogHealth: { ...audit, dead: [], deadText: [], inconclusiveText: [] } });
+  const healthy = clean.repos[1];
+  assert.equal(healthy.ok, true);
+  assert.equal(healthy.fail, 0);
+  assert.equal(healthy.worstSeverity, null);
+  assert.deepEqual(healthy.failing, []);
 });
 
 test('the worst severity is the harshest one, and a label the endpoint does not know becomes none', () => {

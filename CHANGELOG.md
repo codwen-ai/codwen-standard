@@ -32,6 +32,10 @@ a time and is what a project pins in `codwen.standard.json`).
   sixteen, `--fail-on dead,dead-text,unproven` for which class makes it exit 1, and `--history` /
   `--record` so a dead check is dated ("since <date>") instead of only reported. The `--json` shape is
   documented as a contract in `docs/architecture.md`.
+- `codwen fleet --catalog-health`: the fleet push carries the catalogue's own health as one reserved
+  `__catalog__` row, so a panel can show it beside the fleet's. It rides as a row rather than a new
+  top-level field because the ingest schema is closed - an unknown key is dropped in silence and adding
+  one would need a migration - and it is opt-in because it is a second scan over the same roots.
 
 ### Fixed
 

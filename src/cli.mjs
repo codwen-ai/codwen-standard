@@ -44,7 +44,7 @@ codwen — the Codwen Standard runner (advisory by default)
                                scan, and the version must not be published yet), then npm publish,
                                the tag, the GitHub release and a shasum check. A dry run by default;
                                --yes performs it.
-  codwen fleet --repos <dir> [--repos <dir> ...] [--json] [--md] [--html] [--push [url]]
+  codwen fleet --repos <dir> [--repos <dir> ...] [--json] [--md] [--html] [--catalog-health] [--push [url]]
                                one verdict per repository, in one document: the counts and the missing
                                facets, worst severity first. --md renders a table (a job summary or a
                                 static page), --json the machine form a dashboard reads, and --html a
@@ -52,6 +52,9 @@ codwen — the Codwen Standard runner (advisory by default)
                                 same document to the fleet panel (default
                                 https://ai.codai.ro/v1/standard/push) and reports on stderr; the key
                                 comes from --token or CODAI_API_KEY.
+                                 --catalog-health adds the catalogue's own dead-probe audit as one reserved
+                                  __catalog__ row, so a panel can show the catalogue's health beside the
+                                  fleet's. Opt-in: it is a second scan over the same roots.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
   codwen dead-probes --repos <dir> [--repos <dir> ...] [--repos-file <file>] [--min-roots <n>]
@@ -577,9 +580,22 @@ export async function main(argv) {
       else process.stdout.write(`${JSON.stringify(fleet, null, 2)}\n`);
       // The push is the LAST step and reports on stderr, so `--html > page.html --push` still writes a
       // clean document while the operator sees whether the panel was fed.
+      // `--catalog-health` adds the catalogue's own audit as one reserved row. It is opt-in because it is
+      // a second scan over the same roots, and a refusal (fewer than two repositories) is REPORTED and the
+      // push goes ahead without the row - rather than sending a number that was never measured.
+      let catalogHealth = null;
+      if (opts.catalogHealth) {
+        const { auditDeadProbes } = await import('./dead-probes.mjs');
+        const audit = await auditDeadProbes({ catalog: loadCatalog(catalogDir), roots });
+        if (audit.refused) {
+          process.stderr.write('codwen fleet: --catalog-health needs at least 2 repositories; no row was sent\n');
+        } else {
+          catalogHealth = audit;
+        }
+      }
       if (opts.push) {
         const token = opts.token ?? process.env.CODAI_API_KEY ?? process.env.CODWEN_API_KEY ?? '';
-        const result = await pushFleet(buildPushPayload(fleet), {
+        const result = await pushFleet(buildPushPayload(fleet, { catalogHealth }), {
           url: opts.push === true ? undefined : opts.push,
           token,
         });
