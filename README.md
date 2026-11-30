@@ -167,6 +167,7 @@ facet in full.
 | `codwen issues [--dry-run]`                  | one GitHub issue per missing facet, idempotent by a marker line in the body             |
 | `codwen perf [--json] [--update] [--strict]` | gate/hook timings vs baseline (`--update` records, `--strict` fails on a regression)    |
 | `codwen mcp`                                 | run the MCP server on stdio, so an agent gets the catalog and the verdict as tools      |
+| `codwen dead-probes --repos <dir>...`        | audit the CATALOG itself: checks no repository can satisfy (`--min-roots` floor)         |
 | `codwen version`                             | print the package version                                                               |
 | `codwen help`                                | the built-in usage text                                                                 |
 
@@ -193,6 +194,35 @@ Flags read by `codwen check`:
 
 `--all` includes the facets that do not apply to this project (a library has no routes, a CLI no tenancy),
 so their non-applicability is visible and explicit instead of silently absent.
+
+### `codwen dead-probes` — auditing the catalog itself
+
+A check that no repository can ever satisfy is worse than no check: it fails forever, or it reports a
+pass it did not verify. This verb asks the catalogue the question the runner asks a project, but across
+several repositories at once, and reports two classes:
+
+- **DEAD** — a `file-exists` glob that matched nothing in any of the repositories.
+- **DEAD-TEXT** — a `text-match` regex that matched nothing in any of them: a detector that can never fire.
+
+Measured over 16 repositories on this machine (2026-11-30): 117 `file-exists` checks → **DEAD 3**
+(`brand.identity#icon-sizes-gate`, `notifications.channels#templates`,
+`release.provenance#provenance-script` — all three correct negatives: no template exists anywhere, and
+the scaffolded script has simply not been adopted), and 141 `text-match` checks → **DEAD-TEXT 3**
+(`brand.identity#brand-book-imagery`, `#brand-book-usage-policy`, `#brand-book-placement`).
+
+Two answers it refuses to give:
+
+- **Fewer than `--min-roots` repositories (default 2) is REFUSED, exit 2.** With one repository, "no
+  pattern matches anywhere" and "this repository does not have the thing" are the same observation — a
+  one-root run reported 17 DEAD checks that meant nothing. `--min-roots 1` asks the one-repository
+  question deliberately.
+- **A truncated scan, and a silent `mode: "none"` check, are UNPROVEN, never DEAD.** A `none` check
+  passes precisely by matching nothing, so a quiet one says "this guard detects nothing here", which
+  cannot be told apart from "there is nothing to detect". Both are listed with their reason, and `--deep`
+  is how you settle the truncated ones.
+
+Exit code: `1` when a check is dead, `2` when refused or given bad input, `0` when the catalogue is clean.
+Never widen a check to make a finding go away: fix the pattern, or delete the check.
 
 ## What it deliberately does NOT do
 

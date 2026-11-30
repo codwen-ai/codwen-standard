@@ -31,6 +31,8 @@ test.after(() => {
 
 const isDead = (report, facet, id) =>
   report.dead.some((d) => d.facet === facet && d.id === id);
+const isDeadText = (report, facet, id) =>
+  (report.deadText ?? []).some((d) => d.facet === facet && d.id === id);
 
 test("a check that no repository can satisfy is DEAD, and one repository with the artefact clears it", async () => {
   const bare = mkroot("codwen-probe-bare-");
@@ -44,7 +46,9 @@ test("a check that no repository can satisfy is DEAD, and one repository with th
     '{ "entries": [] }\n',
   );
 
-  const alone = await auditDeadProbes({ roots: [bare] });
+  // One root is deliberate here — the claim is about THIS tree — so the floor is lowered explicitly,
+  // which by design is the only way to ask the one-tree question.
+  const alone = await auditDeadProbes({ roots: [bare], minRoots: 1 });
   assert.ok(
     isDead(alone, "data.migrations", "migration-journal"),
     "with no journal anywhere, migration-journal must be reported DEAD",
@@ -80,7 +84,7 @@ test("a bare root is DEAD for a check that prescribes an exact path, and the art
   write(bare, "package.json", "{}\n");
   assert.ok(
     isDead(
-      await auditDeadProbes({ roots: [bare] }),
+      await auditDeadProbes({ roots: [bare], minRoots: 1 }),
       "release.provenance",
       "provenance-script",
     ),
@@ -132,4 +136,98 @@ test("fileExistsChecks only returns checks it can actually judge", () => {
     );
     assert.ok(typeof check.id === "string" && typeof check.facet === "string");
   }
+});
+
+test("the audit refuses a single root by default, and says how to mean it", async () => {
+  const bare = mkroot("codwen-probe-refuse-");
+  write(bare, "package.json", "{}\n");
+
+  const refused = await auditDeadProbes({ roots: [bare] });
+  assert.equal(
+    refused.refused,
+    "too-few-roots",
+    "one root cannot tell 'dead everywhere' from 'absent here', so it must refuse",
+  );
+  assert.equal(refused.provided, 1);
+  assert.ok(refused.minRoots >= 2, "the floor must be at least two roots");
+  assert.equal(refused.dead, undefined, "a refusal carries no verdict at all");
+  const text = renderDeadProbes(refused);
+  assert.match(text, /REFUSED\s+too-few-roots/, "the refusal must be visible");
+  assert.match(text, /--min-roots 1/, "and must name the deliberate way past it");
+
+  // A default is not a wall: lowering it produces the one-tree answer, with a real verdict.
+  const allowed = await auditDeadProbes({ roots: [bare], minRoots: 1 });
+  assert.equal(allowed.refused, undefined);
+  assert.ok(Array.isArray(allowed.dead), "the one-tree answer is still a report");
+});
+
+test("a text-match regex that matches nothing anywhere is DEAD-TEXT, a live one is not", async () => {
+  const a = mkroot("codwen-probe-text-a-");
+  const b = mkroot("codwen-probe-text-b-");
+  write(a, "note.txt", "hello world\n");
+  write(b, "note.txt", "hello again\n");
+  const catalogs = (pattern) => ({
+    facets: [
+      {
+        id: "fx",
+        checks: [
+          { id: "re", type: "text-match", pattern, globs: ["**/*.txt"] },
+        ],
+      },
+    ],
+  });
+
+  const dead = await auditDeadProbes({
+    roots: [a, b],
+    catalog: catalogs("NEVER_THIS_[0-9]{4}"),
+  });
+  assert.ok(
+    isDeadText(dead, "fx", "re"),
+    "a regex that compiles and matches nothing must be reported",
+  );
+  assert.equal(dead.textChecks, 1, "the count must cover the text half too");
+
+  // The control for the control: the same harness, a pattern that DOES occur, must stay silent — a test
+  // that reported every text-match check would pass the assertion above and mean nothing.
+  const live = await auditDeadProbes({
+    roots: [a, b],
+    catalog: catalogs("hello"),
+  });
+  assert.ok(!isDeadText(live, "fx", "re"), "a regex that matches must not be called dead");
+});
+
+test("a silent `none` check is UNPROVEN, never DEAD: absence is what that mode is for", async () => {
+  const a = mkroot("codwen-probe-none-a-");
+  const b = mkroot("codwen-probe-none-b-");
+  write(a, "note.txt", "clean\n");
+  write(b, "note.txt", "clean\n");
+  const catalog = {
+    facets: [
+      {
+        id: "fx",
+        checks: [
+          {
+            id: "none-re",
+            type: "text-match",
+            pattern: "SECRET_[A-Z]+",
+            mode: "none",
+            globs: ["**/*.txt"],
+          },
+        ],
+      },
+    ],
+  };
+  const report = await auditDeadProbes({ roots: [a, b], catalog });
+  assert.ok(
+    !isDeadText(report, "fx", "none-re"),
+    "a guard that stays silent is not a broken guard",
+  );
+  const entry = (report.inconclusiveText ?? []).find((e) => e.id === "none-re");
+  assert.ok(entry, "it must still be reported, as unproven");
+  assert.equal(entry.unproven, "silent none-check");
+  assert.match(
+    renderDeadProbes(report),
+    /UNPROVEN\s+fx#none-re/,
+    "and it renders under its own heading, not the dead one",
+  );
 });

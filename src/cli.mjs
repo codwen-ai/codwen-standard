@@ -54,7 +54,11 @@ codwen — the Codwen Standard runner (advisory by default)
                                 comes from --token or CODAI_API_KEY.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
-  codwen dead-probes --repos <dir> [--repos <dir> ...] [--json]
+  codwen dead-probes --repos <dir> [--repos <dir> ...] [--min-roots <n>] [--deep] [--json]
+    audits the catalogue itself: file-exists globs and text-match regexes that match nothing in any
+    repository. It refuses fewer than --min-roots repositories (default 2), because a single repository
+    cannot tell "dead everywhere" from "absent here". Exit 1 = a dead check, 2 = refused or bad input.
+    --deep removes the scan caps, which is the only way to settle a text check reported as UNPROVEN.
                                audit the catalog's file-exists checks against real repositories: a DEAD
                                check matched nothing anywhere (so no repository can satisfy it and it can
                                never be closed); a PARTIAL one has a pattern that matched nothing
@@ -71,6 +75,7 @@ function parseArgs(argv) {
     'root',
     'base',
     'facet',
+    'min-roots',
     'repos',
     'level',
     'profile',
@@ -425,10 +430,25 @@ export async function main(argv) {
         return;
       }
       const catalog = loadCatalog(catalogDir);
-      const audit = await auditDeadProbes({ catalog, roots });
+      const minRoots = opts.minRoots === undefined ? undefined : Number(opts.minRoots);
+      if (minRoots !== undefined && !Number.isInteger(minRoots)) {
+        process.stderr.write(`codwen dead-probes: --min-roots must be a whole number, got ${opts.minRoots}\n`);
+        process.exitCode = 2;
+        return;
+      }
+      const audit = await auditDeadProbes({
+        catalog,
+        roots,
+        minRoots,
+        deep: Boolean(opts.deep),
+      });
       if (opts.json) process.stdout.write(`${JSON.stringify(audit, null, 2)}\n`);
       else process.stdout.write(renderDeadProbes(audit));
-      if ((audit.dead ?? []).length) process.exitCode = 1;
+      if (audit.refused) {
+        process.exitCode = 2;
+        return;
+      }
+      if ((audit.dead ?? []).length || (audit.deadText ?? []).length) process.exitCode = 1;
       return;
     }
 
