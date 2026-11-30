@@ -4,6 +4,33 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.5.3 - 2026-11-30
+
+### Fixed
+
+- `data.migrations#migration-journal` could never match the layout this fleet uses. Eight of seventeen
+  repositories keep the journal at `<x>/drizzle/meta/_journal.json` (codai `packages/db/drizzle/meta/`,
+  brivio `drizzle/meta/`, mmo `apps/web/drizzle/meta/`), and the list offered
+  `**/migrations/meta/_journal.json` plus `**/journal.json` — the second requires the basename to be
+  exactly `journal.json`, so a file named `_journal.json` matched nothing and the check reported "no
+  migration journal" for every repository that had one.
+- `cost.model#cost-declared` matched none of them either: the basename had to start with `cost`, while the
+  only cost record in the fleet is `docs/business/research/R11-inference-costs-margin.md`, with the word in
+  the middle.
+- `privacy.data#subprocessors` accepted a record only under `docs/`, or as a `.md`; an application that
+  keeps it in code (`apps/web/lib/legal/subprocessors.ts`, imported by `dpa.ts` and published at
+  codai.ro/subprocessors) was reported missing.
+
+### Added
+
+- `codwen dead-probes --repos <dir> [--repos <dir> ...] [--json]`: audits every `file-exists` check in the
+  catalog against real repositories. A DEAD check matched nothing anywhere and can never be closed; a
+  PARTIAL one has a pattern that matched nothing anywhere, which is expected when the list offers
+  alternatives for other ecosystems and is therefore a decision, not an automatic defect. Exits 1 when at
+  least one check is DEAD. It is what found the three fixes above (5 DEAD before, 3 after; the remaining
+  three are correct negatives: no email templates anywhere and the facet declares no scaffold, no icon-size
+  gate, and the prescribed `scripts/verify-provenance.mjs` which this package ships and nobody has adopted).
+
 ## 1.5.2 - 2026-11-30
 
 ### Added
