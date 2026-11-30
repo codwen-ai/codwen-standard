@@ -28,6 +28,7 @@
       "type": "file-exists",
       "anyOf": [
         "docs/**/cost*.md",
+        "docs/**/*cost*.md",
         "docs/**/pricing*.md",
         "docs/**/unit-economics*",
         "**/COSTS.md",

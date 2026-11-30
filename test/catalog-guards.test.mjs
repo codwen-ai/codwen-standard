@@ -92,6 +92,26 @@ test('migration-journal matches the drizzle layout this machine actually uses', 
   assert.equal((await run(bare)).status, 'fail', 'a repository with no journal at all must still fail');
 });
 
+test('cost-declared matches a cost document whose name carries the word mid-name', async () => {
+  // Same class of defect as the drizzle journal, found by auditing all 117 `file-exists` checks in the
+  // shipped catalog against the 17 real repositories: `cost.model#cost-declared` matched NONE of them,
+  // while the only cost record in the fleet is `docs/business/research/R11-inference-costs-margin.md`
+  // — the pattern list required the basename to START with `cost`, and the word is in the middle.
+  const check = shippedCheck('cost.model', 'cost-declared');
+  const run = async (root) => runCheck(check, { root, glob: createGlobber(root, { files: await buildFileList(root) }) });
+
+  const withDoc = mkroot('codwen-cost-');
+  write(withDoc, 'package.json', '{}\n');
+  write(withDoc, 'docs/business/research/R11-inference-costs-margin.md', '# inference costs and margin\n');
+  assert.equal((await run(withDoc)).status, 'pass', 'a nested *cost* document must satisfy the check');
+
+  // NON-VACUITY: the assertion above would also hold if the check passed on everything.
+  const bare = mkroot('codwen-cost-bare-');
+  write(bare, 'package.json', '{}\n');
+  write(bare, 'docs/README.md', '# docs\n');
+  assert.equal((await run(bare)).status, 'fail', 'a repository with no cost document must still fail');
+});
+
 test('every text-match pattern in the shipped catalog compiles', () => {
   // A pattern that throws makes its check FAIL forever, and the issue loop then files a finding that
   // cannot be resolved. The validator refuses one at commit time; this test is the second lock, and it
