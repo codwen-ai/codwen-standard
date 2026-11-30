@@ -1,0 +1,91 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "ops.rollout",
+  "title": "Staged rollout and revert",
+  "version": "1.0.0",
+  "summary": "Every release follows one six-step path to production - clean tree, migrate first, image pinned to the commit SHA, new revision at 0% traffic, gate on the candidate's OWN tagged URL, then promote - and reverting on the first bad signal is a rehearsed step, not an improvisation.",
+  "why": "A release built from a dirty tree cannot be reproduced; an image ahead of the schema 500s every request while /health stays green; promoting before gating ships an unverified revision; and a rollback that pins traffic by name silently breaks the NEXT deploy. Each of these has caused a real incident, and none is visible in a green pipeline.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": ["service", "app", "site", "product"],
+    "surfaces": ["service", "web"]
+  },
+  "paths": [
+    "scripts/ops/**",
+    ".github/workflows/**",
+    "deploy/**",
+    "**/deploy*.ps1",
+    "**/deploy*.sh"
+  ],
+  "docs": [
+    {
+      "title": "Cloud Run - rollouts, rollbacks and traffic migration",
+      "url": "https://cloud.google.com/run/docs/rollouts-rollbacks-traffic-migrating"
+    }
+  ],
+  "agent": {
+    "instruction": "Never build a release from a dirty tree, and never shift traffic before the candidate has answered an authenticated request on its OWN tagged URL. Remember the named-pin trap: a manual rollback pins traffic by name, so the next deploy must restore --to-latest.",
+    "recipe": "commit explicit paths -> push -> migrate before the image -> build tagged with DEPLOY_SHA -> services replace with traffic pinned to the previous revision -> read the new revision back -> gate /health, /health/ready and an authed /v1/models on --update-tags candidate=<rev> -> update-traffic --to-latest. Revert with update-traffic --to-revisions <prev>=100 and record it."
+  },
+  "checks": [
+    {
+      "id": "deploy-clean-tree",
+      "type": "text-match",
+      "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
+      "pattern": "deploy-clean|git status --porcelain|DEPLOY_SHA",
+      "mode": "any",
+      "message": "the release path shows no clean-tree guard, so an image can be built from uncommitted work",
+      "fix": "build releases only from a clean detached worktree at a pushed commit (deploy-clean), and refuse a dirty tree",
+      "level": "core"
+    },
+    {
+      "id": "migrate-before-image",
+      "type": "text-match",
+      "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
+      "pattern": "migration-parity|migrate|__drizzle_migrations",
+      "mode": "any",
+      "message": "no migrate-before-image step, so an image whose schema is ahead of the database can ship",
+      "fix": "compare the migration journal with the target database and refuse to build while anything is pending; run migrations BEFORE the image that needs them",
+      "level": "core"
+    },
+    {
+      "id": "zero-percent-gate",
+      "type": "text-match",
+      "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
+      "pattern": "update-tags|update-traffic|revisionName|revision-name|candidate",
+      "mode": "any",
+      "message": "the new revision is not created at 0% traffic and gated on its own URL before promotion",
+      "fix": "create the revision with traffic pinned to the previous one, then gate on the candidate's tagged URL (--update-tags candidate=<rev>), never the shared host",
+      "level": "core"
+    },
+    {
+      "id": "promote-to-latest",
+      "type": "text-match",
+      "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
+      "pattern": "to-latest|update-traffic",
+      "mode": "any",
+      "message": "no promotion step found - nothing shifts traffic to the gated revision",
+      "fix": "promote with update-traffic --to-latest (which also clears a named pin left by a manual rollback); canary a percentage first where the surface allows it",
+      "level": "recommended"
+    },
+    {
+      "id": "revert-path",
+      "type": "text-match",
+      "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**", "docs/**/*.md"],
+      "pattern": "to-revisions|rollback|roll-back",
+      "mode": "any",
+      "message": "no revert path is written down, so an incident has no rehearsed step back",
+      "fix": "document and script the revert (update-traffic --to-revisions <prev>=100) and note that a manual rollback PINS traffic by name for the next deploy",
+      "level": "core"
+    },
+    {
+      "id": "rollout-reviewed",
+      "type": "manual-attest",
+      "key": "ops.rollout.reviewed",
+      "message": "no record that the canary percentage and the revert signal were reviewed",
+      "fix": "review the canary percentage and the signal that triggers a revert on the live rollout, then attest it here (a keyword cannot prove the window)",
+      "level": "advanced"
+    }
+  ]
+}

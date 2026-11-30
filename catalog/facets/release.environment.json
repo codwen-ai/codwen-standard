@@ -1,0 +1,83 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "release.environment",
+  "title": "Deployment environment banner",
+  "version": "1.0.0",
+  "summary": "One environment vocabulary (dev | canary | beta | prod) is declared once, compiled into each surface and shown as a badge whose WORD carries the status - so a canary build can never be mistaken for production.",
+  "why": "A canary or beta build that looks identical to production is how a bug is reported against the wrong build and how a reviewer approves the wrong bundle. The word DEV/CAN/BETA beside the brand mark removes the guesswork, and colour alone is not a signal (WCAG 1.4.1).",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": ["product", "app", "site"],
+    "surfaces": ["web", "desktop", "android", "ios", "extension"]
+  },
+  "paths": [
+    "**/*.tsx",
+    "**/*.ts",
+    "**/*.kt",
+    "**/*.swift",
+    "**/*.rs",
+    "**/build.gradle.kts",
+    "**/*.xcconfig",
+    "**/Info.plist"
+  ],
+  "docs": [
+    {
+      "title": "WCAG 2.2 - 1.4.1 Use of Color",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html"
+    }
+  ],
+  "agent": {
+    "instruction": "Declare the channel enum once and import it on every surface; never re-list the literals. Carry the status in the WORD (DEV/CAN/BETA), not the colour alone, and render nothing for prod.",
+    "recipe": "Web/hub: NEXT_PUBLIC_CODAI_ENV with a fallback from VERCEL_ENV/NODE_ENV. Desktop and web-SPA: CODAI_ENV compiled in (env!) plus VITE_CODAI_ENV for the front end. Android: BuildConfig.CODAI_ENV from a Gradle property, independent of the store distribution flavour. iOS: CODAI_ENV in Info.plist per scheme. VS Code: extensionMode plus packageJSON.preview. Mount ONE shared EnvironmentBadge beside the brand mark."
+  },
+  "checks": [
+    {
+      "id": "env-key",
+      "type": "text-match",
+      "globs": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.kt",
+        "**/*.swift",
+        "**/*.rs",
+        "**/build.gradle.kts",
+        "**/*.xcconfig",
+        "**/Info.plist"
+      ],
+      "pattern": "CODAI_ENV|NEXT_PUBLIC_CODAI_ENV|VITE_CODAI_ENV|BuildConfig\\.CODAI_ENV|CODWEN_ENV|EnvironmentChannel",
+      "mode": "any",
+      "message": "no environment key is declared for this surface, so the build cannot name its own environment",
+      "fix": "declare the environment key (NEXT_PUBLIC_CODAI_ENV on web/hub, CODAI_ENV + VITE_CODAI_ENV on desktop, BuildConfig.CODAI_ENV on Android, CODAI_ENV in Info.plist on iOS), defaulting to dev for debug builds",
+      "level": "core"
+    },
+    {
+      "id": "env-enum",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.kt", "**/*.swift"],
+      "pattern": "dev[\\s\\S]{0,60}canary[\\s\\S]{0,60}beta[\\s\\S]{0,60}prod",
+      "mode": "any",
+      "message": "the four-value environment enum (dev, canary, beta, prod) is not declared in one place - a keyword scan found no such list",
+      "fix": "declare `dev | canary | beta | prod` once as a typed constant and import it everywhere; do not re-list the literals on each surface",
+      "level": "recommended"
+    },
+    {
+      "id": "banner-rendered",
+      "type": "text-match",
+      "globs": ["**/*.tsx", "**/*.ts", "**/*.kt", "**/*.swift"],
+      "pattern": "EnvironmentBadge|EnvBadge|ChannelBadge|EnvironmentPill|environment-badge|env-badge",
+      "mode": "any",
+      "message": "no environment badge component is present, so the running environment is not visible on this surface",
+      "fix": "add ONE shared EnvironmentBadge (dev=red DEV, canary=orange CAN, beta=blue BETA, prod=none) and mount it beside the brand mark; the word carries the status",
+      "level": "core"
+    },
+    {
+      "id": "banner-reviewed",
+      "type": "manual-attest",
+      "key": "release.environment.banner-reviewed",
+      "message": "no record that the environment badge was seen on the live build of each surface",
+      "fix": "open each surface's build, confirm the badge matches its channel (and that prod shows none), then attest it here - a keyword cannot prove the pixels",
+      "level": "advanced"
+    }
+  ]
+}

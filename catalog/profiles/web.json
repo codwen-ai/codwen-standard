@@ -32,6 +32,9 @@
     "infra.regions": "advanced",
     "security.abuse": "advanced",
     "libs.internal": "advanced",
-    "seo.aeo": "advanced"
+    "seo.aeo": "advanced",
+    "release.environment": "recommended",
+    "release.environment-parity": "recommended",
+    "ops.rollout": "recommended"
   }
 }

@@ -17,6 +17,8 @@
     "privacy.consent": "recommended",
     "a11y.contract": "recommended",
     "ui.responsive": "recommended",
-    "feedback.support": "recommended"
+    "feedback.support": "recommended",
+    "release.environment": "recommended",
+    "release.environment-parity": "recommended"
   }
 }

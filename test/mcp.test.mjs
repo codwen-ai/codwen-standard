@@ -29,11 +29,11 @@ test('notifications/initialized produces no response', async () => {
   assert.equal(await call(handle, undefined, 'notifications/initialized'), null);
 });
 
-test('tools/list exposes exactly five tools, each with a valid inputSchema', async () => {
+test('tools/list exposes exactly six tools, each with a valid inputSchema', async () => {
   const handle = createMcpHandler();
   const res = await call(handle, 2, 'tools/list');
   const tools = res.result.tools;
-  assert.equal(tools.length, 5);
+  assert.equal(tools.length, 6);
   for (const tool of tools) {
     assert.equal(typeof tool.name, 'string', 'tool name is a string');
     assert.equal(typeof tool.description, 'string', `${tool.name} has a description`);
@@ -43,7 +43,7 @@ test('tools/list exposes exactly five tools, each with a valid inputSchema', asy
   }
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
-    ['standard_check', 'standard_explain', 'standard_fix_tips', 'standard_list_facets', 'standard_perf'],
+    ['codwen_track', 'standard_check', 'standard_explain', 'standard_fix_tips', 'standard_list_facets', 'standard_perf'],
   );
 });
 
@@ -103,7 +103,7 @@ test('the real bin answers initialize and tools/list over a pipe', async () => {
   assert.equal(lines.length, 2, `one JSON object per line (got: ${out})`);
   const [init, list] = lines.map((l) => JSON.parse(l));
   assert.equal(init.result.serverInfo.name, 'codwen-standard');
-  assert.equal(list.result.tools.length, 5);
+  assert.equal(list.result.tools.length, 6);
 });
 
 test('standard_perf returns the hook facts and the gate table', async () => {

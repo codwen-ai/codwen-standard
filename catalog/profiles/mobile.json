@@ -21,6 +21,8 @@
     "brand.identity": "recommended",
     "notifications.channels": "recommended",
     "analytics.events": "advanced",
-    "payments.billing": "advanced"
+    "payments.billing": "advanced",
+    "release.environment": "recommended",
+    "release.environment-parity": "recommended"
   }
 }

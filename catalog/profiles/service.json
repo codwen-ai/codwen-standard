@@ -26,6 +26,8 @@
     "audit.log": "advanced",
     "realtime.contract": "advanced",
     "features.registry": "advanced",
-    "libs.internal": "advanced"
+    "libs.internal": "advanced",
+    "ops.rollout": "recommended",
+    "release.environment-parity": "recommended"
   }
 }

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "release.environment-parity",
+  "title": "Environment vocabulary parity",
+  "version": "1.0.0",
+  "summary": "Every surface imports the SAME environment constant instead of re-listing the channel literals, so the vocabulary cannot drift between web, desktop, phone, iOS and the extension.",
+  "why": "When each surface keeps its own list of channels, one of them eventually spells `canary` differently or forgets `beta`, and the badge disagrees with the build. One shared constant is the only way the enum stays honest across surfaces.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": ["*"],
+    "surfaces": ["web", "desktop", "android", "ios", "extension", "service"]
+  },
+  "paths": ["**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift", "**/*.mjs"],
+  "agent": {
+    "instruction": "Import the channel enum from one shared module; never re-list dev/canary/beta/prod in a surface. A second literal list is exactly the drift this facet reports.",
+    "recipe": "Export a CHANNELS constant (and its type) from one module and import it on every surface; the badge and the build both read that constant, so a new channel is added in one place."
+  },
+  "checks": [
+    {
+      "id": "channel-source",
+      "type": "text-match",
+      "globs": ["**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift", "**/*.mjs"],
+      "pattern": "EnvironmentChannel|CHANNELS\\b|environmentChannel|ChannelName|CHANNEL_NAMES",
+      "mode": "any",
+      "message": "no shared environment channel constant is referenced, so each surface keeps its own list of channels",
+      "fix": "export one CHANNELS / EnvironmentChannel constant and import it on every surface instead of re-listing the literals",
+      "level": "core"
+    },
+    {
+      "id": "env-parity-reviewed",
+      "type": "manual-attest",
+      "key": "release.environment-parity.reviewed",
+      "message": "no record that the channel vocabulary was checked for drift across surfaces",
+      "fix": "grep each surface for a literal 'canary'/'beta' and confirm none exists outside the shared module, then attest it here (a keyword cannot prove the absence)",
+      "level": "advanced"
+    }
+  ]
+}
