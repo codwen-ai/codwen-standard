@@ -4,6 +4,7 @@
 // views and commits exactly those paths - so nobody edits a shared file in place.
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve, basename } from 'node:path';
+import { applyImport } from './import.mjs';
 import { homedir } from 'node:os';
 import {
     LEDGER_VERSION,
@@ -383,6 +384,17 @@ export function runLedgerCommand(kind, argv, { root = process.cwd() } = {}) {
                 return cmdView(root, kind, flags);
             case 'check':
                 return cmdCheck(root, kind, flags);
+            case 'import': {
+                const ledger = requireLedger(root, kind, flags);
+                const r = applyImport(root, ledger, {
+                    dryRun: !flags.apply,
+                    by: typeof flags.by === 'string' ? flags.by : undefined,
+                });
+                console.log(`import: ${r.records.length} row(s) to add, ${r.skipped} already present`);
+                for (const t of r.trackers || []) console.log(`  ${t.id}: ${t.rows} row(s) -> ${t.imported} new${t.note ? ` (${t.note})` : ''}`);
+                console.log(r.dryRun ? '  dry run - pass --apply to write' : `  applied ${r.applied} record(s)`);
+                return 0;
+            }
             case 'status': {
                 const reg = loadRegistry(root);
                 console.log(`${reg.ledgers.length} ledger(s):`);
