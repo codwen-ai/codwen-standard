@@ -29,3 +29,8 @@ export {
 	ensureGitattributesUnion,
 	checkLedger,
 } from './ledger.mjs';
+export { compactLedger, expandSnapshots, planCompact } from './compact.mjs';
+export { claimTask, nextTask, releaseTask, blockTask, doneTask, taskState } from './task.mjs';
+export { scanLedgers, scanFleet, readIndex, renderDoctor, doctorExitCode } from './doctor.mjs';
+export { generateKeypair, signRecord, verifyRecord, isSigned, signLedger, verifyLedger } from './sign.mjs';
+export { markerFor, planSync, applySync, syncLedger } from './github-sync.mjs';

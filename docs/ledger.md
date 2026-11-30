@@ -20,22 +20,31 @@ object. Lines are only ever appended. Git merges two appends with the built-in
 conflict.
 
 ```json
-{"v":1,"id":"01JQ8Z3M5W7T0P2QD8N6R4VAHB","ts":"2026-11-30T12:34:56.789Z","by":"term-167788","op":"add","key":"BC-0317","set":{"title":"Inbox direction","status":"todo","group":"M09"},"hash":"a1b2c3d4e5f60718"}
+{
+  "v": 1,
+  "id": "01JQ8Z3M5W7T0P2QD8N6R4VAHB",
+  "ts": "2026-11-30T12:34:56.789Z",
+  "by": "term-167788",
+  "op": "add",
+  "key": "BC-0317",
+  "set": { "title": "Inbox direction", "status": "todo", "group": "M09" },
+  "hash": "a1b2c3d4e5f60718"
+}
 ```
 
-| field | meaning |
-| --- | --- |
-| `v` | ledger schema version (1) |
-| `id` | ULID, unique per record. This is the idempotency key and the sort key. |
-| `ts` | UTC timestamp, millisecond precision |
-| `by` | writer: agent session, user, or machine |
-| `op` | `add` `set` `note` `close` `reopen` `drop` `claim` `release` `delete` |
-| `key` | the item id the record is about (the tracker row id) |
-| `set` | fields to merge into the item (`title`, `status`, `group`, `owner`, `priority`, `evidence`, `paths`, `deps`, or any repo field) |
-| `note` | free text appended to the item's notes |
-| `why` | the reason, for an audit trail |
-| `paths` | globs the item touches (the input to a conflict forecast) |
-| `hash` | content hash of `(op,key,set,note)`, so a retried command is a no-op |
+| field   | meaning                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `v`     | ledger schema version (1)                                                                                                       |
+| `id`    | ULID, unique per record. This is the idempotency key and the sort key.                                                          |
+| `ts`    | UTC timestamp, millisecond precision                                                                                            |
+| `by`    | writer: agent session, user, or machine                                                                                         |
+| `op`    | `add` `set` `note` `close` `reopen` `drop` `claim` `release` `delete`                                                           |
+| `key`   | the item id the record is about (the tracker row id)                                                                            |
+| `set`   | fields to merge into the item (`title`, `status`, `group`, `owner`, `priority`, `evidence`, `paths`, `deps`, or any repo field) |
+| `note`  | free text appended to the item's notes                                                                                          |
+| `why`   | the reason, for an audit trail                                                                                                  |
+| `paths` | globs the item touches (the input to a conflict forecast)                                                                       |
+| `hash`  | content hash of `(op,key,set,note)`, so a retried command is a no-op                                                            |
 
 ## How state is derived (the fold)
 
@@ -70,7 +79,13 @@ declares which views a ledger has:
         { "format": "csv", "path": "docs/BC-TRACKER.csv" },
         { "format": "md", "path": "docs/BC-TRACKER.md" }
       ],
-      "columns": { "key": "ID", "title": "Item", "status": "Status", "group": "Epic", "updated": "Updated" }
+      "columns": {
+        "key": "ID",
+        "title": "Item",
+        "status": "Status",
+        "group": "Epic",
+        "updated": "Updated"
+      }
     }
   ]
 }
@@ -123,3 +138,20 @@ machine, without installing anything by hand.
 Not a database, not a CRDT, not a server. The source of truth is the git
 repository; syncing between machines is `git push` / `git pull`. A dashboard or a
 service that wants the data reads the folded JSON - no shared database to run.
+
+## The rest of the toolkit (1.7.0)
+
+```
+codwen compact [--ledger <id>] [--keep N]   fold old records into one snapshot; the tail stays append-only
+codwen task claim|next|release|block|done|list --ledger <id> --id <ITEM> [--by <agent>] [--ttl <ms>]
+                                            a claimable queue over the ledger: no lock, no DB; next skips open deps
+codwen doctor [<repo> ...] [--md]           fleet view: every ledger, counts and every finding
+codwen sign keygen|sign|verify [--ledger <id>] --key <file>   ed25519 signatures over records
+codwen sync --repo <owner/name> [--ledger <id>] [--dry-run]   two-way GitHub Issues sync (idempotent by ULID)
+codwen decision add --id X --title "..." --why "..."          decisions as a ledger kind
+```
+
+`codwen track init` also writes `scripts/codwen.mjs` (a shim for EVERY subcommand)
+and `scripts/check-ledger.mjs` (the gate that fails on a hand-edited view). The
+read-only SDKs live in `sdk/ts` (TypeScript) and `sdk/python` (Python) and only
+ever READ the `*.ledger.jsonl`.

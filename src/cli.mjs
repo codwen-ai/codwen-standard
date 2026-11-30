@@ -93,6 +93,15 @@ function parseArgs(argv) {
     'label-min',
     'push',
     'token',
+    'ledger',
+    'id',
+    'keep',
+    'ttl',
+    'by',
+    'evidence',
+    'reason',
+    'key',
+    'out',
   ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -186,6 +195,150 @@ export async function main(argv) {
     case 'memory': {
       const { runLedgerCommand } = await import('./track.mjs');
       process.exitCode = runLedgerCommand(command, argv.slice(argv.indexOf(command) + 1), { root });
+      return;
+    }
+
+    case 'decision': {
+      const { runLedgerCommand } = await import('./track.mjs');
+      process.exitCode = runLedgerCommand('decision', argv.slice(argv.indexOf('decision') + 1), { root });
+      return;
+    }
+
+    case 'compact': {
+      const { compactLedger } = await import('./compact.mjs');
+      const { loadRegistry, findLedger } = await import('./ledger.mjs');
+      const reg = loadRegistry(root);
+      const sel = typeof opts.ledger === 'string' ? opts.ledger : null;
+      const targets = sel ? [findLedger(reg, sel)].filter(Boolean) : reg.ledgers;
+      if (!targets.length) {
+        process.stderr.write('codwen compact: no ledger found (run `codwen track init`)\n');
+        process.exitCode = 2;
+        return;
+      }
+      for (const l of targets) {
+        const r = compactLedger(root, l, { keepLastN: Number(opts.keep ?? 0) });
+        process.stdout.write(`${l.id}: ${r.recordsBefore} -> ${r.recordsAfter} record(s), equalFolds=${r.equalFolds}\n`);
+      }
+      return;
+    }
+
+    case 'task': {
+      const { claimTask, nextTask, releaseTask, blockTask, doneTask, taskState } = await import('./task.mjs');
+      const { loadRegistry, findLedger } = await import('./ledger.mjs');
+      const sub = opts._[1] ?? 'list';
+      const reg = loadRegistry(root);
+      const l =
+        findLedger(reg, typeof opts.ledger === 'string' ? opts.ledger : null) || reg.ledgers.find((x) => x.kind === 'tracker');
+      if (!l) {
+        process.stderr.write('codwen task: no tracker ledger found\n');
+        process.exitCode = 2;
+        return;
+      }
+      const by = typeof opts.by === 'string' ? opts.by : process.env.AGENTQ_SESSION || 'self';
+      const regenViews = async () => {
+        const { readLedger, fold, writeViewFiles, ledgerFile } = await import('./ledger.mjs');
+        writeViewFiles(root, l, fold(readLedger(ledgerFile(root, l)).records).items);
+      };
+      if (sub === 'claim') {
+        const r = claimTask(root, l, opts.id, { by, ttlMs: Number(opts.ttl) || undefined });
+        if (!r.claimed) {
+          process.stdout.write(`not claimed (${r.reason})\n`);
+          process.exitCode = 1;
+        } else {
+          await regenViews();
+          process.stdout.write(`claimed ${opts.id} by ${by}\n`);
+        }
+        return;
+      }
+      if (sub === 'next') {
+        const it = nextTask(root, l, { by });
+        if (!it) {
+          process.stdout.write('no ready task\n');
+          process.exitCode = 3;
+        } else {
+          await regenViews();
+          process.stdout.write(`next: ${it.key} ${it.title ?? ''}\n`);
+        }
+        return;
+      }
+      if (sub === 'release') {
+        releaseTask(root, l, opts.id, { by });
+        await regenViews();
+        process.stdout.write(`released ${opts.id}\n`);
+        return;
+      }
+      if (sub === 'block') {
+        blockTask(root, l, opts.id, typeof opts.reason === 'string' ? opts.reason : '');
+        await regenViews();
+        process.stdout.write(`blocked ${opts.id}\n`);
+        return;
+      }
+      if (sub === 'done') {
+        doneTask(root, l, opts.id, typeof opts.evidence === 'string' ? opts.evidence : '');
+        await regenViews();
+        process.stdout.write(`done ${opts.id}\n`);
+        return;
+      }
+      process.stdout.write(`${JSON.stringify(taskState(root, l), null, 2)}\n`);
+      return;
+    }
+
+    case 'doctor': {
+      const { scanFleet, readIndex, renderDoctor, doctorExitCode } = await import('./doctor.mjs');
+      const roots = opts._.slice(1);
+      const rep = roots.length ? scanFleet(roots) : readIndex();
+      process.stdout.write(`${opts.md ? renderDoctor(rep, { md: true }) : renderDoctor(rep)}\n`);
+      process.exitCode = doctorExitCode(rep);
+      return;
+    }
+
+    case 'sign': {
+      const fs = await import('node:fs');
+      const { generateKeypair, signLedger, verifyLedger } = await import('./sign.mjs');
+      const { loadRegistry, findLedger } = await import('./ledger.mjs');
+      const sub = opts._[1];
+      if (sub === 'keygen') {
+        const out = typeof opts.out === 'string' ? opts.out : 'codwen-key.json';
+        fs.writeFileSync(resolve(out), `${JSON.stringify(generateKeypair(), null, 2)}\n`, 'utf8');
+        process.stdout.write(`keypair written to ${out}\n`);
+        return;
+      }
+      const reg = loadRegistry(root);
+      const l = findLedger(reg, typeof opts.ledger === 'string' ? opts.ledger : null) || reg.ledgers[0];
+      if (!l || typeof opts.key !== 'string') {
+        process.stderr.write('codwen sign: need a ledger and --key <file> (keygen writes one)\n');
+        process.exitCode = 2;
+        return;
+      }
+      const key = JSON.parse(fs.readFileSync(resolve(opts.key), 'utf8'));
+      if (sub === 'sign') {
+        const r = signLedger(root, l, { privateKey: key.privateKey, by: opts.by });
+        process.stdout.write(`signed ${r && r.signed !== undefined ? r.signed : JSON.stringify(r)} record(s)\n`);
+        return;
+      }
+      if (sub === 'verify') {
+        const r = verifyLedger(root, l, key.publicKey);
+        process.stdout.write(`records=${r.records} signed=${r.signed} valid=${r.valid} invalid=${(r.invalid || []).length}\n`);
+        process.exitCode = (r.invalid || []).length ? 1 : 0;
+        return;
+      }
+      process.stderr.write('codwen sign: use keygen | sign | verify\n');
+      process.exitCode = 2;
+      return;
+    }
+
+    case 'sync': {
+      const { syncLedger } = await import('./github-sync.mjs');
+      const { loadRegistry, findLedger } = await import('./ledger.mjs');
+      const reg = loadRegistry(root);
+      const l = findLedger(reg, typeof opts.ledger === 'string' ? opts.ledger : null) || reg.ledgers[0];
+      if (!l) {
+        process.stderr.write('codwen sync: no ledger found\n');
+        process.exitCode = 2;
+        return;
+      }
+      const r = await syncLedger(root, l, { repo: opts.repo, dryRun: Boolean(opts.dryRun) });
+      process.stdout.write(`${JSON.stringify(r, null, 2)}\n`);
       return;
     }
 

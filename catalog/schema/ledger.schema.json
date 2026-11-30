@@ -7,12 +7,30 @@
     "op": {
       "type": "string",
       "description": "What the record does. A correction is a new record, never an edit of an old line.",
-      "enum": ["add", "set", "note", "close", "reopen", "drop", "claim", "release", "delete"]
+      "enum": [
+        "add",
+        "set",
+        "note",
+        "close",
+        "reopen",
+        "drop",
+        "claim",
+        "release",
+        "delete"
+      ]
     },
     "status": {
       "type": "string",
       "description": "The one status vocabulary, identical to tracker.schema.json $defs.status.",
-      "enum": ["todo", "in-progress", "blocked", "review", "done", "dropped", "deferred"]
+      "enum": [
+        "todo",
+        "in-progress",
+        "blocked",
+        "review",
+        "done",
+        "dropped",
+        "deferred"
+      ]
     },
     "record": {
       "type": "object",
@@ -27,9 +45,16 @@
           "description": "ULID. Unique per record and lexicographically time-ordered, so it is both the idempotency key and the fold sort key."
         },
         "ts": { "type": "string", "format": "date-time" },
-        "by": { "type": "string", "description": "Writer: agent session, user, or machine." },
+        "by": {
+          "type": "string",
+          "description": "Writer: agent session, user, or machine."
+        },
         "op": { "$ref": "#/$defs/op" },
-        "key": { "type": "string", "minLength": 1, "description": "The item id the record is about (the tracker row id)." },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The item id the record is about (the tracker row id)."
+        },
         "set": {
           "type": "object",
           "description": "Fields merged into the item by the fold. Any key is allowed; the common ones are named.",
@@ -47,11 +72,17 @@
           },
           "additionalProperties": true
         },
-        "note": { "type": "string", "description": "Free text appended to the item's notes." },
+        "note": {
+          "type": "string",
+          "description": "Free text appended to the item's notes."
+        },
         "why": { "type": "string" },
         "paths": { "type": "array", "items": { "type": "string" } },
         "commit": { "type": "string" },
-        "hash": { "type": "string", "description": "Content hash of (op,key,set,note); a repeated identical command is a no-op." }
+        "hash": {
+          "type": "string",
+          "description": "Content hash of (op,key,set,note); a repeated identical command is a no-op."
+        }
       }
     },
     "view": {
@@ -68,16 +99,25 @@
       "required": ["id", "kind", "path"],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "description": "Ledger id, unique within the repo." },
-        "kind": { "enum": ["tracker", "handoff", "memory", "lesson"] },
-        "path": { "type": "string", "description": "Path to the *.ledger.jsonl file, relative to the repo root." },
+        "id": {
+          "type": "string",
+          "description": "Ledger id, unique within the repo."
+        },
+        "kind": { "enum": ["tracker", "handoff", "memory", "lesson", "decision"] },
+        "path": {
+          "type": "string",
+          "description": "Path to the *.ledger.jsonl file, relative to the repo root."
+        },
         "views": { "type": "array", "items": { "$ref": "#/$defs/view" } },
         "columns": {
           "type": "object",
           "description": "Maps an item field to the physical header used in the generated CSV/Markdown view.",
           "additionalProperties": { "type": "string" }
         },
-        "idPattern": { "type": "string", "description": "Regex every key must match, unique across the repo's ledgers." }
+        "idPattern": {
+          "type": "string",
+          "description": "Regex every key must match, unique across the repo's ledgers."
+        }
       }
     },
     "registry": {
