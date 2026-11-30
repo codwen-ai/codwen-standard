@@ -43,6 +43,7 @@
       "type": "file-exists",
       "anyOf": [
         "**/migrations/meta/_journal.json",
+        "**/drizzle/meta/_journal.json",
         "**/journal.json",
         "**/alembic/versions/*.py",
         "**/schema_migrations*",

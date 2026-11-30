@@ -47,6 +47,51 @@ async function scopingFixture() {
 
 const HEADING = '^## \\d+\\.\\d+\\.\\d+';
 
+/** The SHIPPED definition, not a copy: a guard that tests a private copy guards nothing. */
+function shippedCheck(facetId, checkId) {
+  const catalog = loadCatalog();
+  const facet = catalog.facets.find((f) => f.id === facetId);
+  assert.ok(facet, `${facetId} must be in the shipped catalog`);
+  const check = (facet.checks ?? []).find((c) => c.id === checkId);
+  assert.ok(check, `${facetId}#${checkId} must be in the shipped catalog`);
+  return check;
+}
+
+test('migration-journal matches the drizzle layout this machine actually uses', async () => {
+  // Found LIVE 2026-11-29 by testing the detector instead of believing it: 8 of 17 repositories keep
+  // the journal at `<x>/drizzle/meta/_journal.json` (codai `packages/db/drizzle/meta/`, brivio
+  // `drizzle/meta/`, mmo `apps/web/drizzle/meta/`, …) and the check reported "no migration journal"
+  // (critical) for every one of them. The list had `**/migrations/meta/_journal.json` and
+  // `**/journal.json`; the second requires the basename to be exactly `journal.json`, so a file named
+  // `_journal.json` never matched. The sibling `migration-dir` check already claims `**/drizzle/**`,
+  // which is what proved the intent.
+  const check = shippedCheck('data.migrations', 'migration-journal');
+
+  const run = async (root) => runCheck(check, { root, glob: createGlobber(root, { files: await buildFileList(root) }) });
+
+  const drizzle = mkroot('codwen-journal-drizzle-');
+  write(drizzle, 'package.json', '{}\n');
+  write(drizzle, 'packages/db/drizzle/meta/_journal.json', '{ "entries": [] }\n');
+  assert.equal((await run(drizzle)).status, 'pass', 'packages/db/drizzle/meta/_journal.json must satisfy the check');
+
+  const short = mkroot('codwen-journal-short-');
+  write(short, 'package.json', '{}\n');
+  write(short, 'drizzle/meta/_journal.json', '{ "entries": [] }\n');
+  assert.equal((await run(short)).status, 'pass', 'a root-level drizzle/meta/_journal.json must satisfy it too');
+
+  const migrations = mkroot('codwen-journal-migrations-');
+  write(migrations, 'package.json', '{}\n');
+  write(migrations, 'db/migrations/meta/_journal.json', '{ "entries": [] }\n');
+  assert.equal((await run(migrations)).status, 'pass', 'the shape the old list already covered must keep passing');
+
+  // NON-VACUITY: without this, the three assertions above would also hold if the check passed on
+  // everything. A repository with no journal anywhere must still FAIL.
+  const bare = mkroot('codwen-journal-bare-');
+  write(bare, 'package.json', '{}\n');
+  write(bare, 'packages/db/schema.ts', 'export const x = 1;\n');
+  assert.equal((await run(bare)).status, 'fail', 'a repository with no journal at all must still fail');
+});
+
 test('every text-match pattern in the shipped catalog compiles', () => {
   // A pattern that throws makes its check FAIL forever, and the issue loop then files a finding that
   // cannot be resolved. The validator refuses one at commit time; this test is the second lock, and it
