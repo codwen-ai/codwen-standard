@@ -1,13 +1,24 @@
 // The `codwen` CLI. Dependency-free argument parsing; every heavy module is imported lazily so
 // `codwen check` starts in a few milliseconds.
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
-import { spawnSync, execFileSync } from 'node:child_process';
-import { loadCatalog, validateCatalog } from './catalog.mjs';
-import { loadProject, deriveProfiles, STANDARD_FILENAME } from './manifest.mjs';
-import { runStandard } from './run.mjs';
-import { renderHuman, renderJson, renderMarkdown, renderVerdict } from './report.mjs';
-import { mergeBaseline, tightenBaseline, writeBaseline, resolvedFailures, newFailures } from './ratchet.mjs';
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { spawnSync, execFileSync } from "node:child_process";
+import { loadCatalog, validateCatalog } from "./catalog.mjs";
+import { loadProject, deriveProfiles, STANDARD_FILENAME } from "./manifest.mjs";
+import { runStandard } from "./run.mjs";
+import {
+  renderHuman,
+  renderJson,
+  renderMarkdown,
+  renderVerdict,
+} from "./report.mjs";
+import {
+  mergeBaseline,
+  tightenBaseline,
+  writeBaseline,
+  resolvedFailures,
+  newFailures,
+} from "./ratchet.mjs";
 
 const HELP = `
 codwen — the Codwen Standard runner (advisory by default)
@@ -54,6 +65,13 @@ codwen — the Codwen Standard runner (advisory by default)
                                 comes from --token or CODAI_API_KEY.
   codwen perf [--json] [--update] [--strict]
                                gate/hook timings vs baseline (--update records, --strict fails on a regression)
+  codwen dead-probes --repos <dir> [--repos <dir> ...] [--json]
+                               audit the catalog's file-exists checks against real repositories: a DEAD
+                               check matched nothing anywhere (so no repository can satisfy it and it can
+                               never be closed); a PARTIAL one has a pattern that matched nothing
+                               anywhere, which is expected when the list offers alternatives for other
+                               ecosystems and is therefore a decision, not an automatic defect. Exit 1
+                               when at least one check is DEAD.
   codwen mcp                   run the MCP server on stdio (agents)
   codwen version | help
 `;
@@ -61,28 +79,28 @@ codwen — the Codwen Standard runner (advisory by default)
 function parseArgs(argv) {
   const opts = { _: [], facet: [], profile: [], surface: [], repos: [] };
   const takesValue = new Set([
-    'root',
-    'base',
-    'facet',
-    'repos',
-    'level',
-    'profile',
-    'surface',
-    'report',
-    'catalog',
-    'repo',
-    'label-min',
-    'push',
-    'token',
+    "root",
+    "base",
+    "facet",
+    "repos",
+    "level",
+    "profile",
+    "surface",
+    "report",
+    "catalog",
+    "repo",
+    "label-min",
+    "push",
+    "token",
   ]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--') {
+    if (a === "--") {
       opts._.push(...argv.slice(i + 1));
       break;
     }
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
+    if (a.startsWith("--")) {
+      const eq = a.indexOf("=");
       const key = eq === -1 ? a.slice(2) : a.slice(2, eq);
       if (eq !== -1) {
         push(opts, key, a.slice(eq + 1));
@@ -100,7 +118,13 @@ function parseArgs(argv) {
 function push(o, key, value) {
   // `repos` accumulates like the other list flags, so `--repos a --repos b` collects both instead of
   // silently keeping only the last one.
-  if (key === 'facet' || key === 'profile' || key === 'surface' || key === 'repos') o[key].push(value);
+  if (
+    key === "facet" ||
+    key === "profile" ||
+    key === "surface" ||
+    key === "repos"
+  )
+    o[key].push(value);
   else o[camel(key)] = value;
 }
 function camel(k) {
@@ -111,26 +135,41 @@ function gitChangedFiles(root, base) {
   const files = new Set();
   const run = (args) => {
     try {
-      return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      return execFileSync("git", ["-C", root, ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
     } catch {
-      return '';
+      return "";
     }
   };
-  const status = run(['status', '--porcelain']);
-  for (const line of status.split('\n')) {
+  const status = run(["status", "--porcelain"]);
+  for (const line of status.split("\n")) {
     if (!line.trim()) continue;
-    files.add(line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
+    files.add(line.slice(3).replace(/^"|"$/g, "").split(" -> ").pop());
   }
-  const diffArgs = base ? ['diff', '--name-only', `${base}...HEAD`] : ['diff', '--name-only', 'HEAD'];
-  for (const line of run(diffArgs).split('\n')) if (line.trim()) files.add(line.trim());
+  const diffArgs = base
+    ? ["diff", "--name-only", `${base}...HEAD`]
+    : ["diff", "--name-only", "HEAD"];
+  for (const line of run(diffArgs).split("\n"))
+    if (line.trim()) files.add(line.trim());
   return [...files].filter(Boolean);
 }
 
 function makeRunCommand(root) {
   return (cmd, { timeoutMs = 120000 } = {}) => {
-    const res = spawnSync(cmd, { shell: true, cwd: root, timeout: timeoutMs, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
-    const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
-    return { code: res.status ?? (res.error ? 1 : 0), tail: out.split('\n').slice(-6).join('\n') };
+    const res = spawnSync(cmd, {
+      shell: true,
+      cwd: root,
+      timeout: timeoutMs,
+      encoding: "utf8",
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    const out = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
+    return {
+      code: res.status ?? (res.error ? 1 : 0),
+      tail: out.split("\n").slice(-6).join("\n"),
+    };
   };
 }
 
@@ -147,22 +186,22 @@ function makeExpandUrl(project) {
 
 export async function main(argv) {
   const opts = parseArgs(argv);
-  const command = opts._[0] ?? 'check';
+  const command = opts._[0] ?? "check";
   const root = resolve(opts.root ?? process.cwd());
   const catalogDir = opts.catalog ? resolve(opts.catalog) : undefined;
 
   switch (command) {
-    case 'help':
-    case '--help':
-    case '-h':
+    case "help":
+    case "--help":
+    case "-h":
       process.stdout.write(`${HELP}\n`);
       return;
 
-    case 'version':
+    case "version":
       process.stdout.write(`@codwen/standard ${pkgVersion()}\n`);
       return;
 
-    case 'facets': {
+    case "facets": {
       const catalog = loadCatalog(catalogDir);
       if (opts.json) {
         process.stdout.write(`${JSON.stringify(catalog.facets, null, 2)}\n`);
@@ -174,22 +213,26 @@ export async function main(argv) {
         list.push(f);
         byCat.set(f.__category, list);
       }
-      process.stdout.write(`Codwen Standard catalog v${catalog.manifest.catalogVersion} - ${catalog.facets.length} facets\n\n`);
+      process.stdout.write(
+        `Codwen Standard catalog v${catalog.manifest.catalogVersion} - ${catalog.facets.length} facets\n\n`,
+      );
       for (const [cat, list] of [...byCat].sort()) {
         process.stdout.write(`  ${cat}\n`);
         for (const f of list) {
-          process.stdout.write(`    ${f.id.padEnd(34)} ${String(f.level ?? 'recommended').padEnd(12)} ${f.checks.length} check(s)  ${f.title ?? ''}\n`);
+          process.stdout.write(
+            `    ${f.id.padEnd(34)} ${String(f.level ?? "recommended").padEnd(12)} ${f.checks.length} check(s)  ${f.title ?? ""}\n`,
+          );
         }
       }
       return;
     }
 
-    case 'explain': {
+    case "explain": {
       const id = opts._[1];
       const catalog = loadCatalog(catalogDir);
       const facet = id ? catalog.byId.get(id) : null;
       if (!facet) {
-        process.stderr.write(`unknown facet ${JSON.stringify(id ?? '')}\n`);
+        process.stderr.write(`unknown facet ${JSON.stringify(id ?? "")}\n`);
         for (const f of catalog.facets) process.stderr.write(`  ${f.id}\n`);
         process.exitCode = 2;
         return;
@@ -200,60 +243,81 @@ export async function main(argv) {
       }
       const lines = [
         `${facet.id} - ${facet.title}`,
-        `level ${facet.level ?? 'recommended'} | severity ${facet.severity ?? 'medium'} | applies to ${(facet.appliesTo?.kinds ?? ['*']).join('/')} | surfaces ${(facet.appliesTo?.surfaces ?? ['*']).join('/')}`,
-        '',
+        `level ${facet.level ?? "recommended"} | severity ${facet.severity ?? "medium"} | applies to ${(facet.appliesTo?.kinds ?? ["*"]).join("/")} | surfaces ${(facet.appliesTo?.surfaces ?? ["*"]).join("/")}`,
+        "",
         facet.summary,
-        facet.why ? `\nWhy: ${facet.why}` : '',
-        '',
-        'Checks:',
+        facet.why ? `\nWhy: ${facet.why}` : "",
+        "",
+        "Checks:",
       ];
       for (const c of facet.checks) {
-        lines.push(`  * ${c.id} [${c.level ?? facet.level ?? 'recommended'}] (${c.type})`);
+        lines.push(
+          `  * ${c.id} [${c.level ?? facet.level ?? "recommended"}] (${c.type})`,
+        );
         lines.push(`      missing -> ${c.message}`);
         if (c.fix) lines.push(`      fix     -> ${c.fix}`);
         if (c.docs) lines.push(`      docs    -> ${c.docs}`);
       }
       if (facet.agent) {
-        lines.push('', 'Agent:');
+        lines.push("", "Agent:");
         if (facet.agent.skill) lines.push(`  skill: ${facet.agent.skill}`);
         if (facet.agent.instruction) lines.push(`  ${facet.agent.instruction}`);
         if (facet.agent.recipe) lines.push(`  recipe: ${facet.agent.recipe}`);
       }
       if (facet.docs?.length) {
-        lines.push('', 'Docs:');
-        for (const d of facet.docs) lines.push(`  ${d.title}${d.url ? ` - ${d.url}` : ''}${d.path ? ` - ${d.path}` : ''}`);
+        lines.push("", "Docs:");
+        for (const d of facet.docs)
+          lines.push(
+            `  ${d.title}${d.url ? ` - ${d.url}` : ""}${d.path ? ` - ${d.path}` : ""}`,
+          );
       }
       if (facet.scaffold?.length) {
-        lines.push('', 'Scaffold:');
-        for (const s of facet.scaffold) lines.push(`  codwen apply --facet ${facet.id}   # writes ${s.to}`);
+        lines.push("", "Scaffold:");
+        for (const s of facet.scaffold)
+          lines.push(`  codwen apply --facet ${facet.id}   # writes ${s.to}`);
       }
-      process.stdout.write(`${lines.filter((l) => l !== undefined).join('\n')}\n`);
+      process.stdout.write(
+        `${lines.filter((l) => l !== undefined).join("\n")}\n`,
+      );
       return;
     }
 
-    case 'validate': {
+    case "validate": {
       const catalog = loadCatalog(catalogDir);
       const res = validateCatalog(catalog);
-      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const project = loadProject({
+        root,
+        profiles: opts.profile,
+        surfaces: opts.surface,
+      });
       const problems = [...res.errors, ...project.errors];
       for (const id of new Set(Object.keys(project.standard.facets ?? {}))) {
-        if (!catalog.byId.has(id)) problems.push(`${STANDARD_FILENAME}: unknown facet ${id}`);
+        if (!catalog.byId.has(id))
+          problems.push(`${STANDARD_FILENAME}: unknown facet ${id}`);
       }
-      for (const id of project.standard.off ?? []) if (!catalog.byId.has(id)) problems.push(`${STANDARD_FILENAME}: off names unknown facet ${id}`);
+      for (const id of project.standard.off ?? [])
+        if (!catalog.byId.has(id))
+          problems.push(`${STANDARD_FILENAME}: off names unknown facet ${id}`);
       if (problems.length) {
         for (const p of problems) process.stderr.write(`  ERROR ${p}\n`);
         process.exitCode = 1;
         return;
       }
-      process.stdout.write(`OK: catalog ok (${catalog.facets.length} facets, ${Object.keys(catalog.profiles).length} profiles); project document ok\n`);
+      process.stdout.write(
+        `OK: catalog ok (${catalog.facets.length} facets, ${Object.keys(catalog.profiles).length} profiles); project document ok\n`,
+      );
       return;
     }
 
-    case 'init': {
+    case "init": {
       const catalog = loadCatalog(catalogDir);
-      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const project = loadProject({
+        root,
+        profiles: opts.profile,
+        surfaces: opts.surface,
+      });
       const doc = {
-        $schema: 'https://standard.codwen.com/schema/codwen.standard.json',
+        $schema: "https://standard.codwen.com/schema/codwen.standard.json",
         standard: `^${catalog.manifest.catalogVersion}`,
         profiles: project.profiles,
         surfaces: project.surfaces,
@@ -266,11 +330,13 @@ export async function main(argv) {
       const target = join(root, STANDARD_FILENAME);
       if (opts.write) {
         if (existsSync(target)) {
-          process.stderr.write(`${STANDARD_FILENAME} already exists — refusing to overwrite\n`);
+          process.stderr.write(
+            `${STANDARD_FILENAME} already exists — refusing to overwrite\n`,
+          );
           process.exitCode = 1;
           return;
         }
-        writeFileSync(target, text, 'utf8');
+        writeFileSync(target, text, "utf8");
         process.stdout.write(`wrote ${target}\n`);
       } else {
         process.stdout.write(text);
@@ -278,10 +344,14 @@ export async function main(argv) {
       return;
     }
 
-    case 'apply': {
-      const { applyScaffold } = await import('./scaffold.mjs');
+    case "apply": {
+      const { applyScaffold } = await import("./scaffold.mjs");
       const catalog = loadCatalog(catalogDir);
-      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const project = loadProject({
+        root,
+        profiles: opts.profile,
+        surfaces: opts.surface,
+      });
       const report = await runStandard({
         root,
         project,
@@ -292,20 +362,33 @@ export async function main(argv) {
         runCommand: makeRunCommand(root),
         expandUrl: makeExpandUrl(project),
       });
-      const res = applyScaffold({ root, catalog, project, report, facets: opts.facet, dryRun: !opts.write });
+      const res = applyScaffold({
+        root,
+        catalog,
+        project,
+        report,
+        facets: opts.facet,
+        dryRun: !opts.write,
+      });
       process.stdout.write(
-        `${res.created.length} file(s) ${opts.write ? 'written' : '(dry-run)'}, ${res.skipped.length} skipped\n` +
-          res.created.map((f) => `  + ${f}`).join('\n') +
-          (res.skipped.length ? `\n${res.skipped.map((f) => `  · ${f}`).join('\n')}` : '') +
-          '\n',
+        `${res.created.length} file(s) ${opts.write ? "written" : "(dry-run)"}, ${res.skipped.length} skipped\n` +
+          res.created.map((f) => `  + ${f}`).join("\n") +
+          (res.skipped.length
+            ? `\n${res.skipped.map((f) => `  · ${f}`).join("\n")}`
+            : "") +
+          "\n",
       );
       return;
     }
 
-    case 'issues': {
-      const { emitIssues } = await import('./issues.mjs');
+    case "issues": {
+      const { emitIssues } = await import("./issues.mjs");
       const catalog = loadCatalog(catalogDir);
-      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+      const project = loadProject({
+        root,
+        profiles: opts.profile,
+        surfaces: opts.surface,
+      });
       const report = await runStandard({
         root,
         project,
@@ -319,25 +402,39 @@ export async function main(argv) {
       const res = emitIssues(report, {
         dryRun: Boolean(opts.dryRun),
         repo: opts.repo ?? project.gitRemote,
-        labels: (project.standard.reporters?.issues?.labels ?? []).concat(opts.facet ?? []),
-        minSeverity: opts.labelMin ?? project.standard.reporters?.issues?.minSeverity ?? 'low',
+        labels: (project.standard.reporters?.issues?.labels ?? []).concat(
+          opts.facet ?? [],
+        ),
+        minSeverity:
+          opts.labelMin ??
+          project.standard.reporters?.issues?.minSeverity ??
+          "low",
         settleMs: opts.settleMs,
         duplicates: Boolean(opts.duplicates),
         sync: Boolean(opts.sync),
       });
-      process.stdout.write(`${res.dryRun ? '(dry-run) ' : ''}${res.created.length} issue(s) to open/refresh\n`);
+      process.stdout.write(
+        `${res.dryRun ? "(dry-run) " : ""}${res.created.length} issue(s) to open/refresh\n`,
+      );
       for (const i of res.created) process.stdout.write(`  • ${i.title}\n`);
       for (const s of res.skipped) process.stdout.write(`  · skipped: ${s}\n`);
       for (const d of res.duplicates ?? []) {
-        process.stdout.write(`  ! ${d.facet} is filed ${d.numbers.length}x: ${d.numbers.map((n) => `#${n}`).join(', ')}\n`);
+        process.stdout.write(
+          `  ! ${d.facet} is filed ${d.numbers.length}x: ${d.numbers.map((n) => `#${n}`).join(", ")}\n`,
+        );
       }
       for (const c of res.closed ?? []) {
-        process.stdout.write(`  × closed duplicate #${c.number} (kept #${c.kept}) for ${c.facet}\n`);
+        process.stdout.write(
+          `  × closed duplicate #${c.number} (kept #${c.kept}) for ${c.facet}\n`,
+        );
       }
       for (const r of res.resolved ?? []) {
-        process.stdout.write(`  ✓ closed resolved #${r.number} (${r.facet} passes now)\n`);
+        process.stdout.write(
+          `  ✓ closed resolved #${r.number} (${r.facet} passes now)\n`,
+        );
       }
-      for (const e of res.errors ?? []) process.stderr.write(`codwen issues: ${e.facet}: ${e.error}\n`);
+      for (const e of res.errors ?? [])
+        process.stderr.write(`codwen issues: ${e.facet}: ${e.error}\n`);
       // Silence here once cost a diagnosis round: emitIssues returns `created: []` with an error when
       // it has no repository, so "0 issue(s)" read as "nothing to report" while nothing was attempted.
       // A per-facet failure no longer aborts the run, so it is reported per facet above.
@@ -348,8 +445,8 @@ export async function main(argv) {
       return;
     }
 
-    case 'publish': {
-      const { runPublish } = await import('./publish.mjs');
+    case "publish": {
+      const { runPublish } = await import("./publish.mjs");
       const res = runPublish({
         root,
         dryRun: !opts.yes,
@@ -359,19 +456,30 @@ export async function main(argv) {
         log: (m) => process.stdout.write(`${m}\n`),
       });
       for (const s of res.steps) {
-        const mark = s.status === 'ok' ? '✓' : s.status === 'failed' ? '✗' : '·';
-        process.stdout.write(`  ${mark} ${s.step}${s.detail ? ` - ${s.detail}` : ''}\n`);
+        const mark =
+          s.status === "ok" ? "✓" : s.status === "failed" ? "✗" : "·";
+        process.stdout.write(
+          `  ${mark} ${s.step}${s.detail ? ` - ${s.detail}` : ""}\n`,
+        );
       }
-      process.stdout.write(`${res.ok ? 'publish: ready' : 'publish: blocked'}\n`);
+      process.stdout.write(
+        `${res.ok ? "publish: ready" : "publish: blocked"}\n`,
+      );
       if (!res.ok) process.exitCode = 1;
       return;
     }
 
-    case 'fleet': {
-      const { buildPushPayload, collectFleet, pushFleet, renderFleetHtml, renderFleetMd } = await import('./fleet.mjs');
+    case "fleet": {
+      const {
+        buildPushPayload,
+        collectFleet,
+        pushFleet,
+        renderFleetHtml,
+        renderFleetMd,
+      } = await import("./fleet.mjs");
       const roots = (opts.repos ?? []).map((r) => resolve(r));
       if (!roots.length) {
-        process.stderr.write('codwen fleet: pass at least one --repos <dir>\n');
+        process.stderr.write("codwen fleet: pass at least one --repos <dir>\n");
         process.exitCode = 2;
         return;
       }
@@ -385,33 +493,67 @@ export async function main(argv) {
       // A fleet report is for a machine first: `--json` is the default so a missing flag cannot make a
       // dashboard parse a Markdown table.
       if (opts.html) process.stdout.write(renderFleetHtml(fleet));
-      else if (opts.md && !opts.json) process.stdout.write(renderFleetMd(fleet));
+      else if (opts.md && !opts.json)
+        process.stdout.write(renderFleetMd(fleet));
       else process.stdout.write(`${JSON.stringify(fleet, null, 2)}\n`);
       // The push is the LAST step and reports on stderr, so `--html > page.html --push` still writes a
       // clean document while the operator sees whether the panel was fed.
       if (opts.push) {
-        const token = opts.token ?? process.env.CODAI_API_KEY ?? process.env.CODWEN_API_KEY ?? '';
+        const token =
+          opts.token ??
+          process.env.CODAI_API_KEY ??
+          process.env.CODWEN_API_KEY ??
+          "";
         const result = await pushFleet(buildPushPayload(fleet), {
           url: opts.push === true ? undefined : opts.push,
           token,
         });
         // What broke since the previous push goes on stderr next to the counts: the operator is looking
         // at a terminal, and a regression that is only visible in the panel is one nobody reads today.
-        const regressions = Array.isArray(result.regressions) ? result.regressions : [];
+        const regressions = Array.isArray(result.regressions)
+          ? result.regressions
+          : [];
         process.stderr.write(
-          `codwen fleet: pushed ${fleet.repos.length} verdict(s) - ${result.repos ?? '?'} stored, ${result.removed ?? 0} removed${regressions.length ? `, ${regressions.length} with new failures` : ''}\n`,
+          `codwen fleet: pushed ${fleet.repos.length} verdict(s) - ${result.repos ?? "?"} stored, ${result.removed ?? 0} removed${regressions.length ? `, ${regressions.length} with new failures` : ""}\n`,
         );
         for (const r of regressions) {
-          const facets = (r.facets ?? []).map((f) => `${f.facet} (${f.severity})`).join(', ');
+          const facets = (r.facets ?? [])
+            .map((f) => `${f.facet} (${f.severity})`)
+            .join(", ");
           process.stderr.write(`codwen fleet: BROKE ${r.repo}: ${facets}\n`);
         }
       }
       return;
     }
 
-    case 'perf': {
-      const { runPerf, renderPerf, mergePerfBaseline, writePerfBaseline } = await import('./perf.mjs');
-      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
+    case "dead-probes": {
+      const { auditDeadProbes, renderDeadProbes } =
+        await import("./dead-probes.mjs");
+      const roots = (opts.repos ?? []).map((r) => resolve(r));
+      if (!roots.length) {
+        process.stderr.write(
+          "codwen dead-probes: pass at least one --repos <dir>\n",
+        );
+        process.exitCode = 2;
+        return;
+      }
+      const catalog = loadCatalog(catalogDir);
+      const audit = await auditDeadProbes({ catalog, roots });
+      if (opts.json)
+        process.stdout.write(`${JSON.stringify(audit, null, 2)}\n`);
+      else process.stdout.write(renderDeadProbes(audit));
+      if ((audit.dead ?? []).length) process.exitCode = 1;
+      return;
+    }
+
+    case "perf": {
+      const { runPerf, renderPerf, mergePerfBaseline, writePerfBaseline } =
+        await import("./perf.mjs");
+      const project = loadProject({
+        root,
+        profiles: opts.profile,
+        surfaces: opts.surface,
+      });
       const report = runPerf({ root, project });
       if (opts.json) {
         process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
@@ -419,30 +561,46 @@ export async function main(argv) {
         process.stdout.write(renderPerf(report));
       }
       if (opts.update) {
-        const next = mergePerfBaseline(project.standard, report.gates.map((g) => ({ name: g.name, seconds: g.seconds })));
+        const next = mergePerfBaseline(
+          project.standard,
+          report.gates.map((g) => ({ name: g.name, seconds: g.seconds })),
+        );
         if (!project.standardPath) {
-          process.stderr.write('codwen perf: no codwen.standard.json found to record a baseline\n');
+          process.stderr.write(
+            "codwen perf: no codwen.standard.json found to record a baseline\n",
+          );
           process.exitCode = 1;
           return;
         }
         writePerfBaseline(project.standardPath, next, { dryRun: false });
-        process.stdout.write(`baseline updated (${report.gates.length} gate(s)) in ${STANDARD_FILENAME}\n`);
+        process.stdout.write(
+          `baseline updated (${report.gates.length} gate(s)) in ${STANDARD_FILENAME}\n`,
+        );
       }
       if (opts.strict && report.regressions.length) process.exitCode = 1;
       return;
     }
 
-    case 'mcp': {
-      const { runMcpServer } = await import('./mcp.mjs');
+    case "mcp": {
+      const { runMcpServer } = await import("./mcp.mjs");
       await runMcpServer({ catalogDir, root });
       return;
     }
 
-    case 'check':
+    case "check":
     default: {
       const catalog = loadCatalog(catalogDir);
-      const project = loadProject({ root, profiles: opts.profile, surfaces: opts.surface });
-      const changed = opts.changed ? gitChangedFiles(root, opts.base && opts.base !== true ? opts.base : undefined) : undefined;
+      const project = loadProject({
+        root,
+        profiles: opts.profile,
+        surfaces: opts.surface,
+      });
+      const changed = opts.changed
+        ? gitChangedFiles(
+            root,
+            opts.base && opts.base !== true ? opts.base : undefined,
+          )
+        : undefined;
       const report = await runStandard({
         root,
         project,
@@ -460,12 +618,21 @@ export async function main(argv) {
       if (opts.updateBaseline || opts.writeBaseline) {
         const mode = opts.writeBaseline ? tightenBaseline : mergeBaseline;
         const next = mode(report, project.standard.baseline ?? {});
-        const resolved = opts.writeBaseline ? resolvedFailures(report, project.standard.baseline ?? {}) : [];
-        const out = writeBaseline(project.standardPath, next, { dryRun: !opts.write });
+        const resolved = opts.writeBaseline
+          ? resolvedFailures(report, project.standard.baseline ?? {})
+          : [];
+        const out = writeBaseline(project.standardPath, next, {
+          dryRun: !opts.write,
+        });
         if (!out.ok) process.stderr.write(`baseline: ${out.reason}\n`);
         else {
-          if (resolved.length) process.stdout.write(`resolved (can be dropped): ${resolved.map((r) => `${r.facet}.${r.check}`).join(', ')}\n`);
-          process.stdout.write(`baseline updated${opts.write ? '' : ' (dry-run)'} with ${Object.values(next).reduce((n, v) => n + v.length, 0)} check(s)\n`);
+          if (resolved.length)
+            process.stdout.write(
+              `resolved (can be dropped): ${resolved.map((r) => `${r.facet}.${r.check}`).join(", ")}\n`,
+            );
+          process.stdout.write(
+            `baseline updated${opts.write ? "" : " (dry-run)"} with ${Object.values(next).reduce((n, v) => n + v.length, 0)} check(s)\n`,
+          );
         }
       }
 
@@ -477,13 +644,19 @@ export async function main(argv) {
             ? `${renderVerdict(report)}\n`
             : `${renderHuman(report, { verbose: Boolean(opts.verbose) })}\n`;
       if (opts.timing) {
-        const slow = [...report.facets].sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0)).slice(0, 8);
+        const slow = [...report.facets]
+          .sort((a, b) => (b.ms ?? 0) - (a.ms ?? 0))
+          .slice(0, 8);
         process.stdout.write(
           `timing: total ${report.durationMs}ms (walk ${report.walkMs}ms over ${report.files} files) across ${report.facets.length} facet(s)\n`,
         );
-        for (const f of slow) process.stdout.write(`  ${String(f.ms ?? 0).padStart(5)}ms  ${f.id}\n`);
+        for (const f of slow)
+          process.stdout.write(
+            `  ${String(f.ms ?? 0).padStart(5)}ms  ${f.id}\n`,
+          );
       }
-      if (opts.report) writeFileSync(resolve(opts.report), `${renderJson(report)}\n`, 'utf8');
+      if (opts.report)
+        writeFileSync(resolve(opts.report), `${renderJson(report)}\n`, "utf8");
       process.stdout.write(text);
 
       // The exit code is driven only by blocking findings, which exist only under an explicit
@@ -496,8 +669,10 @@ export async function main(argv) {
 
 function pkgVersion() {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+    return JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ).version;
   } catch {
-    return '0.0.0';
+    return "0.0.0";
   }
 }
