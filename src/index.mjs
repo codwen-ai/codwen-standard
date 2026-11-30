@@ -34,3 +34,4 @@ export { claimTask, nextTask, releaseTask, blockTask, doneTask, taskState } from
 export { scanLedgers, scanFleet, readIndex, renderDoctor, doctorExitCode } from './doctor.mjs';
 export { generateKeypair, signRecord, verifyRecord, isSigned, signLedger, verifyLedger } from './sign.mjs';
 export { markerFor, planSync, applySync, syncLedger } from './github-sync.mjs';
+export { parseCsv, parseMdTables, planImport, applyImport } from './import.mjs';
