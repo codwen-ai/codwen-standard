@@ -273,9 +273,21 @@ async function dispatchTool(name, args, toolCtx) {
       const cmd = map[args.action];
       if (!cmd) return textResult(`codwen_track: unknown action ${JSON.stringify(args.action)}`, true);
       const argv = [cmd];
-      for (const [k, flag] of [['ledger', '--tracker'], ['id', '--id'], ['title', '--title'], ['status', '--status'], ['group', '--group'], ['owner', '--owner'], ['note', '--note']]) {
-        if (args[k]) argv.push(flag, String(args[k]));
-      }
+      if (args.ledger) argv.push('--tracker', String(args.ledger));
+      // Forward only the fields the chosen action reads: the ledger CLI rejects an
+      // unknown flag now, so a field the action cannot use must not be sent.
+      const FIELDS = {
+        list: ['status'],
+        show: ['id'],
+        check: [],
+        add: ['id', 'title', 'status', 'group', 'owner', 'note'],
+        set: ['id', 'title', 'status', 'group', 'owner', 'note'],
+        note: ['id', 'note'],
+        close: ['id'],
+        drop: ['id'],
+        claim: ['id'],
+      };
+      for (const k of FIELDS[cmd] ?? []) if (args[k]) argv.push(`--${k}`, String(args[k]));
       argv.push('--no-push');
       // The ledger CLI prints; in an MCP stdio server that would corrupt the protocol, so capture it.
       const buf = [];

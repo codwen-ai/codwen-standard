@@ -71,6 +71,90 @@ function need(flags, name, cmd) {
     return flags[name];
 }
 
+// ---- flag validation --------------------------------------------------------
+// A flag the parser collected but no command read used to vanish: `track set --id
+// X --notes "..."` exited 0, appended a record, and the prose was written nowhere.
+// So an unknown flag is now an error that names the flag, the command and what
+// that command accepts. The allowlists are derived from what the code above READS,
+// not from docs/ledger.md: the docs still show --as/--commit/--push/--kind, which
+// no command consumes, so those are tolerated to keep a documented call working.
+const GLOBAL_FLAGS = ['help', 'json', 'no-commit', 'no-push', 'why', 'tracker', 'ledger', 'by', 'apply', 'dry-run', 'as', 'kind', 'commit', 'push'];
+
+// set/note/close/reopen/drop/claim/release all run cmdMutate, so they share one
+// allowlist (every field setFromFlags or cmdMutate reads). add also reads
+// --note/--body, because the same cmdAdd serves the handoff and memory kinds.
+const MUTATE_FLAGS = ['id', 'title', 'group', 'status', 'owner', 'priority', 'evidence', 'category', 'decision', 'paths', 'deps', 'note'];
+
+const COMMAND_FLAGS = {
+    init: ['path', 'view'],
+    add: [...MUTATE_FLAGS, 'body'],
+    set: MUTATE_FLAGS,
+    note: MUTATE_FLAGS,
+    close: MUTATE_FLAGS,
+    reopen: MUTATE_FLAGS,
+    drop: MUTATE_FLAGS,
+    claim: MUTATE_FLAGS,
+    release: MUTATE_FLAGS,
+    list: ['status'],
+    show: ['id'],
+    view: [],
+    check: [],
+    import: [],
+    status: [],
+};
+
+// The near-miss that cost two rounds: `--notes` (plural) is not a flag, and the
+// prose belongs in --evidence (what the folded tracker renders) or in --note (the
+// append-only free text). A couple of other obvious aliases are named too.
+const FLAG_HINTS = {
+    notes: "there is no '--notes': prose the tracker renders goes in --evidence \"...\"; free text appended to the item's notes is --note \"...\" (singular)",
+    assignee: 'use --owner "<agent>"',
+    epic: 'use --group "<G>"',
+    description: 'use --title "..."',
+    comment: 'use --note "..."',
+};
+
+function flagList(flags) {
+    return flags.map((f) => `--${f}`).sort().join(' ');
+}
+
+// Reject a flag the command does not read. `_` holds positionals and `''` is the
+// key the parser gives a bare `--`; neither is a flag, so neither is validated.
+function validateFlags(kind, cmd, flags) {
+    const extra = COMMAND_FLAGS[cmd];
+    if (!extra) return; // an unknown command is reported by the switch in runLedgerCommand, not here
+    const allowed = [...GLOBAL_FLAGS, ...extra];
+    const known = new Set(allowed);
+    const unknown = Object.keys(flags).filter((k) => k !== '_' && k !== '' && !known.has(k));
+    if (!unknown.length) return;
+    const lines = [`unknown flag ${unknown.map((f) => `--${f}`).join(', ')} for '${cmd}'`, `  '${cmd}' accepts: ${flagList(allowed)}`];
+    for (const f of unknown) if (FLAG_HINTS[f]) lines.push(`  --${f}: ${FLAG_HINTS[f]}`);
+    void kind;
+    throw new Error(lines.join('\n'));
+}
+
+function ledgerHelp(kind) {
+    return [
+        `codwen ${kind} - the append-only ledger (one command appends one record)`,
+        '',
+        `  codwen ${kind} init  [--ledger <id>] [--path <file>] [--view csv,md]`,
+        `  codwen ${kind} add   --id <ITEM> --title "..." [--note "..."] [--group G] [--status S] [--owner O] [--priority P] [--evidence "..."] [--paths a,b] [--deps x,y]`,
+        `  codwen ${kind} set   --id <ITEM> [--title T] [--status S] [--owner O] [--group G] [--priority P] [--evidence "..."] [--category C] [--decision D] [--paths a,b] [--deps x,y] [--note "..."] [--why "..."]`,
+        `  codwen ${kind} note  --id <ITEM> --note "..." [--why "..."]`,
+        `  codwen ${kind} close|reopen|drop --id <ITEM> [--evidence "..."]`,
+        `  codwen ${kind} claim|release   --id <ITEM> [--by <agent>]`,
+        `  codwen ${kind} list  [--status S] [--json]`,
+        `  codwen ${kind} show  --id <ITEM>`,
+        `  codwen ${kind} view  [--tracker <id>] [--no-commit]`,
+        `  codwen ${kind} check [--tracker <id>] [--json]`,
+        '',
+        '  A write appends one record, regenerates the CSV/Markdown views and commits exactly those',
+        '  paths; --no-commit / --no-push change that and --tracker picks the ledger. An UNKNOWN FLAG is',
+        `  an error, never a silent no-op: '${kind} set --id X --notes "..."' fails loudly and points at`,
+        '  --evidence, where the prose a tracker renders belongs.',
+    ].join('\n');
+}
+
 // ---- shared: write records + views + commit ---------------------------------
 function commitMessage(kind, op, key, ledger) {
     return `chore(${kind}): ${op} ${key} (${ledger.id})`;
@@ -394,6 +478,11 @@ export function runLedgerCommand(kind, argv, { root = process.cwd() } = {}) {
     const flags = parseFlags(argv);
     const cmd = flags._[0] || (kind === 'track' ? 'list' : 'list');
     try {
+        if (flags.help || cmd === 'help' || cmd === '-h') {
+            console.log(ledgerHelp(kind));
+            return 0;
+        }
+        validateFlags(kind, cmd, flags);
         switch (cmd) {
             case 'init':
                 return cmdInit(root, kind, flags);

@@ -123,6 +123,10 @@ codwen track view  [--tracker <id>] [--commit]
 codwen track check [--tracker <id>] [--json]
 ```
 
+An **unknown flag is an error**, never a silent no-op: a mistyped or invented flag exits non-zero and
+lists the flags that command accepts. The prose a tracker renders goes in `--evidence "..."`; there is
+no `--notes` - free text appended to an item's notes is `--note "..."` (singular).
+
 `codwen handoff add|list|show` and `codwen memory add|list|search|show` share the
 same engine.
 
