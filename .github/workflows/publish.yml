@@ -1,0 +1,76 @@
+# Publish to npm when a version tag lands.
+#
+# Why this file exists: `codwen publish` is publish -> verify -> tag -> release, and on 2026-12-01
+# the publish half had nowhere to run. 1.8.1 was cut, verified and pushed, and then stopped at
+# `npm-publish exit 1` with `E404 ... you do not have permission` — no local identity holds the
+# `@codwen` scope, and this repository had no publish workflow for a token-free path to exist in.
+#
+# Authentication here is OIDC (npm Trusted Publishing), so nothing is stored:
+#   npmjs.com -> @codwen/standard -> Settings -> Trusted Publisher -> GitHub
+#     organisation/user  dragoscv
+#     repository         this one
+#     workflow filename  publish.yml
+# Until that entry exists, the last step below fails with npm's own permission error, which is the
+# honest outcome rather than a green run that published nothing.
+#
+# The driver still runs its own `npm publish`; on a machine with no `@codwen` credential that step
+# is the one to skip, and the tag this workflow reacts to is the release.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The OIDC token npm exchanges for a short-lived publish credential. Provenance is attached from
+  # the same identity, so no `--provenance` flag and no long-lived token is involved.
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      # Trusted Publishing needs npm 11.5 or newer, and the image's npm is older than that.
+      - name: npm is new enough for OIDC
+        run: |
+          npm install -g npm@latest
+          npm --version
+
+      # A tag that does not name the version in the manifest would publish the wrong version or
+      # nothing at all, and a hand-cut tag is exactly how that happens.
+      - name: The tag names the version in package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$manifest" ]; then
+            echo "::error::tag v$tag does not match package.json $manifest"
+            exit 1
+          fi
+          echo "tag v$tag matches package.json"
+
+      # The same three gates CI runs, so a tag cannot publish what main would have rejected.
+      - name: Tests
+        run: node --test
+
+      - name: Catalog validates
+        run: node bin/codwen.mjs validate
+
+      - name: The tarball carries a working CLI
+        run: node scripts/verify-pack.mjs
+
+      - name: Publish
+        run: npm publish --access public
