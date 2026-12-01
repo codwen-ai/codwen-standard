@@ -1,6 +1,6 @@
 {
   "name": "@codwen/standard",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Codwen Standard — the reusable, warn-by-default conformance baseline (facets, profiles, manifest and a millisecond checker) every Codwen project shares.",
   "type": "module",
   "license": "Apache-2.0",

@@ -4,6 +4,19 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.8.1 - 2026-12-01
+
+### Fixed
+
+- The generated Markdown view is now written in the shape a Markdown formatter (prettier) produces:
+  every cell padded to its column's width, and the delimiter row exactly that wide, from one shared
+  `table()` helper (`src/markdown.mjs`) used by the ledger view, the conformance report and the issue
+  bodies. A repository whose pre-commit runs prettier used to rewrite the generated view, so a fresh
+  fold no longer matched the committed file and the commit was refused - measured 2026-12-01 in a
+  consuming repository, where the ledger tool's own commit was blocked until the view was formatted by
+  hand. Shipping it lets every consumer drop the manual `prettier --write` and the large diff it left
+  after each write.
+
 ## 1.8.0 - 2026-12-01
 
 ### Added
