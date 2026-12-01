@@ -284,9 +284,20 @@ export function renderMarkdown(items, ledger) {
     }
     for (const [g, list] of groups) {
         if (g) out.push(`## ${g}`, '');
-        out.push(`| ${cols.map((c) => c.header).join(' | ')} |`);
-        out.push(`| ${cols.map(() => '---').join(' | ')} |`);
-        for (const it of list) out.push(`| ${cols.map((c) => esc(cell(it, c.field))).join(' | ')} |`);
+        // Emit the table ALREADY in the shape a Markdown formatter (prettier)
+        // produces: every cell padded to its column's width (the widest header
+        // or value, never below 3 so the delimiter row is a valid `---`), and
+        // the delimiter row exactly that wide. A repo whose pre-commit runs
+        // prettier otherwise rewrites the generated view to this shape, which
+        // leaves the committed file different from a fresh fold - the generator
+        // and the formatter must agree, so we do the padding here.
+        const header = cols.map((c) => c.header);
+        const rows = list.map((it) => cols.map((c) => esc(cell(it, c.field))));
+        const width = cols.map((_, i) => Math.max(3, header[i].length, ...rows.map((r) => r[i].length)));
+        const pad = (s, w) => s + ' '.repeat(w - s.length);
+        out.push(`| ${header.map((h, i) => pad(h, width[i])).join(' | ')} |`);
+        out.push(`| ${width.map((w) => '-'.repeat(w)).join(' | ')} |`);
+        for (const r of rows) out.push(`| ${r.map((s, i) => pad(s, width[i])).join(' | ')} |`);
         out.push('');
     }
     return `${out.join('\n')}`;

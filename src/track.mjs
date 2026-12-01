@@ -227,10 +227,11 @@ function cmdInit(root, kind, flags) {
     return 0;
 }
 
-// The generated CSV/Markdown views are a deterministic FOLD of the ledger. A
-// repo's pre-commit prettier rewrites the Markdown (pads table cells), which makes
-// the committed view differ from a fresh fold and fails `codwen track check`. A
-// generated file must be formatter-ignored, so init appends the view paths to
+// The generated CSV/Markdown views are a deterministic FOLD of the ledger. The
+// Markdown is emitted ALREADY prettier-formatted (renderMarkdown pads every cell),
+// so a repo's pre-commit prettier now leaves it untouched and the committed view
+// keeps matching a fresh fold. The ignore below stays as a belt-and-suspenders so
+// no formatter can ever rewrite a generated file - init appends the view paths to
 // `.prettierignore` (idempotent).
 function ensurePrettierIgnore(root, ledger) {
     const file = join(root, '.prettierignore');
