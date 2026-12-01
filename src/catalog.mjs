@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { codeOf, CODE_RE } from './suppress.mjs';
 
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CATALOG_DIR = join(PACKAGE_ROOT, 'catalog');
@@ -59,7 +60,10 @@ export function validateCatalog(catalog) {
     'custom-script',
     'http-probe',
     'manual-attest',
+    'json-rules',
   ]);
+  const RULE_KINDS = new Set(['required', 'arrayMin', 'monotonic', 'lastEquals', 'eachHas', 'anyPresent']);
+  const codeOwners = new Map();
   for (const f of catalog.facets) {
     const where = f.__file?.split(/[\\/]/).slice(-2).join('/') ?? f.id;
     if (!f.id || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(f.id)) {
@@ -75,6 +79,9 @@ export function validateCatalog(catalog) {
       errors.push(`${where}: at least one check is required`);
       continue;
     }
+    if (f.suppressible !== undefined && typeof f.suppressible !== 'boolean') {
+      errors.push(`${where}: "suppressible" must be a boolean`);
+    }
     const checkIds = new Set();
     for (const c of f.checks) {
       if (!c.id || !/^[a-z][a-z0-9-]*$/.test(c.id)) errors.push(`${where}: bad check id ${JSON.stringify(c.id)}`);
@@ -82,8 +89,33 @@ export function validateCatalog(catalog) {
       checkIds.add(c.id);
       if (!CHECK_TYPES.has(c.type)) errors.push(`${where}/${c.id}: unknown check type ${JSON.stringify(c.type)}`);
       if (!c.message) errors.push(`${where}/${c.id}: "message" is required`);
+      if (c.code !== undefined && (typeof c.code !== 'string' || !CODE_RE.test(c.code))) {
+        errors.push(`${where}/${c.id}: "code" must match ${CODE_RE} (got ${JSON.stringify(c.code)})`);
+      }
+      if (c.suppressible !== undefined && typeof c.suppressible !== 'boolean') {
+        errors.push(`${where}/${c.id}: "suppressible" must be a boolean`);
+      }
+      // The machine code is the identity a suppression, a tracker and a CI annotation reference, so a
+      // collision would make one code suppress two different findings. Detect it here, at validate.
+      const code = codeOf(f, c);
+      if (codeOwners.has(code)) {
+        errors.push(`${where}/${c.id}: code ${code} already used by ${codeOwners.get(code)} - pin an explicit "code"`);
+      } else {
+        codeOwners.set(code, `${f.id}#${c.id}`);
+      }
       if (c.type === 'custom-script' && !c.cmd) errors.push(`${where}/${c.id}: custom-script needs "cmd"`);
       if (c.type === 'http-probe' && !c.url) errors.push(`${where}/${c.id}: http-probe needs "url"`);
+      if (c.type === 'json-rules') {
+        if (!c.file && !(Array.isArray(c.files) && c.files.length)) {
+          errors.push(`${where}/${c.id}: json-rules needs "file" or "files"`);
+        }
+        if (!Array.isArray(c.rules) || c.rules.length === 0) {
+          errors.push(`${where}/${c.id}: json-rules needs a non-empty "rules" array`);
+        }
+        for (const r of c.rules ?? []) {
+          if (!RULE_KINDS.has(r?.kind)) errors.push(`${where}/${c.id}: unknown json-rules kind ${JSON.stringify(r?.kind)}`);
+        }
+      }
       if (c.type === 'text-match' && !c.pattern) errors.push(`${where}/${c.id}: text-match needs "pattern"`);
       if (c.type === 'text-match' && c.pattern) {
         // The pattern must COMPILE. A pattern that throws makes its check fail forever, and `codwen

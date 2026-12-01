@@ -53,6 +53,81 @@ function lineOf(text, index) {
   return line;
 }
 
+/** Present = defined, not null, not an empty string and not an empty array. */
+function present(v) {
+  if (v === undefined || v === null) return false;
+  if (typeof v === 'string') return v.trim().length > 0;
+  if (Array.isArray(v)) return v.length > 0;
+  return true;
+}
+
+/**
+ * Evaluate one declarative rule against a parsed JSON document.
+ *
+ * The vocabulary is deliberately small and vendor-neutral, so a facet can validate the SHAPE of a
+ * declaration it cannot express as a glob or a single regex - "the traffic stages are monotonic", "a
+ * revert command is named". Keep it generic: a new rule kind is useful to every facet, a rule kind
+ * that names one vendor's config is not.
+ * @param {object} doc
+ * @param {object} rule
+ * @returns {{ ok: boolean, why?: string }}
+ */
+export function evalRule(doc, rule) {
+  const at = rule.pointer ?? '';
+  const value = getPointer(doc, at);
+  switch (rule.kind) {
+    case 'required':
+      return present(value) ? { ok: true } : { ok: false, why: `${at || '/'} is required but missing or empty` };
+    case 'arrayMin':
+      return Array.isArray(value) && value.length >= (rule.min ?? 1)
+        ? { ok: true }
+        : { ok: false, why: `${at || '/'} needs at least ${rule.min ?? 1} item(s)` };
+    case 'monotonic': {
+      if (!Array.isArray(value)) return { ok: false, why: `${at || '/'} must be an array` };
+      const nums = value.map((item) => (rule.key ? item?.[rule.key] : item));
+      if (nums.some((n) => typeof n !== 'number' || Number.isNaN(n))) {
+        return { ok: false, why: `${at}${rule.key ? `[].${rule.key}` : '[]'} must all be numbers` };
+      }
+      const desc = rule.direction === 'desc';
+      const strict = rule.strict !== false;
+      for (let i = 1; i < nums.length; i++) {
+        const good = desc ? (strict ? nums[i] < nums[i - 1] : nums[i] <= nums[i - 1]) : strict ? nums[i] > nums[i - 1] : nums[i] >= nums[i - 1];
+        if (!good) {
+          return { ok: false, why: `${at}${rule.key ? `[].${rule.key}` : '[]'} must be ${strict ? 'strictly ' : ''}${desc ? 'descending' : 'ascending'} (${nums[i - 1]} -> ${nums[i]})` };
+        }
+      }
+      return { ok: true };
+    }
+    case 'lastEquals': {
+      if (!Array.isArray(value) || value.length === 0) return { ok: false, why: `${at || '/'} must be a non-empty array` };
+      const last = rule.key ? value[value.length - 1]?.[rule.key] : value[value.length - 1];
+      return JSON.stringify(last) === JSON.stringify(rule.value)
+        ? { ok: true }
+        : { ok: false, why: `the last ${at}${rule.key ? `[].${rule.key}` : ''} must be ${JSON.stringify(rule.value)} (got ${JSON.stringify(last)})` };
+    }
+    case 'eachHas': {
+      if (!Array.isArray(value)) return { ok: false, why: `${at || '/'} must be an array` };
+      const keys = rule.keys ?? [];
+      const requireAll = rule.requireAll === true;
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i] ?? {};
+        const have = keys.filter((k) => present(item[k]));
+        const ok = requireAll ? have.length === keys.length : have.length >= 1;
+        if (!ok) {
+          return { ok: false, why: `${at}[${i}] must have ${requireAll ? 'all of' : 'one of'} ${keys.join(', ')}` };
+        }
+      }
+      return { ok: true };
+    }
+    case 'anyPresent': {
+      const ok = (rule.pointers ?? []).some((p) => present(getPointer(doc, p)));
+      return ok ? { ok: true } : { ok: false, why: `at least one of ${(rule.pointers ?? []).join(', ')} is required` };
+    }
+    default:
+      return { ok: false, why: `unknown rule kind ${JSON.stringify(rule.kind)}` };
+  }
+}
+
 /**
  * @param {object} check the catalog check
  * @param {object} ctx   { root, glob, attestations, deep, fetchImpl }
@@ -265,6 +340,34 @@ export async function runCheck(check, ctx) {
       const key = check.key ?? `${check.__facetId}.${check.id}`;
       const a = ctx.attestations?.[key];
       return a ? { status: PASS, evidence: [`attested by ${a.by ?? '?'}${a.at ? ` on ${a.at}` : ''}`] } : { status: FAIL };
+    }
+
+    case 'json-rules': {
+      // Validate the SHAPE of a declaration document with a small, vendor-neutral rule set. A missing
+      // declaration is `info` (a sibling `file-exists` check reports the absence); a declaration that
+      // exists but breaks a rule is a genuine `fail` naming the file.
+      const candidates = check.files ?? (check.file ? [check.file] : []);
+      let found = null;
+      for (const f of candidates) {
+        const data = reader.json(f);
+        if (data !== null && data !== undefined && !Array.isArray(data)) {
+          found = { file: f, data };
+          break;
+        }
+      }
+      if (!found) {
+        return {
+          status: 'info',
+          message: `${check.message} (no declaration file found among ${candidates.join(', ') || '(none declared)'})`,
+        };
+      }
+      for (const rule of check.rules ?? []) {
+        const verdict = evalRule(found.data, rule);
+        if (!verdict.ok) {
+          return { status: FAIL, message: `${check.message}: ${verdict.why}`, evidence: [found.file] };
+        }
+      }
+      return { status: PASS, evidence: [found.file] };
     }
 
     case 'custom-script': {

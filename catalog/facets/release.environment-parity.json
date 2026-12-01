@@ -19,6 +19,7 @@
   "checks": [
     {
       "id": "channel-source",
+      "code": "CX-ENV-011",
       "type": "text-match",
       "globs": ["**/*.ts", "**/*.tsx", "**/*.kt", "**/*.swift", "**/*.mjs"],
       "pattern": "EnvironmentChannel|CHANNELS\\b|environmentChannel|ChannelName|CHANNEL_NAMES",
@@ -29,6 +30,7 @@
     },
     {
       "id": "env-parity-reviewed",
+      "code": "CX-ENV-012",
       "type": "manual-attest",
       "key": "release.environment-parity.reviewed",
       "message": "no record that the channel vocabulary was checked for drift across surfaces",

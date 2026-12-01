@@ -27,6 +27,10 @@
       "enum": ["core", "recommended", "advanced"],
       "default": "recommended"
     },
+    "suppressible": {
+      "type": "boolean",
+      "description": "Set false to refuse suppression of every check in this facet (a security- or privacy-critical facet). A suppression targeting a non-suppressible code is reported as a finding and not applied."
+    },
     "appliesTo": {
       "type": "object",
       "additionalProperties": false,
@@ -94,6 +98,15 @@
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "code": {
+            "type": "string",
+            "pattern": "^CX-[A-Z0-9]{2,6}-\\d{2,6}$",
+            "description": "Stable machine code for this check. Optional: when omitted the runner derives a stable code from `<facetId>#<checkId>`. `codwen validate` refuses a catalog where two checks share a code."
+          },
+          "suppressible": {
+            "type": "boolean",
+            "description": "Set false to refuse suppression of this check (a suppression targeting it is itself a finding). Defaults to the facet value, then true."
+          },
           "type": {
             "enum": [
               "file-exists",
@@ -108,7 +121,8 @@
               "manifest-field",
               "custom-script",
               "http-probe",
-              "manual-attest"
+              "manual-attest",
+              "json-rules"
             ]
           },
           "what": {
@@ -144,6 +158,32 @@
           "deps": { "type": "array", "items": { "type": "string" } },
           "script": { "type": "string" },
           "field": { "type": "string" },
+          "files": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "json-rules only: candidate declaration files (the first that exists and parses wins). `file` is the single-file form."
+          },
+          "rules": {
+            "type": "array",
+            "description": "json-rules only: declarative rules validated against the declaration. Kinds: required, arrayMin, monotonic, lastEquals, eachHas, anyPresent.",
+            "items": {
+              "type": "object",
+              "required": ["kind"],
+              "additionalProperties": true,
+              "properties": {
+                "kind": { "enum": ["required", "arrayMin", "monotonic", "lastEquals", "eachHas", "anyPresent"] },
+                "pointer": { "type": "string" },
+                "pointers": { "type": "array", "items": { "type": "string" } },
+                "min": { "type": "integer" },
+                "key": { "type": "string" },
+                "keys": { "type": "array", "items": { "type": "string" } },
+                "requireAll": { "type": "boolean" },
+                "direction": { "enum": ["asc", "desc"] },
+                "strict": { "type": "boolean" },
+                "value": {}
+              }
+            }
+          },
           "cmd": { "type": "string" },
           "expectExit": { "type": "integer" },
           "timeoutMs": { "type": "integer" },

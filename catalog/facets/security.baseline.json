@@ -6,6 +6,7 @@
   "why": "A leaked credential cannot be un-leaked; the only fix is rotation, which invalidates everything that used it. Patch hygiene and pinned actions remove the two other common supply-chain openings.",
   "severity": "critical",
   "level": "core",
+  "suppressible": false,
   "appliesTo": { "kinds": ["*"], "surfaces": ["*"] },
   "docs": [
     { "title": "OWASP Top 10", "url": "https://owasp.org/www-project-top-ten/" }

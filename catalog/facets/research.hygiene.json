@@ -21,6 +21,7 @@
   "checks": [
     {
       "id": "question-stated",
+      "code": "CX-HYG-867",
       "type": "text-match",
       "globs": ["README.md", "README.mdx", "docs/*.md", "*.md"],
       "pattern": "(question|hypothes|prediction|we test|we ask|research question)",

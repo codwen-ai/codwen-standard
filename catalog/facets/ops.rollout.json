@@ -31,6 +31,7 @@
   "checks": [
     {
       "id": "deploy-clean-tree",
+      "code": "CX-ROL-001",
       "type": "text-match",
       "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
       "pattern": "deploy-clean|git status --porcelain|DEPLOY_SHA",
@@ -41,6 +42,7 @@
     },
     {
       "id": "migrate-before-image",
+      "code": "CX-ROL-002",
       "type": "text-match",
       "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
       "pattern": "migration-parity|migrate|__drizzle_migrations",
@@ -51,6 +53,7 @@
     },
     {
       "id": "zero-percent-gate",
+      "code": "CX-ROL-003",
       "type": "text-match",
       "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
       "pattern": "update-tags|update-traffic|revisionName|revision-name|candidate",
@@ -61,6 +64,7 @@
     },
     {
       "id": "promote-to-latest",
+      "code": "CX-ROL-004",
       "type": "text-match",
       "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**"],
       "pattern": "to-latest|update-traffic",
@@ -71,6 +75,7 @@
     },
     {
       "id": "revert-path",
+      "code": "CX-ROL-005",
       "type": "text-match",
       "globs": ["scripts/ops/**", ".github/workflows/**", "deploy/**", "docs/**/*.md"],
       "pattern": "to-revisions|rollback|roll-back",
@@ -80,12 +85,58 @@
       "level": "core"
     },
     {
+      "id": "rollout-plan-declared",
+      "code": "CX-ROL-007",
+      "type": "file-exists",
+      "anyOf": ["codwen.rollout.json", ".codwen/rollout.json", "deploy/rollout.json", "ops/rollout.json"],
+      "message": "no staged rollout plan is declared, so canary percentages, dwell time and revert signals are improvised per release",
+      "fix": "add codwen.rollout.json declaring the traffic stages, each stage's dwell time, the auto-promote and auto-revert thresholds and the revert command",
+      "level": "recommended"
+    },
+    {
+      "id": "rollout-plan-valid",
+      "code": "CX-ROL-008",
+      "type": "json-rules",
+      "files": ["codwen.rollout.json", ".codwen/rollout.json", "deploy/rollout.json", "ops/rollout.json"],
+      "rules": [
+        { "kind": "required", "pointer": "/stages" },
+        { "kind": "arrayMin", "pointer": "/stages", "min": 2 },
+        { "kind": "monotonic", "pointer": "/stages", "key": "percent", "direction": "asc" },
+        { "kind": "lastEquals", "pointer": "/stages", "key": "percent", "value": 100 },
+        { "kind": "eachHas", "pointer": "/stages", "keys": ["dwellMinutes", "dwellSeconds", "dwell", "minMinutes"] },
+        { "kind": "required", "pointer": "/criteria" },
+        { "kind": "required", "pointer": "/criteria/promote" },
+        { "kind": "required", "pointer": "/criteria/revert" },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/criteria/revert/errorRateAbove",
+            "/criteria/revert/errorRate",
+            "/criteria/revert/sloBreach",
+            "/criteria/revert/threshold"
+          ]
+        },
+        { "kind": "anyPresent", "pointers": ["/revert/command", "/revertCommand", "/rollback/command"] }
+      ],
+      "message": "the staged rollout plan is declared but inconsistent (stages not rising to 100% with a dwell time, or no promote/revert criteria and revert path)",
+      "fix": "give each stage a percent that rises monotonically to 100 with a dwell time, declare auto-promote and auto-revert thresholds, and name the revert command - see the standard's docs/rollout-canary.md",
+      "level": "core"
+    },
+    {
       "id": "rollout-reviewed",
+      "code": "CX-ROL-006",
       "type": "manual-attest",
       "key": "ops.rollout.reviewed",
       "message": "no record that the canary percentage and the revert signal were reviewed",
       "fix": "review the canary percentage and the signal that triggers a revert on the live rollout, then attest it here (a keyword cannot prove the window)",
       "level": "advanced"
+    }
+  ],
+  "scaffold": [
+    {
+      "id": "rollout-plan-declared",
+      "template": "codwen.rollout.json",
+      "to": "codwen.rollout.json"
     }
   ]
 }

@@ -45,12 +45,51 @@
         "skip": { "type": "integer" },
         "disabled": { "type": "integer" },
         "waived": { "type": "integer" },
+        "suppressed": {
+          "type": "integer",
+          "description": "Findings hidden by an explicit, reasoned suppression. Reported, never removed."
+        },
+        "invalidSuppressions": {
+          "type": "integer",
+          "description": "Suppressions that are themselves findings (no reason, unknown or non-suppressible code)."
+        },
         "expiredWaivers": { "type": "integer" },
         "blocking": {
           "type": "integer",
           "description": "Failures that change the exit code under the current enforcement."
         },
         "facets": { "type": "integer" }
+      }
+    },
+    "suppressions": {
+      "type": "object",
+      "description": "The explicit suppressions this run resolved: the applied ones (with their reason) and the invalid ones.",
+      "properties": {
+        "applied": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string" },
+              "check": { "type": "string" },
+              "source": { "type": ["string", "null"] },
+              "reason": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "invalid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string" },
+              "target": { "type": "string" },
+              "source": { "type": "string" },
+              "at": { "type": "string" },
+              "problem": { "type": "string" }
+            }
+          }
+        }
       }
     },
     "facets": {
@@ -81,8 +120,12 @@
               "required": ["id", "status"],
               "properties": {
                 "id": { "type": "string" },
+                "code": {
+                  "type": "string",
+                  "description": "The stable machine code of the finding (e.g. CX-ENV-001)."
+                },
                 "status": {
-                  "enum": ["pass", "fail", "info", "skip", "waived", "disabled"]
+                  "enum": ["pass", "fail", "info", "skip", "waived", "suppressed", "disabled"]
                 },
                 "enforce": { "type": "string" },
                 "message": { "type": "string" },
@@ -91,6 +134,8 @@
                 "evidence": { "type": "array", "items": { "type": "string" } },
                 "baselined": { "type": "boolean" },
                 "blocking": { "type": "boolean" },
+                "suppressedBy": { "type": ["string", "null"], "description": "manifest | inline" },
+                "suppressionReason": { "type": ["string", "null"] },
                 "waiverExpired": { "type": "boolean" },
                 "ms": { "type": "number" }
               }

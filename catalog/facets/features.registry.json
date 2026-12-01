@@ -69,6 +69,7 @@
     },
     {
       "id": "modules-categorized",
+      "code": "CX-REG-404",
       "type": "manual-attest",
       "key": "features.modules",
       "message": "no record of the module/category structure",

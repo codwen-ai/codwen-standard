@@ -6,6 +6,7 @@
   "why": "Signup abuse, credential stuffing and a runaway client are the failures that arrive uninvited. Each has a cheap, standard mitigation; without one, the first incident is also the discovery.",
   "severity": "high",
   "level": "recommended",
+  "suppressible": false,
   "appliesTo": {
     "kinds": ["product", "service", "site"],
     "surfaces": ["service", "web"]

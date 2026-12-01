@@ -96,6 +96,7 @@
     },
     {
       "id": "rls-policy",
+      "code": "CX-MOD-178",
       "type": "text-match",
       "globs": [
         "**/*.sql",

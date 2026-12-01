@@ -6,6 +6,7 @@ const ICONS = {
   info: 'INFO',
   skip: '----',
   waived: 'WAIV',
+  suppressed: 'SUPP',
   disabled: 'OFF ',
 };
 
@@ -33,6 +34,8 @@ const icon = (status) => {
       return yellow(ICONS.waived);
     case 'info':
       return yellow(ICONS.info);
+    case 'suppressed':
+      return dim(ICONS.suppressed);
     default:
       return dim(ICONS[status] ?? '?');
   }
@@ -62,8 +65,12 @@ export function renderHuman(report, { verbose = false, quiet = false } = {}) {
     const tag = f.checks.some((c) => c.status === 'fail') ? red('MISSING') : yellow('note');
     out.push(`${tag} ${bold(f.id)} ${dim(`[${f.level}/${f.severity}${f.enforce !== 'warn' ? `/${f.enforce}` : ''}]`)} - ${f.title}`);
     for (const c of f.checks) {
-      if (!verbose && c.status !== 'fail' && c.status !== 'info' && c.status !== 'waived') continue;
-      out.push(`   ${icon(c.status)} ${c.id}${c.blocking ? red(' (blocking)') : ''}${c.baselined ? dim(' [baselined]') : ''}`);
+      if (!verbose && c.status !== 'fail' && c.status !== 'info' && c.status !== 'waived' && c.status !== 'suppressed') continue;
+      const code = c.code ? dim(` ${c.code}`) : '';
+      out.push(
+        `   ${icon(c.status)} ${c.id}${code}${c.blocking ? red(' (blocking)') : ''}${c.baselined ? dim(' [baselined]') : ''}`,
+      );
+      if (c.status === 'suppressed') out.push(`        ${dim(`suppressed (${c.suppressedBy}): ${c.suppressionReason}`)}`);
       if (c.message && (c.status === 'fail' || c.status === 'info' || c.status === 'waived')) out.push(`        ${c.message}`);
       if (c.fix && (c.status === 'fail' || c.status === 'info')) out.push(`        ${dim('fix:')} ${c.fix}`);
       if (verbose && c.evidence?.length) for (const ev of c.evidence.slice(0, 3)) out.push(`        ${dim(ev)}`);
@@ -87,6 +94,8 @@ export function renderHuman(report, { verbose = false, quiet = false } = {}) {
   out.push(
     dim(
       `pass ${s.pass} | fail ${s.fail} | info ${s.info} | waived ${s.waived}` +
+        (s.suppressed ? ` | suppressed ${s.suppressed}` : '') +
+        (s.invalidSuppressions ? ` | invalid-suppression ${s.invalidSuppressions}` : '') +
         (s.expiredWaivers ? ` | ${s.expiredWaivers} expired waiver(s)` : '') +
         ` | skipped ${s.skip + s.skippedByChange} | not-applicable ${s.notApplicable} | off ${s.disabled}`,
     ),
@@ -138,5 +147,8 @@ export function renderJson(report) {
 export function renderVerdict(report) {
   const s = report.summary;
   return `${s.blocking ? 'FAIL' : 'WARN'} codwen-standard v${report.catalogVersion} ${report.repo.slug}: ` +
-    `${s.pass} pass / ${s.fail} missing / ${s.info} notes (${report.durationMs} ms)`;
+    `${s.pass} pass / ${s.fail} missing / ${s.info} notes` +
+    (s.suppressed ? ` / ${s.suppressed} suppressed` : '') +
+    (s.invalidSuppressions ? ` / ${s.invalidSuppressions} invalid-suppression` : '') +
+    ` (${report.durationMs} ms)`;
 }

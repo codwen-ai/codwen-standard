@@ -19,6 +19,12 @@ dates, so they are listed in reading order (newest added last).
   (remote cache, affected-only, staged scope, parallel), with the local-fast / CI-strict scale.
 - `performance-fleet-2026-11-29.md` - the first measured snapshot of the `ci.performance` levers across
   the active repositories, with codai's gate profile and the open program.
+- `suppression-and-codes.md` - the stable machine code every finding carries (`CX-<NS>-<NNN>`), and the
+  two reasoned ways to suppress a finding inline or in `codwen.standard.json`, including when a
+  suppression is itself a finding.
+- `rollout-canary.md` - the vendor-neutral staged rollout plan (`codwen.rollout.json`): stages,
+  dwell time, auto-promote/auto-revert criteria and the revert path, and the generic `json-rules`
+  check type that validates it.
 
 Start with `adopting.md` if you are wiring the standard into a project; start with `architecture.md`
 if you are changing the runner or the catalog.

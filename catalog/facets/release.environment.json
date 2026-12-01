@@ -34,6 +34,7 @@
   "checks": [
     {
       "id": "env-key",
+      "code": "CX-ENV-001",
       "type": "text-match",
       "globs": [
         "**/*.ts",
@@ -53,6 +54,7 @@
     },
     {
       "id": "env-enum",
+      "code": "CX-ENV-002",
       "type": "text-match",
       "globs": ["**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.js", "**/*.kt", "**/*.swift"],
       "pattern": "dev[\\s\\S]{0,60}canary[\\s\\S]{0,60}beta[\\s\\S]{0,60}prod",
@@ -63,6 +65,7 @@
     },
     {
       "id": "banner-rendered",
+      "code": "CX-ENV-003",
       "type": "text-match",
       "globs": ["**/*.tsx", "**/*.ts", "**/*.kt", "**/*.swift"],
       "pattern": "EnvironmentBadge|EnvBadge|ChannelBadge|EnvironmentPill|environment-badge|env-badge",
@@ -73,6 +76,7 @@
     },
     {
       "id": "banner-reviewed",
+      "code": "CX-ENV-004",
       "type": "manual-attest",
       "key": "release.environment.banner-reviewed",
       "message": "no record that the environment badge was seen on the live build of each surface",

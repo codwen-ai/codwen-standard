@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://standard.codwen.com/schema/rollout.json",
+  "title": "codwen.rollout.json — the staged rollout plan",
+  "description": "A vendor-neutral declaration of how a release reaches production: the traffic stages, the dwell time at each, the auto-promote and auto-revert criteria, and the revert path. The `ops.rollout#rollout-plan-valid` check validates this shape; nothing here names a specific cloud provider.",
+  "type": "object",
+  "required": ["stages", "criteria", "revert"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": { "type": "string" },
+    "comment": { "type": "string" },
+    "stages": {
+      "type": "array",
+      "minItems": 2,
+      "description": "The traffic plan, most-conservative first. `percent` must be strictly ascending and the last stage must be 100; each stage must carry a dwell time.",
+      "items": {
+        "type": "object",
+        "required": ["percent"],
+        "additionalProperties": true,
+        "properties": {
+          "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+          "dwellMinutes": { "type": "number", "minimum": 0 },
+          "dwellSeconds": { "type": "number", "minimum": 0 },
+          "dwell": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "criteria": {
+      "type": "object",
+      "required": ["promote", "revert"],
+      "additionalProperties": true,
+      "properties": {
+        "promote": {
+          "type": "object",
+          "description": "When a healthy stage advances to the next one."
+        },
+        "revert": {
+          "type": "object",
+          "description": "When a stage is rolled back automatically. At least one threshold must be present.",
+          "additionalProperties": true
+        }
+      }
+    },
+    "revert": {
+      "type": "object",
+      "description": "The rehearsed path back. At least one of `command` / `toRevision` must be present.",
+      "additionalProperties": true,
+      "properties": {
+        "command": { "type": "string" },
+        "toRevision": { "type": "string" }
+      }
+    }
+  }
+}

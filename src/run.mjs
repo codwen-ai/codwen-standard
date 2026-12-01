@@ -10,6 +10,7 @@ import { loadCatalog } from './catalog.mjs';
 import { createGlobber, buildFileList } from './glob.mjs';
 import { createFileReader } from './fsread.mjs';
 import { runCheck } from './checks.mjs';
+import { codeOf, isSuppressible, collectSuppressions, findSuppression, SUPPRESSION_CODES } from './suppress.mjs';
 import { API_VERSION } from './catalog.mjs';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -119,6 +120,16 @@ export async function runStandard(args) {
     expandUrl: args.expandUrl,
   };
 
+  // Explicit suppression is resolved ONCE for the whole run: the marker set comes from
+  // `codwen.standard.json` and from inline comments, and every facet inherits it (no per-facet code).
+  const suppressions = collectSuppressions({
+    standard,
+    catalog,
+    fileList,
+    reader: ctx.reader,
+    deep,
+  });
+
   const wanted = new Set(Object.keys(profileLevels));
   const facetResults = [];
   let notApplicable = 0;
@@ -185,17 +196,17 @@ export async function runStandard(args) {
       if (levelFilter && LEVELS.indexOf(cLevel) > LEVELS.indexOf(levelFilter)) continue;
 
       if (disabled) {
-        checkResults.push({ id: check.id, status: 'disabled', enforce, fix: check.fix, docs: check.docs ?? null, ms: 0 });
+        checkResults.push({ id: check.id, code: codeOf(facet, check), status: 'disabled', enforce, fix: check.fix, docs: check.docs ?? null, ms: 0 });
         continue;
       }
       if (offChecks.has(check.id)) {
-        checkResults.push({ id: check.id, status: 'disabled', enforce, fix: check.fix, docs: check.docs ?? null, ms: 0 });
+        checkResults.push({ id: check.id, code: codeOf(facet, check), status: 'disabled', enforce, fix: check.fix, docs: check.docs ?? null, ms: 0 });
         continue;
       }
 
       const w = waivers.find((x) => x.check === check.id);
       if (w && (!w.until || w.until >= today)) {
-        checkResults.push({ id: check.id, status: 'waived', enforce, message: `waived: ${w.reason}`, fix: check.fix, ms: 0 });
+        checkResults.push({ id: check.id, code: codeOf(facet, check), status: 'waived', enforce, message: `waived: ${w.reason}`, fix: check.fix, ms: 0 });
         continue;
       }
 
@@ -206,7 +217,23 @@ export async function runStandard(args) {
         res = { status: 'fail', message: `check threw: ${String(err?.message ?? err).slice(0, 160)}` };
       }
 
-      const isFail = res.status === 'fail';
+      const code = codeOf(facet, check);
+      // An explicit, reasoned suppression turns a finding into a REPORTED `suppressed` result - it is
+      // never hidden and never blocks. A code the facet declares non-suppressible is left as a finding
+      // (the suppression itself is reported separately by the `standard.suppression` facet).
+      let status = res.status;
+      let suppressedBy = null;
+      let suppressionReason = null;
+      if ((status === 'fail' || status === 'info') && isSuppressible(facet, check)) {
+        const s = findSuppression(code, res.evidence, suppressions);
+        if (s) {
+          status = 'suppressed';
+          suppressedBy = s.source;
+          suppressionReason = s.reason;
+        }
+      }
+
+      const isFail = status === 'fail';
       const isBaselined = isFail && baselined.has(check.id);
       let blocking = false;
       if (isFail) {
@@ -216,7 +243,8 @@ export async function runStandard(args) {
       }
       checkResults.push({
         id: check.id,
-        status: res.status,
+        code,
+        status,
         enforce,
         message: w && w.until && w.until < today ? `${res.message ?? 'failing'} (waiver expired ${w.until})` : res.message ?? check.message,
         fix: check.fix,
@@ -224,6 +252,8 @@ export async function runStandard(args) {
         evidence: res.evidence ?? [],
         baselined: isBaselined,
         blocking,
+        suppressedBy,
+        suppressionReason,
         waiverExpired: Boolean(w && w.until && w.until < today),
         ms: Date.now() - checkStart,
       });
@@ -231,12 +261,13 @@ export async function runStandard(args) {
 
     const anyFail = checkResults.some((c) => c.status === 'fail');
     const anyInfo = checkResults.some((c) => c.status === 'info');
+    const anySuppressed = checkResults.some((c) => c.status === 'suppressed');
     const anyPass = checkResults.some((c) => c.status === 'pass');
     const status = disabled
       ? 'disabled'
       : anyFail
         ? 'fail'
-        : anyInfo
+        : anyInfo || anySuppressed
           ? 'info'
           : anyPass
             ? 'pass'
@@ -257,6 +288,42 @@ export async function runStandard(args) {
     });
   }
 
+  // A malformed or dishonest suppression is itself a finding, reported under one engine-owned facet so
+  // it flows through the same summary, exit code and renderers as everything else.
+  if (suppressions.invalid.length) {
+    const enforce = standard.facets?.['standard.suppression']?.enforce ?? 'warn';
+    const checks = suppressions.invalid.map((e, i) => {
+      const at = e.source === 'inline' ? `${e.file}:${e.line}` : 'codwen.standard.json';
+      const slug = String(e.target || e.file || i).replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '');
+      return {
+        id: `suppression-${i + 1}-${slug || 'entry'}`,
+        code: e.code ?? SUPPRESSION_CODES.malformed,
+        status: 'fail',
+        enforce,
+        message: e.problem,
+        fix: 'give the suppression a reason (`-- <why>`), point it at a code the catalog defines, or remove it; a non-suppressible code is resolved in code or config, never suppressed',
+        evidence: [at],
+        blocking: enforce === 'error' || strict,
+        baselined: false,
+        waiverExpired: false,
+        ms: 0,
+      };
+    });
+    facetResults.push({
+      id: 'standard.suppression',
+      title: 'Suppression hygiene',
+      category: 'standard',
+      level: 'core',
+      severity: 'high',
+      status: 'fail',
+      enforce,
+      agent: null,
+      scaffold: [],
+      ms: 0,
+      checks,
+    });
+  }
+
   const all = facetResults.flatMap((f) => f.checks);
   const summary = {
     pass: all.filter((c) => c.status === 'pass').length,
@@ -265,6 +332,8 @@ export async function runStandard(args) {
     skip: all.filter((c) => c.status === 'skip').length,
     disabled: all.filter((c) => c.status === 'disabled').length,
     waived: all.filter((c) => c.status === 'waived').length,
+    suppressed: all.filter((c) => c.status === 'suppressed').length,
+    invalidSuppressions: suppressions.invalid.length,
     expiredWaivers: all.filter((c) => c.waiverExpired).length,
     blocking: all.filter((c) => c.blocking).length,
     facets: facetResults.length,
@@ -295,6 +364,18 @@ export async function runStandard(args) {
       errors: project.errors ?? [],
     },
     summary,
+    suppressions: {
+      applied: all
+        .filter((c) => c.status === 'suppressed')
+        .map((c) => ({ code: c.code, check: c.id, source: c.suppressedBy, reason: c.suppressionReason })),
+      invalid: suppressions.invalid.map((e) => ({
+        code: e.code,
+        target: e.target ?? e.code,
+        source: e.source,
+        at: e.source === 'inline' ? `${e.file}:${e.line}` : 'codwen.standard.json',
+        problem: e.problem,
+      })),
+    },
     facets: facetResults.sort((a, b) => a.level.localeCompare(b.level) || a.id.localeCompare(b.id)),
   };
 }

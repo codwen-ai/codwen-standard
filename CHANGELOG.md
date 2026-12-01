@@ -4,6 +4,38 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## 1.8.0 - 2026-12-01
+
+### Added
+
+- **Stable machine codes and explicit suppression** (generic for every facet, in the runner):
+  - every finding now carries a code `CX-<NS>-<NNN>` (`src/suppress.mjs`), declared per check
+    (`"code"`) or derived deterministically from `<facetId>#<checkId>`. `codwen validate` refuses a
+    catalog where two checks share a code.
+  - a finding may be suppressed by a reasoned marker in the target repo: `codwen.standard.json` ->
+    `suppress: [{ code, reason }]`, or an inline comment `codwen-standard: allow CX-ENV-001 -- why`.
+    A suppression turns a finding into a reported `suppressed` result - it is never hidden - and it
+    never blocks.
+  - a suppression with no reason (`CX-SUP-001`), an unknown code (`CX-SUP-003`), a malformed marker
+    (`CX-SUP-004`) or a **non-suppressible** code (`CX-SUP-002`) is itself a finding, reported under
+    the engine facet `standard.suppression` and counted as `invalid-suppression`.
+  - a facet or check may declare `"suppressible": false`; `security.baseline` and `security.abuse`
+    ship non-suppressible. The report summary counts `suppressed`; the human report/verdict print it.
+- **Staged rollout (canary) in `ops.rollout`**: a vendor-neutral `codwen.rollout.json` declares the
+  traffic stages, per-stage dwell time, the auto-promote/auto-revert criteria and the revert path.
+  `rollout-plan-declared` (`CX-ROL-007`) reports a missing plan; `rollout-plan-valid` (`CX-ROL-008`)
+  validates it (stages monotonic to 100%, dwell present, promote+revert criteria present, revert path
+  named). A `codwen.rollout.json` template and `catalog/schema/rollout.schema.json` ship with it.
+- New generic check type **`json-rules`**: validate the shape of a JSON declaration with a small
+  vendor-neutral rule set (`required`, `arrayMin`, `monotonic`, `lastEquals`, `eachHas`, `anyPresent`),
+  so a facet validates a document without new runner code.
+- Docs: `docs/suppression-and-codes.md` and `docs/rollout-canary.md`.
+
+### Notes
+
+- `release.environment` (`CX-ENV-001..004`) and `release.environment-parity` (`CX-ENV-011..012`) gained
+  explicit codes; the environment facets keep the vocabulary and the rollout plan owns the traffic.
+
 ## 1.7.0 - 2026-11-30
 
 ### Added

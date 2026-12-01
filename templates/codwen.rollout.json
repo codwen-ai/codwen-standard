@@ -1,0 +1,18 @@
+{
+  "$schema": "https://standard.codwen.com/schema/rollout.json",
+  "comment": "Staged rollout plan. Vendor-neutral by design: this file names the traffic stages, the auto-promote and auto-revert criteria and the revert path; your deploy script reads it. The `ops.rollout#rollout-plan-valid` check validates the shape. See the standard's docs/rollout-canary.md.",
+  "stages": [
+    { "percent": 5, "dwellMinutes": 15 },
+    { "percent": 25, "dwellMinutes": 30 },
+    { "percent": 50, "dwellMinutes": 30 },
+    { "percent": 100, "dwellMinutes": 0 }
+  ],
+  "criteria": {
+    "promote": { "errorRateBelow": 0.01, "latencyP95MsBelow": 800, "dwellMinutes": 15 },
+    "revert": { "errorRateAbove": 0.05, "sloBreach": true }
+  },
+  "revert": {
+    "command": "<the exact command that returns traffic to the previous revision>",
+    "toRevision": "previous"
+  }
+}
