@@ -216,3 +216,40 @@ test('loadRegistry returns an empty, missing-marked registry when absent', () =>
     assert.equal(reg.__missing, true);
     assert.equal(findLedger(reg, 'x'), null);
 });
+
+// The CSV view is the machine-readable half of the same fold, and a consumer keeps
+// it in git and diffs it, so its bytes are a contract: the header names the declared
+// columns, a value containing a comma, a quote or a newline is quoted the RFC-4180
+// way (quote doubled, the whole field wrapped), and the rows come out in the FOLD's
+// order (group, then key) - never in the order the records were appended. The
+// generator is what has to agree with a diff, so this pins the exact file.
+test('the generated CSV view pins its header, its RFC-4180 escaping and the fold order', () => {
+    const ledger = { path: 'docs/T.ledger.jsonl', kind: 'tracker', columns: { key: 'key', title: 'title', status: 'status' } };
+    const items = fold([
+        makeRecord({ op: 'add', key: 'B', set: { group: 'alpha', title: 'second in fold', status: 'todo' }, by: 'w', when: 1001 }),
+        makeRecord({ op: 'add', key: 'A', set: { group: 'alpha', title: 'has, comma and "quote"', status: 'todo' }, by: 'w', when: 1000 }),
+        makeRecord({ op: 'add', key: 'C', set: { title: 'line one\nline two', status: 'done' }, by: 'w', when: 1002 }),
+    ]).items;
+    const csv = renderCsv(items, ledger);
+    const expected = [
+        'key,title,status',
+        'C,"line one\nline two",done',
+        'A,"has, comma and ""quote""",todo',
+        'B,second in fold,todo',
+        '',
+    ].join('\n');
+    assert.equal(csv, expected);
+});
+
+test('CSV rows follow the fold order (empty group first, then key), not the append order', () => {
+    // The empty group sorts before a named one, and within a group the key decides -
+    // so `Z` (group "a") precedes `A` (group "b"), the reverse of both append order
+    // and plain key order. A writer that emitted rows in input order would fail here.
+    const ledger = { path: 'docs/T.ledger.jsonl', kind: 'tracker', columns: { key: 'key', group: 'group' } };
+    const items = fold([
+        makeRecord({ op: 'add', key: 'Z', set: { group: 'a' }, by: 'w', when: 1000 }),
+        makeRecord({ op: 'add', key: 'A', set: { group: 'b' }, by: 'w', when: 1001 }),
+    ]).items;
+    const lines = renderCsv(items, ledger).trimEnd().split('\n');
+    assert.deepEqual(lines, ['key,group', 'Z,a', 'A,b']);
+});
