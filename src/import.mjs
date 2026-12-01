@@ -133,14 +133,17 @@ export function planImport(root, ledger) {
     if (!existsSync(regPath)) return { records: [], skipped: 0, trackers: [], reason: `no ${TRACKERS_REGISTRY}` };
     const reg = JSON.parse(readFileSync(regPath, 'utf8'));
     const existing = new Set(fold(readLedger(ledgerFile(root, ledger)).records).items.map((i) => i.key));
-    const seen = new Set();
-    const records = [];
-    let skipped = 0;
-    const trackers = [];
+    // Pass 1: parse every tracker and count how many source rows carry each raw key.
+    // A key that occurs in more than one tracker would otherwise collide in the
+    // single ledger (codai declares 40 trackers and 21 colliding keys: E3, G1, M1,
+    // ...), silently dropping a row and pointing a later `set --id` at ANOTHER
+    // tracker's item.
+    const parsed = [];
+    const rawCount = new Map();
     for (const entry of reg.trackers || []) {
         const file = join(root, entry.file);
         if (!existsSync(file)) {
-            trackers.push({ id: entry.id, file: entry.file, rows: 0, imported: 0, note: 'file absent' });
+            parsed.push({ entry, file: entry.file, rows: 0, records: null });
             continue;
         }
         const text = readFileSync(file, 'utf8');
@@ -164,18 +167,35 @@ export function planImport(root, ledger) {
                 rows = csv.slice(1).map((r) => ({ header, cells: r }));
             }
         }
-        const built = rowsToRecords(entry, rows);
+        const built = rowsToRecords(entry, rows).records;
+        for (const r of built) rawCount.set(r.key, (rawCount.get(r.key) || 0) + 1);
+        parsed.push({ entry, file: entry.file, rows: rows.length, records: built });
+    }
+
+    // Pass 2: a colliding key is qualified with its tracker id (`<tracker>:<row>`)
+    // so every row keeps its own identity; a key unique across the registry is left
+    // exactly as it was, so an already-onboarded repo sees no churn.
+    const seen = new Set();
+    const records = [];
+    let skipped = 0;
+    const trackers = [];
+    for (const { entry, file, rows, records: built } of parsed) {
+        if (!built) {
+            trackers.push({ id: entry.id, file, rows: 0, imported: 0, note: 'file absent' });
+            continue;
+        }
         let imported = 0;
-        for (const r of built.records) {
-            if (existing.has(r.key) || seen.has(`${entry.id}:${r.key}`)) {
+        for (const r of built) {
+            const key = (rawCount.get(r.key) || 0) > 1 ? `${entry.id}:${r.key}` : r.key;
+            if (existing.has(key) || seen.has(key)) {
                 skipped++;
                 continue;
             }
-            seen.add(`${entry.id}:${r.key}`);
-            records.push(r);
+            seen.add(key);
+            records.push({ key, set: r.set, from: entry.id });
             imported++;
         }
-        trackers.push({ id: entry.id, file: entry.file, rows: rows.length, imported });
+        trackers.push({ id: entry.id, file, rows, imported });
     }
     return { records, skipped, trackers };
 }

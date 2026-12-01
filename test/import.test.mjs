@@ -76,3 +76,27 @@ test('a Markdown tracker with a mapped id column imports; an unrelated table is 
     assert.equal(plan.records.length, 1, 'only the table with the id column imports');
     assert.equal(plan.records[0].key, 'M-1');
 });
+
+test('a key declared by two trackers is qualified with its tracker id, so neither row is dropped', () => {
+    const root = repo();
+    const cols = { id: 'ID', title: 'Item', status: 'Status' };
+    writeRegistry(root, [
+        { id: 'alpha', file: 'docs/A.csv', format: 'csv', columns: cols, status: { map: { todo: 'todo', done: 'done' } } },
+        { id: 'beta', file: 'docs/B.csv', format: 'csv', columns: cols, status: { map: { todo: 'todo', done: 'done' } } },
+    ]);
+    write(root, 'docs/A.csv', 'ID,Item,Status\nE3,alpha row,todo\nUNIQ,alpha unique,todo\n');
+    write(root, 'docs/B.csv', 'ID,Item,Status\nE3,beta row,done\n');
+    const plan = planImport(root, LEDGER);
+    assert.deepEqual(
+        plan.records.map((r) => r.key).sort(),
+        ['UNIQ', 'alpha:E3', 'beta:E3'],
+        'the colliding key is qualified with its tracker id; a unique key is left untouched',
+    );
+    assert.equal(plan.skipped, 0, 'no row is dropped to a collision');
+    assert.equal(applyImport(root, LEDGER, {}).applied, 3);
+    const items = fold(readLedger(ledgerFile(root, LEDGER)).records).items;
+    assert.equal(items.length, 3);
+    assert.equal(items.find((i) => i.key === 'beta:E3').title, 'beta row');
+    assert.equal(items.find((i) => i.key === 'alpha:E3').status, 'todo');
+    assert.equal(applyImport(root, LEDGER, {}).applied, 0, 're-run imports nothing');
+});
