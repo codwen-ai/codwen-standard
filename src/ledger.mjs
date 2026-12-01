@@ -24,6 +24,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, ope
 import { dirname, join, relative, isAbsolute, resolve } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { table } from './markdown.mjs';
 
 export const LEDGER_VERSION = 1;
 export const REGISTRY_PATH = '.agentq/ledgers.json';
@@ -290,14 +291,11 @@ export function renderMarkdown(items, ledger) {
         // the delimiter row exactly that wide. A repo whose pre-commit runs
         // prettier otherwise rewrites the generated view to this shape, which
         // leaves the committed file different from a fresh fold - the generator
-        // and the formatter must agree, so we do the padding here.
+        // and the formatter must agree, so the padding happens in markdown.mjs,
+        // shared with the report and the issue bodies.
         const header = cols.map((c) => c.header);
         const rows = list.map((it) => cols.map((c) => esc(cell(it, c.field))));
-        const width = cols.map((_, i) => Math.max(3, header[i].length, ...rows.map((r) => r[i].length)));
-        const pad = (s, w) => s + ' '.repeat(w - s.length);
-        out.push(`| ${header.map((h, i) => pad(h, width[i])).join(' | ')} |`);
-        out.push(`| ${width.map((w) => '-'.repeat(w)).join(' | ')} |`);
-        for (const r of rows) out.push(`| ${r.map((s, i) => pad(s, width[i])).join(' | ')} |`);
+        out.push(...table(header, rows));
         out.push('');
     }
     return `${out.join('\n')}`;

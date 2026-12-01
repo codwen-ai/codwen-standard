@@ -1,5 +1,7 @@
 // Rendering: human (terminal), markdown (a PR comment or an agent's summary) and json (everything
 // else). Agents read the JSON; humans read the text.
+import { table } from './markdown.mjs';
+
 const ICONS = {
   pass: 'PASS',
   fail: 'FAIL',
@@ -127,15 +129,19 @@ export function renderMarkdown(report) {
   }
   out.push(`### Missing (${failed.length})`);
   out.push('');
-  out.push('| facet | level | severity | missing check | fix |');
-  out.push('|---|---|---|---|---|');
+  const rows = [];
   for (const f of failed) {
     for (const c of f.checks.filter((c) => c.status === 'fail')) {
-      out.push(
-        `| \`${f.id}\` | ${f.level} | ${f.severity} | \`${c.id}\` — ${(c.message ?? '').replace(/\|/g, '\\|')} | ${(c.fix ?? '').replace(/\|/g, '\\|')} |`,
-      );
+      rows.push([
+        `\`${f.id}\``,
+        f.level,
+        f.severity,
+        `\`${c.id}\` — ${(c.message ?? '').replace(/\|/g, '\\|')}`,
+        (c.fix ?? '').replace(/\|/g, '\\|'),
+      ]);
     }
   }
+  out.push(...table(['facet', 'level', 'severity', 'missing check', 'fix'], rows));
   return out.join('\n');
 }
 

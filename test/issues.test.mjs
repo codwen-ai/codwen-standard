@@ -57,7 +57,11 @@ test('dry run is the default and renders one complete issue per failing facet', 
   assert.equal(issue.facet, 'sec-headers');
   assert.equal(issue.title, '[standard] sec-headers: 2 missing check(s)');
   assert.match(issue.body, /<!-- codwen-standard:facet=sec-headers -->/);
-  assert.ok(issue.body.includes('| check | what is missing | fix |'));
+  // The header is padded to its column widths, so the assertion is on the
+  // columns rather than on one spacing: it still fails if a column is renamed
+  // or dropped, and it no longer pins the unpadded shape the table used to have.
+  assert.match(issue.body, /^\|\s*check\s+\|\s*what is missing\s+\|\s*fix\s+\|$/m);
+  assert.ok(!issue.body.includes('|---|---|---|'), 'an unpadded delimiter row is the defect this pins');
   assert.ok(issue.body.includes('Content-Security-Policy header not set'));
   assert.ok(issue.body.includes('Strict-Transport-Security missing'));
   assert.ok(!issue.body.includes('x-frame'), 'a passing check must not appear in the table');

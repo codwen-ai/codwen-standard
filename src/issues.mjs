@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { table } from './markdown.mjs';
 
 const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
 const BASE_LABEL = 'codwen-standard';
@@ -87,9 +88,12 @@ function issueBody(facet, checks) {
   if (facet.category) lines.push(`- category: \`${facet.category}\``);
   lines.push(`- missing check(s): ${checks.length}`);
   lines.push('');
-  lines.push('| check | what is missing | fix |');
-  lines.push('|---|---|---|');
-  for (const c of checks) lines.push(`| \`${c.id}\` | ${cell(c.message)} | ${cell(c.fix)} |`);
+  lines.push(...table(['check', 'what is missing', 'fix'], checks.map((c) => [`\`${c.id}\``, cell(c.message), cell(c.fix)])));
+  return finishIssue(lines, facet);
+}
+
+/** The instruction block and the idempotence marker, after whatever body was built. */
+function finishIssue(lines, facet) {
   const instruction = facet.agent?.instruction;
   if (instruction) {
     lines.push('');
