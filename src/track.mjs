@@ -328,6 +328,7 @@ const SHIM = `#!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 const KIND = '__KIND__';
 const require = createRequire(import.meta.url);
