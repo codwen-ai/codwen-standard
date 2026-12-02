@@ -13,17 +13,20 @@
 # Until that entry exists, the last step below fails with npm's own permission error, which is the
 # honest outcome rather than a green run that published nothing.
 #
-# The driver still runs its own `npm publish`; on a machine with no `@codwen` credential that step
-# is the one to skip, and the tag this workflow reacts to is the release.
+# The driver can hand the whole publish over: `codwen publish --via-ci --yes` runs the pre-flight and
+# stops at the tag, because the push below is what publishes. In that mode THIS file is also the owner
+# of the two steps the driver would otherwise do locally -- the registry shasum check and the GitHub
+# release -- so a release is finished here or not at all.
 name: Publish
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # `write` so the last step can create the GitHub release; every other step only reads the checkout.
+  contents: write
   # The OIDC token npm exchanges for a short-lived publish credential. Provenance is attached from
   # the same identity, so no `--provenance` flag and no long-lived token is involved.
   id-token: write
@@ -74,3 +77,63 @@ jobs:
 
       - name: Publish
         run: npm publish --access public
+
+      # `npm publish` exiting 0 is not the registry's word: on 2026-11-29 a killed npm left a tag and
+      # a GitHub release behind for a version the registry answered 404 for. Read the shasum back and
+      # compare it with the tarball this job would have uploaded -- the same rule the local driver
+      # enforces, so the tag this workflow reacted to is only a finished release when this passes.
+      - name: The registry serves the tarball that was gated
+        run: |
+          pkg="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          npm pack --silent >/dev/null
+          # A glob, not `ls`: the runner's shellcheck flags `ls` for filenames it cannot parse.
+          shopt -s nullglob
+          tarballs=(./*.tgz)
+          shopt -u nullglob
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one packed tarball, found ${#tarballs[@]}"
+            exit 1
+          fi
+          tgz="${tarballs[0]}"
+          local="$(sha1sum "$tgz" | cut -d' ' -f1)"
+          remote=""
+          for _ in $(seq 1 30); do
+            remote="$(npm view "$pkg@$version" dist.shasum 2>/dev/null || true)"
+            [ -n "$remote" ] && break
+            sleep 10
+          done
+          echo "registry ${remote:-<none>} vs gated $local"
+          if [ -z "$remote" ]; then
+            echo "::error::$pkg@$version is not readable on the registry after the publish"
+            exit 1
+          fi
+          if [ "$remote" != "$local" ]; then
+            echo "::error::the registry serves $remote, the gated tarball is $local"
+            exit 1
+          fi
+
+      # The GitHub release is the other half of the claim "this version exists". The notes come from
+      # the CHANGELOG through the driver's own parser, so CI and a local run produce the same text.
+      - name: The GitHub release carries the CHANGELOG section
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          node --input-type=module -e '
+            import { changelogSection } from "./src/publish.mjs";
+            import { readFileSync, writeFileSync } from "node:fs";
+            const version = process.argv[1];
+            const section = changelogSection(readFileSync("CHANGELOG.md", "utf8"), version);
+            if (!section) {
+              console.error("::error::no \"## " + version + "\" section in CHANGELOG.md");
+              process.exit(1);
+            }
+            writeFileSync(".release-notes.md", section + "\n");
+          ' "$version"
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag already exists"
+          else
+            gh release create "$tag" --title "@codwen/standard $tag" --notes-file .release-notes.md
+          fi

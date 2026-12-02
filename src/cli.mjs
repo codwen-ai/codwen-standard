@@ -38,12 +38,17 @@ codwen — the Codwen Standard runner (advisory by default)
                                --sync also closes the issues whose facet passes now; --settle-ms
                                pauses before the first create when the issue list replica has not
                                caught up yet, default 8000 ms, 0 disables)
-  codwen publish [--yes] [--access public] [--skip-tests] [--repo owner/name]
+  codwen publish [--yes] [--access public] [--skip-tests] [--repo owner/name] [--via-ci]
                                release this package: the whole pre-flight runs against a clean EXPORT
                                of HEAD (tests, catalog validation, the tarball/bin gate, a secret
                                scan, and the version must not be published yet), then npm publish,
                                the tag, the GitHub release and a shasum check. A dry run by default;
                                --yes performs it.
+                               --via-ci stops after pushing the tag: the repo's Publish workflow owns
+                               the npm publish (through trusted publishing), the registry check and
+                               the GitHub release. Use it on a machine with no npm identity for the
+                               package; the tag is the trigger, and the run is not finished until
+                               that workflow is green.
   codwen fleet --repos <dir> [--repos <dir> ...] [--json] [--md] [--html] [--catalog-health] [--push [url]]
                                one verdict per repository, in one document: the counts and the missing
                                facets, worst severity first. --md renders a table (a job summary or a
@@ -547,6 +552,7 @@ export async function main(argv) {
         access: opts.access,
         skipTests: Boolean(opts.skipTests),
         repo: opts.repo,
+        viaCi: Boolean(opts.viaCi),
         log: (m) => process.stdout.write(`${m}\n`),
       });
       for (const s of res.steps) {

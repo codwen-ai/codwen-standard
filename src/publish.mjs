@@ -8,8 +8,10 @@
 //   - publish a version whose `bin` npm would strip. `npm pack --dry-run` warns about NOTHING; the
 //     entry is only removed at publish time, which is how a package with no CLI nearly shipped.
 //
-// The order is publish -> tag -> release -> verify, deliberately: if the interactive npm step is
-// refused, nothing else must exist yet. Every later step is idempotent, so re-running finishes the job.
+// The order is publish -> verify -> tag -> release, deliberately: the tag and the release are the claim
+// "this version exists", and creating them before reading the registry back let a killed `npm` tag a
+// version that was never uploaded (measured 2026-11-29: v1.5.0 tagged and released, registry answered
+// 404). Every later step is idempotent, so re-running finishes the job.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -227,6 +229,22 @@ function npmShasum(run, spec) {
 }
 
 /**
+ * The ordered steps of a release, as a pure decision so the mode is testable without publishing.
+ *
+ * `--via-ci` hands the publish to this repo's `Publish` workflow: pushing the tag is the trigger, so the
+ * driver's own job ends at `tag`. It exists because the local publish needs an npm identity this machine
+ * does not hold (measured 2026-12-01: `npm whoami` 401, `npm publish` E404 on a package no local user
+ * owns) while CI can use a trusted publisher, and because the artefacts the driver would create locally
+ * (the registry check, the GitHub release) must still be created by SOMETHING after the upload -- in this
+ * mode the workflow owns them, never nobody.
+ * @param {{ viaCi?: boolean }} [opts]
+ * @returns {string[]}
+ */
+export function releaseSteps({ viaCi = false } = {}) {
+  return viaCi ? ['preflight', 'tag', 'ci-publish'] : ['preflight', 'npm-publish', 'verify', 'tag', 'release'];
+}
+
+/**
  * Run the release. `--dry-run` (the default) performs the whole pre-flight and stops.
  * @param {object} opts
  * @param {string} opts.root
@@ -234,6 +252,7 @@ function npmShasum(run, spec) {
  * @param {string} [opts.access]   npm access, default `public`
  * @param {boolean} [opts.skipTests]
  * @param {string} [opts.repo]     `owner/name` for gh
+ * @param {boolean} [opts.viaCi]   stop at the tag and let the `Publish` workflow publish it
  * @param {(m: string) => void} [opts.log]
  * @param {Function} [opts.run]    test seam
  * @returns {{ ok: boolean, steps: Array<{step: string, status: string, detail?: string}>, problems: string[] }}
@@ -241,6 +260,7 @@ function npmShasum(run, spec) {
 export function runPublish(opts = {}) {
   const root = opts.root ?? process.cwd();
   const dryRun = opts.dryRun !== false;
+  const viaCi = opts.viaCi === true;
   const access = opts.access ?? 'public';
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const run = opts.run ?? defaultRun;
@@ -250,6 +270,7 @@ export function runPublish(opts = {}) {
   const version = pkg.version;
   const tag = `${opts.tagPrefix ?? 'v'}${version}`;
   log(`publishing ${pkg.name}@${version} (tag ${tag})${dryRun ? ' [dry-run]' : ''}`);
+  log(`release steps: ${releaseSteps({ viaCi }).join(' -> ')}`);
 
   const head = git(root, ['rev-parse', 'HEAD']);
   const branch = git(root, ['rev-parse', '--abbrev-ref', 'HEAD']);
@@ -328,6 +349,28 @@ export function runPublish(opts = {}) {
       return { ok: problems.length === 0, steps, problems };
     }
 
+    /** Tag and push, idempotently: a tag that already exists is the normal state of a re-run. */
+    const createTag = () => {
+      if (!git(root, ['tag', '--list', tag])) {
+        git(root, ['tag', '-a', tag, '-m', `${pkg.name} ${version}`]);
+        git(root, ['push', 'origin', tag]);
+        steps.push({ step: 'tag', status: 'ok', detail: `${tag} created and pushed` });
+      } else {
+        steps.push({ step: 'tag', status: 'ok', detail: `${tag} already existed` });
+      }
+    };
+
+    // --- --via-ci: the tag IS the deliverable. The push starts the `Publish` workflow, which owns the npm
+    // publish, the registry check and the GitHub release. This machine has no npm identity for the package
+    // (measured 2026-12-01: `npm whoami` 401, `npm publish` E404), and a second publisher would race the
+    // workflow's own `--access` and its OIDC identity, so the local run deliberately stops here.
+    if (viaCi) {
+      createTag();
+      steps.push({ step: 'ci-publish', status: 'ok', detail: 'the Publish workflow publishes, verifies the registry and creates the release' });
+      log('the tag push starts the Publish workflow; watch it with `gh run watch` before calling the release done');
+      return { ok: true, steps, problems: [] };
+    }
+
     // --- publish to npm, from the export, interactively (the owner may have to approve in a browser)
     log(`publishing to npm (access ${access}); a browser approval, if asked for, is yours to give`);
     const pub = run('npm', ['publish', '--access', access], { stdio: 'inherit', spawn: { cwd: exportDir } });
@@ -376,13 +419,7 @@ export function runPublish(opts = {}) {
     }
 
     // --- tag + release, both idempotent
-    if (!git(root, ['tag', '--list', tag])) {
-      git(root, ['tag', '-a', tag, '-m', `${pkg.name} ${version}`]);
-      git(root, ['push', 'origin', tag]);
-      steps.push({ step: 'tag', status: 'ok', detail: `${tag} created and pushed` });
-    } else {
-      steps.push({ step: 'tag', status: 'ok', detail: `${tag} already existed` });
-    }
+    createTag();
 
     const section = changelogSection(readFileSync(join(exportDir, 'CHANGELOG.md'), 'utf8'), version);
     if (section) {

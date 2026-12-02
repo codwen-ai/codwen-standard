@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { changelogSection, exitCodeOf, preflightProblems, scannableFiles, secretProblems, shellInvocation } from '../src/publish.mjs';
+import { changelogSection, exitCodeOf, preflightProblems, releaseSteps, scannableFiles, secretProblems, shellInvocation } from '../src/publish.mjs';
 
 test('a killed command is a FAILURE, not a success', () => {
   // This is the bug that created a tag and a GitHub release for a version that was never published
@@ -176,4 +176,30 @@ test('an argument with a space is quoted when the command is joined', () => {
 
 test('a quoted argument is escaped the cmd.exe way (doubling the quote)', () => {
   assert.equal(shellInvocation('win32', 'node', ['-e', 'say "hi"']).command, 'node -e "say ""hi"""');
+});
+
+test('--via-ci stops at the tag: CI owns the publish, the registry check and the release', () => {
+  // The mode exists because a local publish needs an npm identity this machine does not hold while CI
+  // can use a trusted publisher. What must NOT survive in this mode is a second publisher: a local
+  // `npm publish` racing the workflow, and a local `verify` reading a registry the workflow has not
+  // written yet would fail a release that is going fine.
+  const steps = releaseSteps({ viaCi: true });
+  assert.ok(steps.includes('tag'), 'the tag is the trigger, so it must be created');
+  assert.ok(steps.includes('ci-publish'), 'the workflow that finishes the release must be named');
+  assert.equal(steps.includes('npm-publish'), false, 'two publishers would race');
+  assert.equal(
+    steps.some((s) => s.startsWith('npm-')),
+    false,
+    'no step may name a local npm action, whatever it is called: a RENAME of npm-publish survived this test until the prefix was asserted',
+  );
+  assert.equal(steps.includes('verify'), false, 'the registry check belongs to the workflow now');
+  assert.equal(steps.indexOf('tag') > steps.indexOf('preflight'), true, 'a tag is only pushed after a clean pre-flight');
+});
+
+test('the default plan is the whole local release, in the order that keeps a false success impossible', () => {
+  // v1.5.0 was tagged and released for a version the registry answered 404 for, so `verify` must sit
+  // between the publish and the tag. A reordering here silently re-opens that defect.
+  assert.deepEqual(releaseSteps(), ['preflight', 'npm-publish', 'verify', 'tag', 'release']);
+  assert.deepEqual(releaseSteps({ viaCi: false }), releaseSteps(), 'an explicit false is the default path');
+  assert.equal(releaseSteps().indexOf('verify') < releaseSteps().indexOf('tag'), true, 'verify before tag');
 });
