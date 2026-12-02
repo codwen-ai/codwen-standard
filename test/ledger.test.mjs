@@ -190,6 +190,33 @@ test('a stale generated view is reported by checkLedger', () => {
     void reg;
 });
 
+test('padding is not staleness: a re-padded markdown view passes, a changed value does not', () => {
+    const root = tmpRepo();
+    const l = ledgerDef(root);
+    appendRecord(root, l, makeRecord({ op: 'add', key: 'ABCDEF', set: { title: 'a longer title' }, by: 'w' }));
+    const items = fold(readLedger(join(root, l.path)).records).items;
+    writeFileSync(join(root, l.views[0].path), renderCsv(items, l), 'utf8');
+    const md = renderMarkdown(items, l);
+    // the re-flow a formatter produces: a wider delimiter row and an extra space per cell
+    const repadded = md
+        .split('\n')
+        .map((line) => {
+            if (!line.startsWith('|')) return line;
+            if (/^\|[\s:|-]+\|$/.test(line.trim())) return line.replace(/-{2,}/g, '-'.repeat(20));
+            return line.replace(/\|/g, '| ');
+        })
+        .join('\n');
+    assert.notEqual(repadded, md, 'the fixture really is a different byte string');
+    writeFileSync(join(root, l.views[1].path), repadded, 'utf8');
+    assert.equal(
+        checkLedger(root, l).findings.filter((f) => f.kind === 'stale-view').length,
+        0,
+        'a view that only differs by padding is not stale',
+    );
+    writeFileSync(join(root, l.views[1].path), md.replace('ABCDEF', 'ABCDEG'), 'utf8');
+    assert.ok(checkLedger(root, l).findings.some((f) => f.kind === 'stale-view'), 'a changed value is still caught');
+});
+
 test('the union rule is added once and is idempotent', () => {
     const root = tmpRepo();
     const a = ensureGitattributesUnion(root);

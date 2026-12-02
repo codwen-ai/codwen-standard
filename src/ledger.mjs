@@ -405,6 +405,23 @@ export function ensureGitattributesUnion(root) {
 
 // ---------------------------------------------------------------- check
 // Everything a gate or a reader wants to know about one ledger, without a DB.
+// A generated view is compared by CONTENT, not by bytes. A repo whose pre-commit
+// runs prettier re-pads a markdown table (wider delimiter row, extra spaces) and a
+// renderer change moves the padding too; neither is "hand-edited". Collapsing a
+// whitespace run to one space and a delimiter row's dashes to three keeps a changed
+// value, a dropped row or a reorder reading as stale, while padding never does.
+function viewSignature(text) {
+    return text
+        .replace(/\r/g, '')
+        .split('\n')
+        .map((line) => {
+            const t = line.replace(/[ \t]+/g, ' ').trim();
+            return /^\|[\s:|-]+\|$/.test(t) ? t.replace(/-+/g, '---') : t;
+        })
+        .join('\n')
+        .trim();
+}
+
 export function checkLedger(root, ledger) {
     const file = ledgerFile(root, ledger);
     const { records, findings: readFindings } = readLedger(file);
@@ -419,7 +436,7 @@ export function checkLedger(root, ledger) {
         }
         const expected = v.format === 'md' ? renderMarkdown(items, ledger) : renderCsv(items, ledger);
         const actual = readFileSync(vfile, 'utf8');
-        if (actual !== expected) findings.push({ kind: 'stale-view', ref: v.path, detail: 'generated view does not match a fresh fold (hand-edited?)' });
+        if (viewSignature(actual) !== viewSignature(expected)) findings.push({ kind: 'stale-view', ref: v.path, detail: 'generated view does not match a fresh fold (hand-edited?)' });
     }
     return { ledger: ledger.id, file: relative(root, file), records: records.length, items: items.length, findings };
 }
