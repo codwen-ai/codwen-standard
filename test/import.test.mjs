@@ -100,3 +100,31 @@ test('a key declared by two trackers is qualified with its tracker id, so neithe
     assert.equal(items.find((i) => i.key === 'alpha:E3').status, 'todo');
     assert.equal(applyImport(root, LEDGER, {}).applied, 0, 're-run imports nothing');
 });
+
+test('a free-text status with a qualifier is canonicalised and the whole cell is kept as a note', () => {
+    const root = repo();
+    writeRegistry(root, [{ id: 'p', file: 'docs/P.csv', format: 'csv', columns: { id: 'ID', title: 'Item', status: 'Status' } }]);
+    write(root, 'docs/P.csv', 'ID,Item,Status\nF22,drive,"done (env-gated, needs console setup)"\nF24,sharp,done; PDF deferred\n');
+    const plan = planImport(root, LEDGER);
+    assert.equal(plan.records.find((r) => r.key === 'F22').set.status, 'done');
+    assert.match(plan.records.find((r) => r.key === 'F22').note, /env-gated, needs console setup/);
+    assert.equal(plan.records.find((r) => r.key === 'F24').set.status, 'done');
+    assert.equal(applyImport(root, LEDGER, {}).applied, 2);
+    const f = fold(readLedger(ledgerFile(root, LEDGER)).records);
+    assert.equal(f.findings.length, 0, 'a qualified legacy cell no longer raises an unknown-status finding');
+    const it = f.items.find((i) => i.key === 'F22');
+    assert.equal(it.status, 'done');
+    assert.match(it.notes, /needs console setup/, 'the qualifier survives as a note');
+});
+
+test('a status that matches no known value is left exactly as authored, so bad data stays visible', () => {
+    const root = repo();
+    writeRegistry(root, [{ id: 'p', file: 'docs/P.csv', format: 'csv', columns: { id: 'ID', title: 'Item', status: 'Status' } }]);
+    write(root, 'docs/P.csv', 'ID,Item,Status\nX-1,x,banana\n');
+    const plan = planImport(root, LEDGER);
+    assert.equal(plan.records[0].set.status, 'banana');
+    assert.equal(plan.records[0].note, undefined);
+    applyImport(root, LEDGER, {});
+    const f = fold(readLedger(ledgerFile(root, LEDGER)).records);
+    assert.equal(f.findings.length, 1, 'an unrecognised status is still flagged, never guessed away');
+});

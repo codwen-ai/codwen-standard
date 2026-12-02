@@ -11,7 +11,7 @@
 // reader, both byte-safe and tolerant.
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { makeRecord, readLedger, fold, ledgerFile, appendRecord, writeViewFiles } from './ledger.mjs';
+import { STATUS, makeRecord, readLedger, fold, ledgerFile, appendRecord, writeViewFiles } from './ledger.mjs';
 
 const TRACKERS_REGISTRY = '.agentq/trackers.json';
 
@@ -92,10 +92,23 @@ function fieldOf(entry, header) {
     return null;
 }
 
+// A legacy tracker cell often carries a qualifier after the status ("done
+// (env-gated, needs console setup)", "done; PDF deferred"). Copying that cell
+// verbatim writes a status the fold rejects with an `unknown-status` finding, so
+// the leading token is canonicalised to the known status and the WHOLE cell is
+// kept as a note. A cell that does NOT start with a known status is left as
+// authored, so a genuinely unmapped value stays visible instead of being guessed.
 function statusValue(entry, raw) {
     if (raw === undefined || raw === null) return undefined;
+    const cell = String(raw).trim();
     const map = entry.status && entry.status.map ? entry.status.map : {};
-    return map[raw] !== undefined ? map[raw] : raw;
+    if (map[cell] !== undefined) return { status: map[cell] };
+    if (STATUS.includes(cell)) return { status: cell };
+    const m = /^([a-z][a-z-]*)\s*[(:;,\u2013\u2014-]\s*(.+)$/i.exec(cell);
+    if (m && STATUS.includes(m[1].toLowerCase())) {
+        return { status: m[1].toLowerCase(), note: `legacy status qualifier: ${cell}` };
+    }
+    return { status: cell };
 }
 
 function rowsToRecords(entry, rows) {
@@ -117,12 +130,14 @@ function rowsToRecords(entry, rows) {
         }
         const statusNames = entry.columns && entry.columns.status ? (Array.isArray(entry.columns.status) ? entry.columns.status : [entry.columns.status]) : [];
         const sName = statusNames.find((n) => n in cells);
+        let note;
         if (sName) {
-            const st = statusValue(entry, String(cells[sName]).trim());
-            if (st) set.status = st;
+            const sv = statusValue(entry, String(cells[sName]).trim());
+            if (sv && sv.status) set.status = sv.status;
+            if (sv && sv.note) note = sv.note;
         }
         if (row.group && !set.group) set.group = row.group;
-        records.push({ key, set });
+        records.push(note ? { key, set, note } : { key, set });
     }
     return { records, findings };
 }
@@ -192,7 +207,7 @@ export function planImport(root, ledger) {
                 continue;
             }
             seen.add(key);
-            records.push({ key, set: r.set, from: entry.id });
+            records.push({ key, set: r.set, note: r.note, from: entry.id });
             imported++;
         }
         trackers.push({ id: entry.id, file, rows, imported });
@@ -206,7 +221,11 @@ export function applyImport(root, ledger, { by = 'codwen-import', dryRun = false
     let applied = 0;
     for (const r of plan.records) {
         const res = appendRecord(root, ledger, makeRecord({ op: 'add', key: r.key, set: r.set, by }));
-        if (!res.skipped) applied++;
+        if (res.skipped) continue;
+        applied++;
+        // A canonicalised status keeps its original cell as a note, so the
+        // qualifier is not lost when the free-text status is replaced.
+        if (r.note) appendRecord(root, ledger, makeRecord({ op: 'note', key: r.key, note: r.note, by }));
     }
     if (applied) writeViewFiles(root, ledger, fold(readLedger(ledgerFile(root, ledger)).records).items);
     return { ...plan, applied };
