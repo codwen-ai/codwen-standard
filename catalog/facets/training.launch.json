@@ -2,7 +2,7 @@
   "$schema": "https://standard.codwen.com/schema/facet.json",
   "id": "training.launch",
   "title": "A training launch declares its corpus licences",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "Every corpus a training run consumes is declared in codwen.training-launch.json with a licence from the accepted set, so a launch on data whose terms are missing or forbidden is refused before compute is spent.",
   "why": "Training on a corpus whose terms are unknown or disallowed bakes the problem into the weights, and weights cannot be un-trained: the corpus cannot be removed from the model afterwards. The launch declaration is the last moment the licence can be checked cheaply, so the gate runs before the first step and fails closed.",
   "severity": "critical",
@@ -31,11 +31,15 @@
     {
       "title": "Open Data Commons (ODC) licences",
       "url": "https://opendatacommons.org/licenses/"
+    },
+    {
+      "title": "Codwen corpus licence policy (source of truth: scripts/research/corpus-licence-policy.mjs ALLOWED_LICENCES); this facet extends it to the launch",
+      "path": "codai:docs/research/program/CORPUS-LICENCE-POLICY.md"
     }
   ],
   "agent": {
     "instruction": "Never launch a training run whose corpus list has an undeclared or non-accepted licence. Record the licence of every corpus before the run is submitted, and refuse the launch otherwise.",
-    "recipe": "Declare codwen.training-launch.json -> { launch, corpora: [ { id, licence } ] }. Every corpus needs a `licence` (or `license`) from the accepted set: an SPDX id, an ODC data-commons id, or `proprietary`/`internal` for owned data. Non-commercial (CC-BY-NC-*), no-derivatives (CC-BY-ND-*) and unlisted terms are refused - a corpus whose terms are unknown, or incompatible with a commercial derived model, does not pass the gate."
+    "recipe": "Declare codwen.training-launch.json -> { launch, corpora: [ { id, licence } ] }. Every corpus needs a `licence` (or `license`) from the accepted set: an SPDX id (case-insensitive), an ODC data-commons id, a Codwen corpus-policy class (public-domain, arxiv-metadata, openalex-metadata), or `proprietary`/`internal` for owned data. Non-commercial (CC-BY-NC-*), no-derivatives (CC-BY-ND-*) and unlisted terms are refused - a corpus whose terms are unknown, or incompatible with a commercial derived model, does not pass the gate."
   },
   "checks": [
     {
@@ -82,8 +86,14 @@
             "MPL-2.0",
             "Unlicense",
             "proprietary",
-            "internal"
-          ]
+            "internal",
+            "CC-BY-3.0",
+            "CC-BY-SA-3.0",
+            "public-domain",
+            "arxiv-metadata",
+            "openalex-metadata"
+          ],
+          "ignoreCase": true
         }
       ],
       "message": "a training corpus has no declared licence, or declares one that is not accepted",

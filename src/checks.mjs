@@ -132,7 +132,11 @@ export function evalRule(doc, rule) {
       // can neither iterate a list nor name the offender.
       if (!Array.isArray(value)) return { ok: false, why: `${at || '/'} must be an array` };
       const keys = rule.keys ?? [];
+      // ignoreCase: licence ids (SPDX) are case-insensitive, so a policy that writes them lower-case
+      // (cc-by-4.0) must match a set written in canonical SPDX case (CC-BY-4.0).
+      const fold = (v) => (rule.ignoreCase ? String(v).trim().toLowerCase() : String(v));
       const allowed = (rule.values ?? []).map(String);
+      const allowedFolded = allowed.map(fold);
       const idKey = rule.idKey ?? 'id';
       for (let i = 0; i < value.length; i++) {
         const item = value[i] ?? {};
@@ -140,7 +144,7 @@ export function evalRule(doc, rule) {
         const key = keys.find((k) => present(item[k]));
         if (!key) return { ok: false, why: `${at}[${i}]${name} declares none of: ${keys.join(', ')}` };
         const found = String(item[key]);
-        if (!allowed.includes(found)) {
+        if (!allowedFolded.includes(fold(found))) {
           return { ok: false, why: `${at}[${i}]${name} declares ${key} ${JSON.stringify(found)}, which is not accepted (accepted: ${allowed.join(', ')})` };
         }
       }

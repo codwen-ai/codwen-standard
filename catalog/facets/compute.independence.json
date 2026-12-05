@@ -2,7 +2,7 @@
   "$schema": "https://standard.codwen.com/schema/facet.json",
   "id": "compute.independence",
   "title": "Compute independence from a single vendor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "summary": "The project declares at least two compute backends and an ordered fallback, so a single accelerator vendor is not the only way to run it.",
   "why": "Depending on one vendor for GPU capacity, runtime and pricing hands that vendor every lever. Declaring a second backend and a fallback is what makes supply a negotiation instead of a single point of failure.",
   "severity": "high",
@@ -24,6 +24,16 @@
     "**/deploy*",
     "**/*.yaml",
     "**/*.yml"
+  ],
+  "docs": [
+    {
+      "title": "Codwen reference instrument: CDI scanner (Nvidia-dependence index per path), node scripts/audit/nvidia-independence.mjs",
+      "path": "codai:scripts/audit/nvidia-independence.mjs"
+    },
+    {
+      "title": "Codwen reference gate: pnpm gate:compute-independence (node --test scripts/audit/nvidia-independence.test.mjs)",
+      "path": "codai:scripts/audit/nvidia-independence.test.mjs"
+    }
   ],
   "agent": {
     "instruction": "Declare at least two backends and an ordered fallback in codwen.compute.json. A single-vendor dependency must be explicit (portability: vendor-specific) with a reason, never implicit.",

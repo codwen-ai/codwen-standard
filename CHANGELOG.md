@@ -4,6 +4,23 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
+## Unreleased
+
+### Added
+
+- `ai-model`, `ai-training` and `ai-compute` profiles (catalog 1.9.0) and the `training.launch`
+  corpus-licence gate (`CX-TLN-001`/`CX-TLN-002`): a training launch whose corpus has no accepted
+  licence is refused.
+- `compute.independence`, `compute.energy` and `compute.portability` (the core of `ai-compute`) now
+  reference the Codwen reference instruments in their `docs`: the CDI scanner
+  (`scripts/audit/nvidia-independence.mjs`, `gate:compute-independence`), energy per correct task
+  (`scripts/eval/energy/per-task.mjs`) and the per-domain cognitive ratchet
+  (`scripts/eval/kodwen-cognitive-ratchet.mjs`).
+- `eachInSet` takes `ignoreCase: true` (trimmed, lower-cased comparison). `training.launch` 1.1.0
+  uses it and accepts the classes of the Codwen corpus licence policy (`cc-by-3.0`, `cc-by-sa-3.0`,
+  `public-domain`, `arxiv-metadata`, `openalex-metadata`), so the gate extends that policy to the
+  launch instead of contradicting it; its prohibited classes stay refused.
+
 ## 1.8.1 - 2026-12-01
 
 ### Fixed

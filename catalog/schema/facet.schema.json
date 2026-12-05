@@ -189,6 +189,10 @@
                   "type": "array",
                   "items": { "type": "string" },
                   "description": "eachInSet only: the accepted set every item's value must be a member of."
+                },
+                "ignoreCase": {
+                  "type": "boolean",
+                  "description": "eachInSet only: compare trimmed, lower-cased values (SPDX licence ids are case-insensitive)."
                 }
               }
             }

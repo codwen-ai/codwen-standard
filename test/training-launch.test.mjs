@@ -97,6 +97,24 @@ test('corpus-licence accepts the US spelling `license`', async () => {
   assert.equal(res.status, 'pass', JSON.stringify(res));
 });
 
+test('corpus-licence extends the codai corpus policy: its lower-case class ids pass, its prohibited ones fail', async () => {
+  const pass = await runRoot(
+    launchRepo(
+      manifest([
+        { id: 'ro-wiki', licence: 'cc-by-sa-4.0' },
+        { id: 'gutenberg-ro', licence: 'public-domain' },
+        { id: 'arxiv-records', licence: 'arxiv-metadata' },
+      ]),
+    ),
+    'corpus-licence',
+  );
+  assert.equal(pass.status, 'pass', JSON.stringify(pass));
+  for (const prohibited of ['cc-by-nc-4.0', 'cc-by-nd-4.0', 'unknown-third-party', 'tdm-opted-out', 'all-rights-reserved']) {
+    const res = await runRoot(launchRepo(manifest([{ id: 'p', licence: prohibited }])), 'corpus-licence');
+    assert.equal(res.status, 'fail', `${prohibited} must be refused`);
+  }
+});
+
 // --- behaviour: fail CLOSED on a missing / empty / unknown licence ---------------------------------
 
 test('corpus-licence FAILS (naming the corpus) when a corpus declares no licence', async () => {
@@ -151,6 +169,11 @@ test('evalRule: eachInSet requires membership and names the offender', () => {
 
   assert.equal(evalRule({ corpora: 'not an array' }, rule).ok, false, 'a non-array must fail');
   assert.equal(evalRule({}, rule).ok, false, 'an absent list must fail');
+
+  assert.equal(evalRule({ corpora: [{ id: 'e', licence: 'mit' }] }, rule).ok, false, 'exact match by default');
+  const folded = { ...rule, ignoreCase: true };
+  assert.equal(evalRule({ corpora: [{ id: 'e', licence: ' mit ' }] }, folded).ok, true, 'ignoreCase folds case and trims');
+  assert.equal(evalRule({ corpora: [{ id: 'f', licence: 'cc-by-nc-4.0' }] }, folded).ok, false);
 });
 
 // --- the gate BLOCKS (the mutation this pins) ------------------------------------------------------
