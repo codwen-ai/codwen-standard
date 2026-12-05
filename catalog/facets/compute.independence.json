@@ -1,0 +1,86 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "compute.independence",
+  "title": "Compute independence from a single vendor",
+  "version": "1.0.0",
+  "summary": "The project declares at least two compute backends and an ordered fallback, so a single accelerator vendor is not the only way to run it.",
+  "why": "Depending on one vendor for GPU capacity, runtime and pricing hands that vendor every lever. Declaring a second backend and a fallback is what makes supply a negotiation instead of a single point of failure.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "codwen.compute.json",
+    "docs/**",
+    "**/deploy*",
+    "**/*.yaml",
+    "**/*.yml"
+  ],
+  "agent": {
+    "instruction": "Declare at least two backends and an ordered fallback in codwen.compute.json. A single-vendor dependency must be explicit (portability: vendor-specific) with a reason, never implicit.",
+    "recipe": "codwen.compute.json -> backends: [{ vendor, runtime }, { vendor, runtime }], fallback: [<primary>, <secondary>]. Keep the deploy manifests for both lanes."
+  },
+  "checks": [
+    {
+      "id": "backends-declared",
+      "code": "CX-CIN-001",
+      "type": "json-rules",
+      "file": "codwen.compute.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/backends"
+        },
+        {
+          "kind": "arrayMin",
+          "pointer": "/backends",
+          "min": 2
+        },
+        {
+          "kind": "eachHas",
+          "pointer": "/backends",
+          "keys": [
+            "vendor",
+            "runtime"
+          ]
+        }
+      ],
+      "message": "fewer than two compute backends are declared, or a backend entry lacks its vendor/runtime",
+      "fix": "declare at least two backends in codwen.compute.json, each with vendor and runtime",
+      "level": "core"
+    },
+    {
+      "id": "fallback-declared",
+      "code": "CX-CIN-002",
+      "type": "json-rules",
+      "file": "codwen.compute.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/fallback"
+        }
+      ],
+      "message": "no ordered fallback is declared for the compute backends",
+      "fix": "declare fallback: the order in which the backends are tried when the primary is unavailable",
+      "level": "recommended"
+    },
+    {
+      "id": "independence-reviewed",
+      "code": "CX-CIN-003",
+      "type": "manual-attest",
+      "key": "compute.independence.reviewed",
+      "message": "no record that the secondary backend was actually usable (not a paper option)",
+      "fix": "run the workload on the secondary backend, confirm the fallback is reachable, then attest it here",
+      "level": "core"
+    }
+  ]
+}

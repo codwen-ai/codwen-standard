@@ -1,0 +1,101 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "compute.energy",
+  "title": "Energy and cost per run are accounted",
+  "version": "1.0.0",
+  "summary": "A training or inference run records the energy it consumed (and the cost), so efficiency is measured and a regression is visible rather than inferred.",
+  "why": "Energy and cost per token are the numbers that decide whether a model is viable at scale; unrecorded, they are guessed, and a regression from a code change is invisible until the bill arrives.",
+  "severity": "medium",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "codwen.compute.json",
+    "**/*.json",
+    "**/*.jsonl",
+    "results/**",
+    "runs/**",
+    "docs/**"
+  ],
+  "agent": {
+    "instruction": "Record the energy and cost of every run next to its result. Never quote efficiency from a single favourable run; report the range.",
+    "recipe": "codwen.compute.json -> energy: { unit (kWh|Wh|J), perRun }. Write one line per run to runs/<run>.jsonl with energy and cost, or keep results/ with the raw output."
+  },
+  "checks": [
+    {
+      "id": "energy-declared",
+      "code": "CX-NRG-001",
+      "type": "json-rules",
+      "file": "codwen.compute.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/energy"
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/energy/unit",
+            "/energy/units"
+          ]
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/energy/perRun",
+            "/energy/perToken",
+            "/energy/kwh",
+            "/energy/joules"
+          ]
+        }
+      ],
+      "message": "codwen.compute.json does not declare energy consumption (unit and a per-run or per-token figure)",
+      "fix": "declare energy: { unit, perRun | perToken | kwh | joules }",
+      "level": "recommended"
+    },
+    {
+      "id": "energy-record",
+      "code": "CX-NRG-002",
+      "type": "file-exists",
+      "anyOf": [
+        "runs/**/*.jsonl",
+        "**/energy*.json",
+        "**/energy*.csv",
+        "results/**"
+      ],
+      "message": "no per-run energy record exists, so efficiency cannot be compared across runs",
+      "fix": "keep one record per run (commit, config, energy, cost) under runs/ or results/",
+      "level": "recommended"
+    },
+    {
+      "id": "energy-measured",
+      "code": "CX-NRG-003",
+      "type": "manual-attest",
+      "key": "compute.energy.measured",
+      "message": "no record that the energy figure was measured rather than estimated",
+      "fix": "measure the run's energy (power meter, vendor power API or provider billing) and state what it does NOT cover, then attest it here",
+      "level": "core"
+    },
+    {
+      "id": "energy-probe",
+      "code": "CX-NRG-004",
+      "type": "custom-script",
+      "cmd": "nvidia-smi --query-gpu=power.draw --format=csv,noheader",
+      "expectExit": 0,
+      "timeoutMs": 15000,
+      "deep": true,
+      "message": "no live GPU power reading is available on this host (expected where the workload runs on non-Nvidia silicon — that is the point of the portability facets)",
+      "fix": "run the probe where a supported accelerator is present, or record the energy from the provider's metering into runs/ and rely on the declaration checks",
+      "level": "advanced"
+    }
+  ]
+}

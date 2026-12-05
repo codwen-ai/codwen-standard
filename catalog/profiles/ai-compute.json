@@ -1,0 +1,20 @@
+{
+  "$comment": "The compute substrate a training or inference workload runs on: at least two backends with a fallback, energy/cost per run accounted, and the deployment path staged and revertible.",
+  "id": "ai-compute",
+  "title": "AI compute substrate",
+  "extends": [
+    "core"
+  ],
+  "surfaces": [
+    "service",
+    "lab"
+  ],
+  "facets": {
+    "compute.portability": "core",
+    "compute.independence": "core",
+    "compute.energy": "recommended",
+    "cost.model": "recommended",
+    "ops.rollout": "recommended",
+    "infra.regions": "recommended"
+  }
+}

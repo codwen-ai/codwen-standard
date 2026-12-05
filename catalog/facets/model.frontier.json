@@ -1,0 +1,99 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "model.frontier",
+  "title": "Frontier posture is declared and measured",
+  "version": "1.0.0",
+  "summary": "A model that claims to be frontier names the baseline it is compared against, records the benchmark, and keeps the raw run that supports the claim.",
+  "why": "A frontier claim with no baseline and no stored run is marketing, not a measurement; it invites a comparison nobody can reproduce and it is quoted anyway.",
+  "severity": "medium",
+  "level": "advanced",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "product",
+      "service"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "codwen.model.json",
+    "**/baseline*",
+    "**/bench/**",
+    "docs/**"
+  ],
+  "agent": {
+    "instruction": "If you write \"frontier\", name the baseline and the benchmark in the same sentence and point at the run that supports it. Never a frontier claim without a stored measurement.",
+    "recipe": "codwen.model.json -> frontier: { baseline, benchmark, run }, where run points at the results artefact. Keep bench/ with the harness and results/ with the raw output."
+  },
+  "checks": [
+    {
+      "id": "frontier-declared",
+      "code": "CX-FRO-001",
+      "type": "file-exists",
+      "anyOf": [
+        "codwen.model.json",
+        "**/FRONTIER.md",
+        "**/baseline.json",
+        "bench/**"
+      ],
+      "message": "no frontier posture is declared",
+      "fix": "record the frontier posture (baseline, benchmark) in codwen.model.json or a baseline file under bench/",
+      "level": "recommended"
+    },
+    {
+      "id": "frontier-fields",
+      "code": "CX-FRO-002",
+      "type": "json-rules",
+      "file": "codwen.model.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/frontier"
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/frontier/baseline",
+            "/frontier/baselineModel"
+          ]
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/frontier/benchmark",
+            "/frontier/benchmarks"
+          ]
+        }
+      ],
+      "message": "a frontier claim is declared but names no baseline or benchmark",
+      "fix": "add frontier.baseline and frontier.benchmark; a frontier claim must name what it is measured against",
+      "level": "advanced"
+    },
+    {
+      "id": "frontier-run",
+      "code": "CX-FRO-003",
+      "type": "file-exists",
+      "anyOf": [
+        "results/**",
+        "runs/**",
+        "bench/**/results*",
+        "**/frontier*.jsonl"
+      ],
+      "message": "no stored run supports the frontier claim",
+      "fix": "keep the raw run (commit, config, verdict) that produced the frontier number under results/ or runs/",
+      "level": "advanced"
+    },
+    {
+      "id": "frontier-measured",
+      "code": "CX-FRO-004",
+      "type": "manual-attest",
+      "key": "model.frontier.measured",
+      "message": "no record that the frontier comparison was run on the declared baseline and benchmark",
+      "fix": "run the declared benchmark against the declared baseline on the same harness, then attest the result here",
+      "level": "advanced"
+    }
+  ]
+}

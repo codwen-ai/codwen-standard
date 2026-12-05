@@ -1,0 +1,22 @@
+{
+  "$comment": "A training or fine-tuning run: the run is reproducible, the eval set is decontaminated, the eval harness is independent, and the compute substrate is not a single vendor.",
+  "id": "ai-training",
+  "title": "AI training run",
+  "extends": [
+    "core"
+  ],
+  "surfaces": [
+    "lab",
+    "service"
+  ],
+  "facets": {
+    "training.reproducibility": "core",
+    "research.hygiene": "core",
+    "model.lineage": "recommended",
+    "eval.contamination": "core",
+    "eval.independence": "recommended",
+    "compute.independence": "recommended",
+    "compute.energy": "recommended",
+    "cost.model": "recommended"
+  }
+}

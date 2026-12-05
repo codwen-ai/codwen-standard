@@ -1,0 +1,22 @@
+{
+  "$comment": "A model definition and its serving surface: the architecture is declared, its lineage and license are recorded, and the evaluation is independent of the training vendor.",
+  "id": "ai-model",
+  "title": "AI model",
+  "extends": [
+    "core"
+  ],
+  "surfaces": [
+    "service",
+    "lab"
+  ],
+  "facets": {
+    "model.architecture": "core",
+    "model.lineage": "recommended",
+    "model.frontier": "advanced",
+    "eval.contamination": "recommended",
+    "eval.independence": "recommended",
+    "compute.portability": "recommended",
+    "observability.health": "recommended",
+    "test.strategy": "recommended"
+  }
+}

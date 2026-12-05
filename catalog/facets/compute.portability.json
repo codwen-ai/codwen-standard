@@ -1,0 +1,101 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "compute.portability",
+  "title": "Compute is portable, not vendor-locked",
+  "version": "1.0.0",
+  "summary": "The training and inference code runs on more than one compute backend, or names the abstraction that would let it, so a vendor change or an outage is a configuration change, not a rewrite.",
+  "why": "Code hard-wired to one vendor's accelerator and runtime cannot run when that vendor is unavailable, when a cheaper option appears, or when a license changes. Portability is the difference between an option and a dependency.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "codwen.compute.json",
+    "**/*.py",
+    "**/*.json",
+    "**/*.mjs",
+    "**/*.h",
+    "**/*.cu",
+    "**/*.hip"
+  ],
+  "agent": {
+    "instruction": "Keep the accelerator behind one device abstraction; never scatter a vendor runtime call through the model code. Declare the backends you support in codwen.compute.json.",
+    "recipe": "codwen.compute.json -> backends: [{ vendor, runtime }], portability: <device-agnostic|vendor-specific>. Keep the device dispatch in one module (choose_device / device_map) and a CPU fallback path."
+  },
+  "checks": [
+    {
+      "id": "compute-declared",
+      "code": "CX-CPT-001",
+      "type": "file-exists",
+      "anyOf": [
+        "codwen.compute.json",
+        "compute/compute.json",
+        "docs/compute.md"
+      ],
+      "message": "the compute substrate is not declared, so portability cannot be assessed",
+      "fix": "add codwen.compute.json naming the backends, the runtime and the portability posture",
+      "level": "core"
+    },
+    {
+      "id": "compute-fields",
+      "code": "CX-CPT-002",
+      "type": "json-rules",
+      "file": "codwen.compute.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/backends"
+        },
+        {
+          "kind": "arrayMin",
+          "pointer": "/backends",
+          "min": 1
+        },
+        {
+          "kind": "required",
+          "pointer": "/portability"
+        }
+      ],
+      "message": "codwen.compute.json is missing the backends array or the portability posture",
+      "fix": "declare backends (at least one) and portability (device-agnostic or vendor-specific with a reason)",
+      "level": "core"
+    },
+    {
+      "id": "portability-marker",
+      "code": "CX-CPT-003",
+      "type": "text-match",
+      "globs": [
+        "**/*.py",
+        "**/*.mjs",
+        "**/*.ts",
+        "**/*.json",
+        "**/*.h",
+        "docs/**/*.md"
+      ],
+      "pattern": "(rocm|sycl|oneapi|opencl|\\bmetal\\b|\\bvulkan\\b|cpu[-_ ]?backend|cpu_fallback|device[-_ ]agnostic|choose_device|device_map)",
+      "flags": "i",
+      "mode": "any",
+      "message": "nothing in the code or docs points at a second backend or a device abstraction",
+      "fix": "route the accelerator through one device abstraction and name at least one non-primary backend (ROCm, SYCL, Metal, Vulkan, CPU fallback)",
+      "level": "recommended"
+    },
+    {
+      "id": "portability-reviewed",
+      "code": "CX-CPT-004",
+      "type": "manual-attest",
+      "key": "compute.portability.reviewed",
+      "message": "no record that the code was run on a second backend (or that a CPU fallback was exercised)",
+      "fix": "run the workload on a non-primary backend or the CPU fallback, confirm it produces the same result, then attest it here",
+      "level": "advanced"
+    }
+  ]
+}

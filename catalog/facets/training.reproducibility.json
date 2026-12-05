@@ -1,0 +1,125 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "training.reproducibility",
+  "title": "Training runs are reproducible",
+  "version": "1.0.0",
+  "summary": "A training run records its seed, configuration hash, dataset version and entry point, and one command reruns it to the same artefacts.",
+  "why": "A run nobody can reproduce is not a result and not a regression baseline. Without the seed, the data version and the config the training cannot be replayed, and a change in the outcome cannot be attributed.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "**/train*",
+    "**/*.py",
+    "codwen.training.json",
+    "scripts/**",
+    "Makefile",
+    "justfile"
+  ],
+  "agent": {
+    "instruction": "Record the seed, the dataset version and the config hash before the first step of a training run. A run without them cannot be replayed or defended.",
+    "recipe": "codwen.training.json -> { seed, config, dataset, entrypoint }. Keep a reproduce script that reads the recorded config and reruns the training; log RUN_KEY and the config hash."
+  },
+  "checks": [
+    {
+      "id": "reproduce-script",
+      "code": "CX-TRP-001",
+      "type": "file-exists",
+      "anyOf": [
+        "**/reproduce*",
+        "scripts/**/train*",
+        "**/train.*",
+        "Makefile",
+        "justfile",
+        "run.sh",
+        "**/*.sh"
+      ],
+      "message": "no script reproduces a training run",
+      "fix": "add one command (reproduce script or Makefile target) that reruns the training from the recorded config",
+      "level": "core"
+    },
+    {
+      "id": "run-config",
+      "code": "CX-TRP-002",
+      "type": "json-rules",
+      "file": "codwen.training.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/seed"
+        },
+        {
+          "kind": "required",
+          "pointer": "/config"
+        },
+        {
+          "kind": "required",
+          "pointer": "/dataset"
+        },
+        {
+          "kind": "required",
+          "pointer": "/entrypoint"
+        }
+      ],
+      "message": "codwen.training.json is missing the seed, the config, the dataset version or the entry point",
+      "fix": "declare seed, config (or configHash), dataset (version) and entrypoint",
+      "level": "core"
+    },
+    {
+      "id": "determinism-seeded",
+      "code": "CX-TRP-003",
+      "type": "text-match",
+      "globs": [
+        "**/*.py",
+        "**/*.mjs",
+        "**/*.ts",
+        "**/*.sh",
+        "**/*.yaml",
+        "**/*.yml"
+      ],
+      "pattern": "(manual_seed|set_seed|np\\.random\\.seed|random\\.seed|PYTHONHASHSEED|CUBLAS_WORKSPACE_CONFIG|deterministic)",
+      "flags": "i",
+      "mode": "any",
+      "message": "nothing in the training code seeds the run or pins a deterministic mode",
+      "fix": "seed every RNG the run touches and pin deterministic kernels (manual_seed/set_seed, CUBLAS_WORKSPACE_CONFIG)",
+      "level": "recommended"
+    },
+    {
+      "id": "provenance-markers",
+      "code": "CX-TRP-004",
+      "type": "text-match",
+      "globs": [
+        "**/*.py",
+        "**/*.mjs",
+        "**/*.ts",
+        "**/*.json",
+        "**/*.md"
+      ],
+      "pattern": "(RUN_KEY|config[ _]?hash|configHash|data[ _]?version|dataset[ _]?version|datasetVersion|\\bcommit\\b|\\bsha\\b)",
+      "flags": "i",
+      "mode": "any",
+      "message": "training results carry no provenance (no RUN_KEY, config hash, dataset version or commit)",
+      "fix": "log the RUN_KEY, the config hash, the dataset version and the commit alongside every training result",
+      "level": "recommended"
+    },
+    {
+      "id": "reproducibility-attest",
+      "code": "CX-TRP-005",
+      "type": "manual-attest",
+      "key": "training.reproducibility.reviewed",
+      "message": "no record that a training run was actually rerun from the recorded config",
+      "fix": "rerun one training run from its recorded seed/config/dataset and confirm the artefacts match, then attest it here",
+      "level": "core"
+    }
+  ]
+}

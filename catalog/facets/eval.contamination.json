@@ -1,0 +1,119 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "eval.contamination",
+  "title": "Evaluation is decontaminated",
+  "version": "1.0.0",
+  "summary": "Evaluation sets are separated from training data and checked for overlap, so a score measures generalisation and not memorisation of the test split.",
+  "why": "An eval whose answers were in the training set measures recall of the test data, not capability; the number is inflated and unusable for a decision. Contamination is invisible without an explicit decontamination step.",
+  "severity": "critical",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "**/eval/**",
+    "**/bench/**",
+    "**/*.py",
+    "docs/**"
+  ],
+  "docs": [
+    {
+      "title": "Data contamination in LLM evaluation",
+      "url": "https://arxiv.org/abs/2311.04850"
+    }
+  ],
+  "agent": {
+    "instruction": "Never report an eval score before the eval split has been checked against the training corpus. A decontamination step is what makes the number a number.",
+    "recipe": "scripts/eval/decontaminate.mjs (or .py) computes n-gram overlap between the eval set and the training corpus and writes a report. The overlap must be below the declared threshold before a score is quoted."
+  },
+  "checks": [
+    {
+      "id": "decontamination-step",
+      "code": "CX-CTM-001",
+      "type": "file-exists",
+      "anyOf": [
+        "**/decontaminate*",
+        "**/*decontam*.py",
+        "**/*decontam*.mjs",
+        "scripts/eval/**",
+        "eval/decontaminate*"
+      ],
+      "message": "no decontamination step separates the evaluation set from the training data",
+      "fix": "add a script that measures and removes n-gram overlap between the eval set and the training corpus",
+      "level": "core"
+    },
+    {
+      "id": "holdout-declared",
+      "code": "CX-CTM-002",
+      "type": "json-rules",
+      "files": [
+        "codwen.eval.json",
+        "eval/config.json"
+      ],
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/holdout"
+        },
+        {
+          "kind": "required",
+          "pointer": "/holdout/path"
+        },
+        {
+          "kind": "required",
+          "pointer": "/contamination"
+        }
+      ],
+      "message": "the evaluation config does not declare a held-out set and a contamination threshold",
+      "fix": "declare eval config: holdout.path (the never-trained split) and contamination (the overlap threshold)",
+      "level": "recommended"
+    },
+    {
+      "id": "contamination-marker",
+      "code": "CX-CTM-003",
+      "type": "text-match",
+      "globs": [
+        "**/*.py",
+        "**/*.mjs",
+        "**/*.ts",
+        "docs/**/*.md",
+        "**/README.md"
+      ],
+      "pattern": "(decontaminat|n-?gram\\s*overlap|13-?gram|contamination|leave-?one-?out|held-?out)",
+      "flags": "i",
+      "mode": "any",
+      "message": "nothing in the code or docs mentions decontamination or overlap checking",
+      "fix": "add the decontamination step and name it in the eval docs",
+      "level": "recommended"
+    },
+    {
+      "id": "overlap-measured",
+      "code": "CX-CTM-004",
+      "type": "custom-script",
+      "cmd": "node scripts/eval/decontaminate.mjs --check",
+      "expectExit": 0,
+      "timeoutMs": 120000,
+      "deep": true,
+      "message": "the decontamination check reports overlap above the declared threshold",
+      "fix": "run the decontamination script, remove the contaminated items from the eval set, and re-run it until overlap is within threshold",
+      "level": "advanced"
+    },
+    {
+      "id": "contamination-reviewed",
+      "code": "CX-CTM-005",
+      "type": "manual-attest",
+      "key": "eval.contamination.reviewed",
+      "message": "no record that the eval sets were confirmed disjoint from the training corpus",
+      "fix": "confirm the eval split was never in training and the overlap report is under threshold, then attest it here",
+      "level": "advanced"
+    }
+  ]
+}

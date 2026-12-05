@@ -1,0 +1,111 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "eval.independence",
+  "title": "Evaluation is independent",
+  "version": "1.0.0",
+  "summary": "A model is evaluated by a harness and a split the training vendor does not control, so the reported score is not the vendor marking its own work.",
+  "why": "A score produced by the same pipeline that trained the model, on data that pipeline chose, is a self-assessment. Independence is what makes a benchmark comparable across vendors and honest about the model's own silicon.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "eval/**",
+    "bench/**",
+    "**/*eval*",
+    "docs/**"
+  ],
+  "agent": {
+    "instruction": "Run the declared eval on a harness you did not write when the claim is competitive, and record which harness and which split produced each number.",
+    "recipe": "codwen.eval.json -> harness: { runner, independent: true, vendor: <none|name> }, split, reproduce. Keep the harness under eval/ or bench/ and the raw output under results/."
+  },
+  "checks": [
+    {
+      "id": "eval-harness",
+      "code": "CX-EIN-001",
+      "type": "file-exists",
+      "anyOf": [
+        "eval/**",
+        "bench/**",
+        "harness/**",
+        "**/eval/**/*.py",
+        "**/eval/**/*.mjs"
+      ],
+      "message": "no evaluation harness exists in the repository",
+      "fix": "add the eval harness (eval/, bench/ or harness/) so a score can be produced and reproduced",
+      "level": "core"
+    },
+    {
+      "id": "eval-config",
+      "code": "CX-EIN-002",
+      "type": "json-rules",
+      "files": [
+        "codwen.eval.json",
+        "eval/config.json"
+      ],
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/harness"
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/harness/runner",
+            "/harness/harness"
+          ]
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/harness/independent",
+            "/harness/vendor"
+          ]
+        },
+        {
+          "kind": "required",
+          "pointer": "/reproduce"
+        }
+      ],
+      "message": "the eval config does not name the harness or its independence and has no reproduce command",
+      "fix": "declare codwen.eval.json: harness.runner, harness.independent (or harness.vendor) and reproduce (one command that regenerates the score)",
+      "level": "recommended"
+    },
+    {
+      "id": "independent-runner",
+      "code": "CX-EIN-003",
+      "type": "text-match",
+      "globs": [
+        "**/*.py",
+        "**/*.mjs",
+        "**/*.ts",
+        "**/*.json",
+        "docs/**/*.md"
+      ],
+      "pattern": "(lm-?eval|lm_eval|lighteval|\\bhelm\\b|inspect_ai|inspect-ai|openai/evals|bigcode-evaluation|opencompass)",
+      "flags": "i",
+      "mode": "any",
+      "message": "no recognised independent evaluation harness is referenced",
+      "fix": "evaluate with a harness the training vendor does not control (lm-eval, lighteval, HELM, inspect_ai, OpenCompass) and record which one",
+      "level": "recommended"
+    },
+    {
+      "id": "eval-independence-attest",
+      "code": "CX-EIN-004",
+      "type": "manual-attest",
+      "key": "eval.independence.reviewed",
+      "message": "no record that the reported score came from a harness and split the training vendor does not control",
+      "fix": "confirm the harness and the split are independent of the training pipeline and record which harness produced each headline score, then attest it here",
+      "level": "core"
+    }
+  ]
+}

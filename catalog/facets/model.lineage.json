@@ -1,0 +1,108 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "model.lineage",
+  "title": "Model lineage is recorded",
+  "version": "1.0.0",
+  "summary": "A model records where it came from — base model, training-data version, the commit it was trained from — so its provenance is a fact, not a claim.",
+  "why": "A derived model whose ancestry is unrecorded cannot be audited for license, cannot be attributed, and cannot be reproduced. Lineage is the difference between \"we fine-tuned something\" and a defensible product.",
+  "severity": "high",
+  "level": "recommended",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product",
+      "library"
+    ],
+    "surfaces": [
+      "lab",
+      "service",
+      "library"
+    ]
+  },
+  "paths": [
+    "codwen.model.json",
+    "**/LINEAGE.md",
+    "**/*.json",
+    "docs/**"
+  ],
+  "agent": {
+    "instruction": "Record the base model, the data version and the training commit in codwen.model.json under `lineage`. Never ship a derived model without its ancestry.",
+    "recipe": "codwen.model.json -> lineage: { baseModel, dataVersion, trainedFrom (commit sha), distillation? }. Keep an optional human LINEAGE.md describing the chain."
+  },
+  "checks": [
+    {
+      "id": "lineage-declared",
+      "code": "CX-LIN-001",
+      "type": "file-exists",
+      "anyOf": [
+        "codwen.model.json",
+        "**/LINEAGE.md",
+        "model/lineage.json"
+      ],
+      "message": "the model has no recorded lineage",
+      "fix": "declare lineage (base model, data version, training commit) in codwen.model.json or LINEAGE.md",
+      "level": "core"
+    },
+    {
+      "id": "lineage-fields",
+      "code": "CX-LIN-002",
+      "type": "json-rules",
+      "file": "codwen.model.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/lineage"
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/lineage/baseModel",
+            "/lineage/foundationModel",
+            "/lineage/parent"
+          ]
+        },
+        {
+          "kind": "required",
+          "pointer": "/lineage/dataVersion"
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/lineage/trainedFrom",
+            "/lineage/commit",
+            "/lineage/revision"
+          ]
+        }
+      ],
+      "message": "lineage is declared but incomplete: it must name the base model, the data version and the commit it was trained from",
+      "fix": "fill lineage.baseModel (or foundationModel/parent), lineage.dataVersion and lineage.trainedFrom (or commit/revision)",
+      "level": "recommended"
+    },
+    {
+      "id": "lineage-provenance",
+      "code": "CX-LIN-003",
+      "type": "text-match",
+      "globs": [
+        "**/LINEAGE.md",
+        "**/model-card.md",
+        "docs/**/*.md"
+      ],
+      "pattern": "(base model|base_model|parent model|fine-?tun|distill|data version|dataset version)",
+      "flags": "i",
+      "mode": "any",
+      "message": "the documented provenance does not name a base model, a data version or a distillation step",
+      "fix": "state the base model and the data version in the model card or LINEAGE.md",
+      "level": "recommended"
+    },
+    {
+      "id": "lineage-reviewed",
+      "code": "CX-LIN-004",
+      "type": "manual-attest",
+      "key": "model.lineage.reviewed",
+      "message": "no record that the recorded lineage and its license were reviewed",
+      "fix": "confirm the base-model license permits the derived distribution and the recorded lineage matches the artefact, then attest it here",
+      "level": "advanced"
+    }
+  ]
+}

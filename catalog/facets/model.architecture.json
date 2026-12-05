@@ -1,0 +1,120 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "model.architecture",
+  "title": "Model architecture is declared",
+  "version": "1.0.0",
+  "summary": "A model declares its architecture in one machine-readable card — parameter count, context window, attention mechanism, tokenizer and license — so it can be described, compared and served without reading the training code.",
+  "why": "An architecture that lives only in a training run cannot be compared, swapped for a portable equivalent, or reproduced. Every claim about size and context window is unverifiable until it is declared in one place.",
+  "severity": "high",
+  "level": "core",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product",
+      "library"
+    ],
+    "surfaces": [
+      "lab",
+      "service",
+      "library"
+    ]
+  },
+  "paths": [
+    "codwen.model.json",
+    "**/model-card.md",
+    "**/*.py",
+    "**/*.json",
+    "docs/**"
+  ],
+  "docs": [
+    {
+      "title": "Model Cards for Model Reporting",
+      "url": "https://arxiv.org/abs/1810.03993"
+    }
+  ],
+  "agent": {
+    "instruction": "Declare the architecture in codwen.model.json before writing the training loop. Never state a parameter count or a context window in prose that the config does not back.",
+    "recipe": "Create codwen.model.json with id, architecture{parameters, contextWindow, attention}, tokenizer and license. Keep a human model-card.md beside it and update both when the architecture changes."
+  },
+  "checks": [
+    {
+      "id": "architecture-declared",
+      "code": "CX-ARC-001",
+      "type": "file-exists",
+      "anyOf": [
+        "codwen.model.json",
+        "models/*/config.json",
+        "model/config.json",
+        "**/model-card.md"
+      ],
+      "message": "the model architecture is not declared in any machine-readable file",
+      "fix": "add codwen.model.json (or a model-card.md) naming the parameters, context window, attention and tokenizer",
+      "level": "core"
+    },
+    {
+      "id": "architecture-fields",
+      "code": "CX-ARC-002",
+      "type": "json-rules",
+      "file": "codwen.model.json",
+      "rules": [
+        {
+          "kind": "required",
+          "pointer": "/id"
+        },
+        {
+          "kind": "required",
+          "pointer": "/architecture"
+        },
+        {
+          "kind": "required",
+          "pointer": "/architecture/parameters"
+        },
+        {
+          "kind": "required",
+          "pointer": "/architecture/contextWindow"
+        },
+        {
+          "kind": "required",
+          "pointer": "/architecture/attention"
+        },
+        {
+          "kind": "required",
+          "pointer": "/tokenizer"
+        },
+        {
+          "kind": "anyPresent",
+          "pointers": [
+            "/license",
+            "/architecture/license"
+          ]
+        }
+      ],
+      "message": "codwen.model.json is missing a required architecture field (parameters, context window, attention, tokenizer or license)",
+      "fix": "fill every required field: id, architecture.parameters, architecture.contextWindow, architecture.attention, tokenizer and license",
+      "level": "core"
+    },
+    {
+      "id": "architecture-doc",
+      "code": "CX-ARC-003",
+      "type": "file-exists",
+      "anyOf": [
+        "**/model-card.md",
+        "**/MODEL_CARD.md",
+        "docs/**/model-card.md"
+      ],
+      "message": "no human-readable model card explains the declared architecture",
+      "fix": "add a model-card.md: intended use, architecture, training data, limits and evaluation",
+      "level": "recommended"
+    },
+    {
+      "id": "architecture-reviewed",
+      "code": "CX-ARC-004",
+      "type": "manual-attest",
+      "key": "model.architecture.reviewed",
+      "message": "no record that the declared architecture was checked against the configuration actually used",
+      "fix": "compare the declared parameters, context window and attention with the config the model was trained or served from, then attest it here",
+      "level": "advanced"
+    }
+  ]
+}
