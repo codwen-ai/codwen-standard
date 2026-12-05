@@ -10,6 +10,7 @@
     "service"
   ],
   "facets": {
+    "training.launch": "core",
     "training.reproducibility": "core",
     "research.hygiene": "core",
     "model.lineage": "recommended",

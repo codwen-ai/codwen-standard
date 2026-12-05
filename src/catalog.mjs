@@ -62,7 +62,7 @@ export function validateCatalog(catalog) {
     'manual-attest',
     'json-rules',
   ]);
-  const RULE_KINDS = new Set(['required', 'arrayMin', 'monotonic', 'lastEquals', 'eachHas', 'anyPresent']);
+  const RULE_KINDS = new Set(['required', 'arrayMin', 'monotonic', 'lastEquals', 'eachHas', 'anyPresent', 'eachInSet']);
   const codeOwners = new Map();
   for (const f of catalog.facets) {
     const where = f.__file?.split(/[\\/]/).slice(-2).join('/') ?? f.id;

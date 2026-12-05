@@ -123,6 +123,29 @@ export function evalRule(doc, rule) {
       const ok = (rule.pointers ?? []).some((p) => present(getPointer(doc, p)));
       return ok ? { ok: true } : { ok: false, why: `at least one of ${(rule.pointers ?? []).join(', ')} is required` };
     }
+    case 'eachInSet': {
+      // Each item of a declaration LIST must carry a value from a known set, under one of several
+      // accepted keys, and the offending item is NAMED. This is the shape a fail-closed gate needs:
+      // "every corpus declares a licence from the accepted set, or the launch is refused". The
+      // neighbours cannot express it - `eachHas` covers presence alone (never a value), `anyPresent`
+      // is document-level, and the `json-pointer` `oneOf` check reads ONE value in ONE fixed file and
+      // can neither iterate a list nor name the offender.
+      if (!Array.isArray(value)) return { ok: false, why: `${at || '/'} must be an array` };
+      const keys = rule.keys ?? [];
+      const allowed = (rule.values ?? []).map(String);
+      const idKey = rule.idKey ?? 'id';
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i] ?? {};
+        const name = present(item[idKey]) ? ` (${item[idKey]})` : '';
+        const key = keys.find((k) => present(item[k]));
+        if (!key) return { ok: false, why: `${at}[${i}]${name} declares none of: ${keys.join(', ')}` };
+        const found = String(item[key]);
+        if (!allowed.includes(found)) {
+          return { ok: false, why: `${at}[${i}]${name} declares ${key} ${JSON.stringify(found)}, which is not accepted (accepted: ${allowed.join(', ')})` };
+        }
+      }
+      return { ok: true };
+    }
     default:
       return { ok: false, why: `unknown rule kind ${JSON.stringify(rule.kind)}` };
   }

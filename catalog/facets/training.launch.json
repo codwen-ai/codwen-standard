@@ -1,0 +1,101 @@
+{
+  "$schema": "https://standard.codwen.com/schema/facet.json",
+  "id": "training.launch",
+  "title": "A training launch declares its corpus licences",
+  "version": "1.0.0",
+  "summary": "Every corpus a training run consumes is declared in codwen.training-launch.json with a licence from the accepted set, so a launch on data whose terms are missing or forbidden is refused before compute is spent.",
+  "why": "Training on a corpus whose terms are unknown or disallowed bakes the problem into the weights, and weights cannot be un-trained: the corpus cannot be removed from the model afterwards. The launch declaration is the last moment the licence can be checked cheaply, so the gate runs before the first step and fails closed.",
+  "severity": "critical",
+  "level": "core",
+  "appliesTo": {
+    "kinds": [
+      "research",
+      "service",
+      "product"
+    ],
+    "surfaces": [
+      "lab",
+      "service"
+    ]
+  },
+  "paths": [
+    "codwen.training-launch.json",
+    "**/train*",
+    "**/corpus*"
+  ],
+  "docs": [
+    {
+      "title": "SPDX license list",
+      "url": "https://spdx.org/licenses/"
+    },
+    {
+      "title": "Open Data Commons (ODC) licences",
+      "url": "https://opendatacommons.org/licenses/"
+    }
+  ],
+  "agent": {
+    "instruction": "Never launch a training run whose corpus list has an undeclared or non-accepted licence. Record the licence of every corpus before the run is submitted, and refuse the launch otherwise.",
+    "recipe": "Declare codwen.training-launch.json -> { launch, corpora: [ { id, licence } ] }. Every corpus needs a `licence` (or `license`) from the accepted set: an SPDX id, an ODC data-commons id, or `proprietary`/`internal` for owned data. Non-commercial (CC-BY-NC-*), no-derivatives (CC-BY-ND-*) and unlisted terms are refused - a corpus whose terms are unknown, or incompatible with a commercial derived model, does not pass the gate."
+  },
+  "checks": [
+    {
+      "id": "corpus-declared",
+      "code": "CX-TLN-001",
+      "type": "file-exists",
+      "anyOf": [
+        "codwen.training-launch.json"
+      ],
+      "message": "no training-launch declaration, so the corpus licences are not recorded before the run",
+      "fix": "add codwen.training-launch.json listing every corpus and its licence",
+      "level": "core"
+    },
+    {
+      "id": "corpus-licence",
+      "code": "CX-TLN-002",
+      "type": "json-rules",
+      "file": "codwen.training-launch.json",
+      "rules": [
+        {
+          "kind": "arrayMin",
+          "pointer": "/corpora",
+          "min": 1
+        },
+        {
+          "kind": "eachInSet",
+          "pointer": "/corpora",
+          "idKey": "id",
+          "keys": [
+            "licence",
+            "license"
+          ],
+          "values": [
+            "CC0-1.0",
+            "CC-BY-4.0",
+            "CC-BY-SA-4.0",
+            "ODC-By-1.0",
+            "ODC-ODbL-1.0",
+            "MIT",
+            "Apache-2.0",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "ISC",
+            "MPL-2.0",
+            "Unlicense",
+            "proprietary",
+            "internal"
+          ]
+        }
+      ],
+      "message": "a training corpus has no declared licence, or declares one that is not accepted",
+      "fix": "give every corpus a `licence` (or `license`) from the accepted set; a corpus whose terms are missing or unknown is refused, never assumed",
+      "level": "core"
+    }
+  ],
+  "scaffold": [
+    {
+      "id": "corpus-declared",
+      "template": "codwen.training-launch.json",
+      "to": "codwen.training-launch.json"
+    }
+  ]
+}

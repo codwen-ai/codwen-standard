@@ -165,13 +165,13 @@
           },
           "rules": {
             "type": "array",
-            "description": "json-rules only: declarative rules validated against the declaration. Kinds: required, arrayMin, monotonic, lastEquals, eachHas, anyPresent.",
+            "description": "json-rules only: declarative rules validated against the declaration. Kinds: required, arrayMin, monotonic, lastEquals, eachHas, anyPresent, eachInSet.",
             "items": {
               "type": "object",
               "required": ["kind"],
               "additionalProperties": true,
               "properties": {
-                "kind": { "enum": ["required", "arrayMin", "monotonic", "lastEquals", "eachHas", "anyPresent"] },
+                "kind": { "enum": ["required", "arrayMin", "monotonic", "lastEquals", "eachHas", "anyPresent", "eachInSet"] },
                 "pointer": { "type": "string" },
                 "pointers": { "type": "array", "items": { "type": "string" } },
                 "min": { "type": "integer" },
@@ -180,7 +180,16 @@
                 "requireAll": { "type": "boolean" },
                 "direction": { "enum": ["asc", "desc"] },
                 "strict": { "type": "boolean" },
-                "value": {}
+                "value": {},
+                "idKey": {
+                  "type": "string",
+                  "description": "eachInSet only: the item field that NAMES the offender in the message (default `id`)."
+                },
+                "values": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "eachInSet only: the accepted set every item's value must be a member of."
+                }
               }
             }
           },

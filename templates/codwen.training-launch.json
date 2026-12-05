@@ -1,0 +1,13 @@
+{
+  "launch": "example-sft",
+  "corpora": [
+    {
+      "id": "example-public-corpus",
+      "licence": "CC-BY-4.0"
+    },
+    {
+      "id": "example-internal-corpus",
+      "licence": "proprietary"
+    }
+  ]
+}
