@@ -21,6 +21,7 @@ codwen rename <census|plan|apply|gate|lint|regen> [options]
   --manifest <file>      explicit manifest path (default: .rename/<id>.json in the root)
   --id <id>              pick a manifest by id inside .rename/
   --root <dir>           repository root (default: cwd)
+  --only a,b             scope apply/gate/lint to paths starting with a,b (one slice at a time)
 
   census                 read-only: every occurrence, classified (display/ident/record/generated)
       --out <file>       also write the census markdown
@@ -55,6 +56,22 @@ function parse(argv) {
     }
   }
   return o;
+}
+
+/** `--only a,b` keeps only occurrences whose path starts with a listed prefix (per-slice runs). */
+function onlyPrefixes(opts) {
+  const raw = typeof opts.only === 'string' ? opts.only : '';
+  return raw.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/** Filter a census to the `--only` prefixes (whole result when no prefixes). */
+function scoped(c, opts) {
+  const only = onlyPrefixes(opts);
+  if (!only.length) return c;
+  const occurrences = c.occurrences.filter((o) => only.some((p) => o.path.startsWith(p)));
+  const byClass = { display: 0, ident: 0, record: 0, generated: 0 };
+  for (const o of occurrences) byClass[o.class]++;
+  return { ...c, occurrences, byClass };
 }
 
 function resolveManifest(root, opts) {
@@ -101,17 +118,20 @@ export function runRenameCommand(argv, { root = process.cwd() } = {}) {
   }
 
   if (sub === 'apply') {
-    const c = census(root, manifest);
+    const c = scoped(census(root, manifest), opts);
     const r = applyRename(root, c, manifest, { write: Boolean(opts.write) });
     process.stdout.write(
       `${r.write ? 'rewrote' : 'would rewrite'} ${r.linesChanged} line(s) in ${r.filesChanged} file(s)\n`,
     );
+    for (const ch of r.changes) {
+      process.stdout.write(`  ${ch.path}:${ch.line}\n    - ${ch.before.trim().slice(0, 160)}\n    + ${ch.after.trim().slice(0, 160)}\n`);
+    }
     if (!r.write) process.stdout.write('dry run — pass --write to apply\n');
     return 0;
   }
 
   if (sub === 'gate') {
-    const c = census(root, manifest);
+    const c = scoped(census(root, manifest), opts);
     const baselineFile = typeof opts.baseline === 'string' ? resolve(opts.baseline) : defaultBaselinePath(root, manifest);
     const baseline = readBaseline(baselineFile);
     if (opts['write-baseline']) {
@@ -137,7 +157,7 @@ export function runRenameCommand(argv, { root = process.cwd() } = {}) {
   }
 
   if (sub === 'lint') {
-    const c = census(root, manifest);
+    const c = scoped(census(root, manifest), opts);
     const risks = blindReplaceRisks(c.occurrences);
     if (!risks.length) {
       process.stdout.write('rename lint: no file mixes display with protected occurrences\n');

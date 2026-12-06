@@ -139,5 +139,6 @@ test('MUTATION: the classifier is load-bearing (a record is never display)', () 
   // Prose: a bare word is copy, an inline-code span is an id, a fenced block is code.
   assert.equal(classifyOccurrence({ line: 'Open **codai** now', start: 7, end: 12, pathClass: 'normal', bareWordIsCopy: true }), 'display');
   assert.equal(classifyOccurrence({ line: 'the `codai` alias', start: 5, end: 10, pathClass: 'normal', bareWordIsCopy: true }), 'ident');
+  assert.equal(classifyOccurrence({ line: "description: 'model `codai`, web'", start: 21, end: 26, pathClass: 'normal' }), 'ident');
   assert.equal(classifyOccurrence({ line: 'const x = new Codai()', start: 14, end: 19, pathClass: 'normal', bareWordIsCopy: true, inCode: true }), 'ident');
 });
