@@ -30,7 +30,7 @@ export function isProseSurface(path) {
  * parser), and conservative: if unsure it says "not in a string" so the occurrence falls to `ident`.
  * @returns {string|null} the open quote char, or null when outside a literal.
  */
-export function openQuoteAt(line, index) {
+export function openQuoteAt(line, index, { backtick = true } = {}) {
   let quote = null;
   for (let i = 0; i < index && i < line.length; i++) {
     const c = line[i];
@@ -42,7 +42,7 @@ export function openQuoteAt(line, index) {
       if (c === quote) quote = null;
     } else if (c === '/' && line[i + 1] === '/') {
       return null; // a line comment starts before the match
-    } else if (c === "'" || c === '"' || c === '`') {
+    } else if (c === "'" || c === '"' || (backtick && c === '`')) {
       quote = c;
     }
   }
@@ -82,7 +82,7 @@ function overlaps(start, end, spans) {
  * @param {string[]} [o.keepPatterns]
  * @returns {'display'|'ident'|'record'|'generated'}
  */
-export function classifyOccurrence({ line, start, end, pathClass = 'normal', keepPatterns = [], bareWordIsCopy = false }) {
+export function classifyOccurrence({ line, start, end, pathClass = 'normal', keepPatterns = [], bareWordIsCopy = false, inCode = false }) {
   if (pathClass === 'record') return 'record';
   if (pathClass === 'generated') return 'generated';
 
@@ -90,18 +90,35 @@ export function classifyOccurrence({ line, start, end, pathClass = 'normal', kee
   const prev = start > 0 ? line[start - 1] : '';
   const next = end < line.length ? line[end] : '';
 
+  // A whole-line CODE comment (`//`, `/*`, a `*` JSDoc continuation) is never display copy — it is
+  // not shown to a user, and the codai codemod already skips comment lines. This was the single
+  // biggest source of false "display" hits in a real repo (every JSDoc `* ... \`codai\` ...` line).
+  // Scoped to code surfaces: on prose a leading `*`/`#` is a bullet or a heading, i.e. real copy.
+  if ((!bareWordIsCopy || inCode) && /^\s*(?:\/\/|\/\*|\*)/.test(line)) return 'ident';
+
   // An identifier shape: glued to an identifier char, or an all-caps run (an env/const name).
   if (prev && IDENT_CHAR.test(prev)) return 'ident';
   if (next && IDENT_CHAR.test(next)) return 'ident';
   if (/[A-Za-z]/.test(text) && text === text.toUpperCase()) return 'ident';
 
+  // A namespaced or path id: `codai:...` (a URI scheme, a `[codai:urgent]` marker), `...:codai`
+  // (a URN `urn:codai:...`, an agentq resource `build:codai`, `codai::jam`), or `~codai` (a home
+  // path). On every surface — a colon glued to the term is a namespace, never sentence punctuation
+  // (which has a space). This is the family of frozen ids a plain word-boundary rule turns into
+  // false "display" hits.
+  if (prev === ':' || next === ':' || prev === '~') return 'ident';
+
   // An explicitly kept literal (x-codai-*, @codai/, codai.ro, CODAI_*, …).
   if (overlaps(start, end, keepSpans(line, keepPatterns))) return 'ident';
 
-  // A quoted literal is display copy. On a prose surface a bare word is copy too; on a code file an
-  // unquoted word is an identifier.
-  if (openQuoteAt(line, start)) return 'display';
-  return bareWordIsCopy ? 'display' : 'ident';
+  // Quotes: a `'…'`/`"…"` literal is display copy; a `` `…` `` span inside prose/yaml is inline CODE,
+  // i.e. an id (`the \`codai\` alias`). Inside a fenced code block a backtick is not a quote at all.
+  const quote = openQuoteAt(line, start, { backtick: !inCode });
+  if (quote === '`') return 'ident';
+  if (quote) return 'display';
+
+  // A bare word: copy on a prose surface, an identifier in code (and inside a fenced code block).
+  return bareWordIsCopy && !inCode ? 'display' : 'ident';
 }
 
 /**

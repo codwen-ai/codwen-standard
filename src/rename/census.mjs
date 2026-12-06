@@ -104,8 +104,14 @@ export function census(root, manifest) {
     const pathClass = pathClassOf(path, manifest);
     const prose = isProseSurface(path);
     const lines = text.split('\n');
+    let inFence = false;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      // Markdown fenced code blocks: a ```/~~~ toggle line. Inside a fence a bare word is CODE, not
+      // prose copy — this is why a doc's `const x = new Codai(...)` must not read as display.
+      const fenceLine = /^\s*(```|~~~)/.test(line);
+      if (fenceLine) inFence = !inFence;
+      const inCode = inFence && !fenceLine;
       const lline = line.toLowerCase();
       for (const term of tokens) {
         let at = 0;
@@ -118,7 +124,7 @@ export function census(root, manifest) {
             line: i + 1,
             col: idx + 1,
             text: line.slice(idx, end),
-            class: classifyOccurrence({ line, start: idx, end, pathClass, keepPatterns: manifest.keepPatterns, bareWordIsCopy: prose }),
+            class: classifyOccurrence({ line, start: idx, end, pathClass, keepPatterns: manifest.keepPatterns, bareWordIsCopy: prose, inCode }),
           });
           at = idx + 1;
         }
