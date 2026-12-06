@@ -108,6 +108,10 @@ export function classifyOccurrence({ line, start, end, pathClass = 'normal', kee
   // false "display" hits.
   if (prev === ':' || next === ':' || prev === '~') return 'ident';
 
+  // A term wrapped in BACKTICKS is inline code / a code span — an id (`model \`codai\``, the alias),
+  // even when the whole line is itself inside a quoted string (a YAML/JSON `description: '... \`codai\` ...'`).
+  if (prev === '`' && next === '`') return 'ident';
+
   // An explicitly kept literal (x-codai-*, @codai/, codai.ro, CODAI_*, …).
   if (overlaps(start, end, keepSpans(line, keepPatterns))) return 'ident';
 
