@@ -1,0 +1,129 @@
+// Classify ONE occurrence of a rename term into exactly one of four classes. This is the decision
+// that makes a sweep correct, and the reason a blind `sed`/`-replace` is forbidden:
+//
+//   display    copy a person reads  -> the rewrite MAY change it
+//   ident      an identifier, env, host, path, alias -> NEVER changed by the sweep (frozen)
+//   record     evidence (ADRs, ledger, legal, trackers) -> NEVER changed (rewriting falsifies it)
+//   generated  built from a source   -> NEVER hand-edited; regenerate instead
+//
+// The four are decided from the PATH (record/generated surface) and the LINE context (identifier
+// shape, string literal). Everything is pure and exported, so the pre-commit guard and the tests
+// reason about the same predicate the census uses.
+
+const IDENT_CHAR = /[A-Za-z0-9_$@./\\-]/;
+
+const PROSE_EXT = /\.(md|mdx|markdown|txt|html?|xml|svelte|vue|astro)$/i;
+const I18N_DIR = /(^|\/)(messages|locales|i18n)\//i;
+
+/**
+ * A "prose" surface: a file where a bare word between moments of text is copy a person reads, not
+ * code. On such a surface an unquoted occurrence can be display; on a code file it cannot (it would
+ * be an identifier). Mirrors check-brand's `isDisplaySurface` without its full catalogue.
+ */
+export function isProseSurface(path) {
+  return PROSE_EXT.test(path) || I18N_DIR.test(path) || /\/store\//.test(path) || /strings\.xml$/i.test(path);
+}
+
+/**
+ * Is `index` inside a quoted string literal on this line? A single-line scanner: it tracks `'`, `"`
+ * and backtick, honours `\\` escapes, and stops at a `//` line comment. Heuristic by design (no
+ * parser), and conservative: if unsure it says "not in a string" so the occurrence falls to `ident`.
+ * @returns {string|null} the open quote char, or null when outside a literal.
+ */
+export function openQuoteAt(line, index) {
+  let quote = null;
+  for (let i = 0; i < index && i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === '\\') {
+        i++;
+        continue;
+      }
+      if (c === quote) quote = null;
+    } else if (c === '/' && line[i + 1] === '/') {
+      return null; // a line comment starts before the match
+    } else if (c === "'" || c === '"' || c === '`') {
+      quote = c;
+    }
+  }
+  return quote;
+}
+
+/** Literal spans of every keep pattern in the line (case-insensitive), as [start,end) pairs. */
+export function keepSpans(line, keepPatterns) {
+  const spans = [];
+  const lc = line.toLowerCase();
+  for (const pat of keepPatterns ?? []) {
+    const p = String(pat).toLowerCase();
+    if (!p) continue;
+    let from = 0;
+    for (;;) {
+      const at = lc.indexOf(p, from);
+      if (at === -1) break;
+      spans.push([at, at + p.length]);
+      from = at + 1;
+    }
+  }
+  return spans;
+}
+
+/** True when [start,end) overlaps any [a,b) span. */
+function overlaps(start, end, spans) {
+  return spans.some(([a, b]) => start < b && end > a);
+}
+
+/**
+ * Classify one matched occurrence.
+ * @param {object} o
+ * @param {string} o.line          the whole source line
+ * @param {number} o.start         match start (0-based, in the line)
+ * @param {number} o.end           match end (exclusive)
+ * @param {'normal'|'record'|'generated'} o.pathClass  decided from the path by the caller
+ * @param {string[]} [o.keepPatterns]
+ * @returns {'display'|'ident'|'record'|'generated'}
+ */
+export function classifyOccurrence({ line, start, end, pathClass = 'normal', keepPatterns = [], bareWordIsCopy = false }) {
+  if (pathClass === 'record') return 'record';
+  if (pathClass === 'generated') return 'generated';
+
+  const text = line.slice(start, end);
+  const prev = start > 0 ? line[start - 1] : '';
+  const next = end < line.length ? line[end] : '';
+
+  // An identifier shape: glued to an identifier char, or an all-caps run (an env/const name).
+  if (prev && IDENT_CHAR.test(prev)) return 'ident';
+  if (next && IDENT_CHAR.test(next)) return 'ident';
+  if (/[A-Za-z]/.test(text) && text === text.toUpperCase()) return 'ident';
+
+  // An explicitly kept literal (x-codai-*, @codai/, codai.ro, CODAI_*, …).
+  if (overlaps(start, end, keepSpans(line, keepPatterns))) return 'ident';
+
+  // A quoted literal is display copy. On a prose surface a bare word is copy too; on a code file an
+  // unquoted word is an identifier.
+  if (openQuoteAt(line, start)) return 'display';
+  return bareWordIsCopy ? 'display' : 'ident';
+}
+
+/**
+ * The files a BLIND replace would corrupt: any file whose occurrences include ident/record/generated
+ * hits on the same line as a display hit, or that hold ident/record hits at all while the term also
+ * appears as display elsewhere. A sweep that ignores this is the sweep that broke ids three times.
+ * @param {Array<{path:string,class:string}>} occurrences
+ * @returns {Array<{path:string, reason:string}>}
+ */
+export function blindReplaceRisks(occurrences) {
+  const byPath = new Map();
+  for (const o of occurrences) {
+    if (!byPath.has(o.path)) byPath.set(o.path, { display: 0, protected: 0 });
+    const b = byPath.get(o.path);
+    if (o.class === 'display') b.display++;
+    else b.protected++;
+  }
+  const out = [];
+  for (const [path, b] of byPath) {
+    if (b.display > 0 && b.protected > 0) {
+      out.push({ path, reason: `${b.display} display + ${b.protected} protected (ident/record/generated) on the same file — a whole-file replace would corrupt the protected ones` });
+    }
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}

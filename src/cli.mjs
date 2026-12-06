@@ -72,6 +72,12 @@ codwen — the Codwen Standard runner (advisory by default)
     from "absent here". --deep removes the scan caps, the only way to settle an UNPROVEN text check.
     --history dates a dead check ("since <date>") and --record writes today's record to that file.
     Exit 1 when a class listed in --fail-on has entries (default dead,dead-text); 2 = refused/bad input.
+  codwen rename <census|plan|apply|gate|lint|regen> [--manifest f] [--id id] [--root dir] [--write]
+                               rename/rebrand as code: ONE manifest describes the rename, and census ->
+                               plan -> apply -> regen -> gate all read it. census classifies every hit
+                               (display / ident / record / generated); apply rewrites ONLY display;
+                               lint names the files a blind replace would corrupt; gate ratchets the
+                               remaining offenders. Never hand-grep.
   codwen track|handoff|memory <cmd> ...
                                the append-only ledger. One command records one record, regenerates the
                                CSV/Markdown views and commits exactly those paths. Commands: init add set
@@ -710,6 +716,13 @@ export async function main(argv) {
         process.stdout.write(`baseline updated (${report.gates.length} gate(s)) in ${STANDARD_FILENAME}\n`);
       }
       if (opts.strict && report.regressions.length) process.exitCode = 1;
+      return;
+    }
+
+    case 'rename': {
+      const { runRenameCommand } = await import('./rename/index.mjs');
+      const idx = argv.indexOf('rename');
+      process.exitCode = runRenameCommand(argv.slice(idx + 1), { root });
       return;
     }
 
