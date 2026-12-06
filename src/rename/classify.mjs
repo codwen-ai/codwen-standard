@@ -108,6 +108,17 @@ export function classifyOccurrence({ line, start, end, pathClass = 'normal', kee
   // false "display" hits.
   if (prev === ':' || next === ':' || prev === '~') return 'ident';
 
+  // An interpolation placeholder: `{codai}` / `${codai}` is a runtime KEY substituted elsewhere
+  // (e.g. 'operated by {codai}' -> the operator name), i.e. an identifier, never copy. Renaming it
+  // silently breaks the interpolation (measured: apps/auth/src/ui/strings.ts -> the link-signup
+  // test's 'DEZUX LTD' assertion failed).
+  if (prev === '{' && next === '}') return 'ident';
+
+  // A path segment: the term between path separators (`.../codai/...`, `...\codai\...`) or glued to
+  // a dot in a host (`codai.ro`) is a filesystem/host id. (IDENT_CHAR already covers a single
+  // separator; this catches a term that is BOTH preceded and followed by one at a string edge.)
+  if ((prev === '/' || prev === '\\' || prev === '.') && (next === '/' || next === '\\')) return 'ident';
+
   // A term wrapped in BACKTICKS is inline code / a code span — an id (`model \`codai\``, the alias),
   // even when the whole line is itself inside a quoted string (a YAML/JSON `description: '... \`codai\` ...'`).
   if (prev === '`' && next === '`') return 'ident';

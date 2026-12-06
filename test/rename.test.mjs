@@ -134,6 +134,11 @@ test('MUTATION: the classifier is load-bearing (a record is never display)', () 
   assert.equal(classifyOccurrence({ line: 'build:codai', start: 6, end: 11, pathClass: 'normal' }), 'ident');
   assert.equal(classifyOccurrence({ line: 'const m = "[codai:urgent]";', start: 12, end: 17, pathClass: 'normal' }), 'ident');
   assert.equal(classifyOccurrence({ line: 'urn:codai:acr', start: 4, end: 9, pathClass: 'normal' }), 'ident');
+  // An interpolation placeholder is an id (a runtime key substituted elsewhere), never copy.
+  assert.equal(classifyOccurrence({ line: 'operated by {codai}. bye', start: 13, end: 18, pathClass: 'normal' }), 'ident');
+  assert.equal(classifyOccurrence({ line: '`${codai}`', start: 3, end: 8, pathClass: 'normal' }), 'ident');
+  // A path segment stays an id.
+  assert.equal(classifyOccurrence({ line: "'/opt/codai/'", start: 6, end: 11, pathClass: 'normal' }), 'ident');
   // A code comment line is never display copy.
   assert.equal(classifyOccurrence({ line: ' * uses the `codai` alias', start: 13, end: 18, pathClass: 'normal' }), 'ident');
   // Prose: a bare word is copy, an inline-code span is an id, a fenced block is code.
