@@ -130,4 +130,14 @@ test('MUTATION: the classifier is load-bearing (a record is never display)', () 
   assert.equal(classifyOccurrence({ line: "const a = 'codai';", start: 11, end: 16, pathClass: 'normal' }), 'display');
   assert.equal(classifyOccurrence({ line: 'x-codai-id', start: 2, end: 7, pathClass: 'normal' }), 'ident');
   assert.equal(classifyOccurrence({ line: 'CODAI', start: 0, end: 5, pathClass: 'normal' }), 'ident');
+  // Namespaced/path ids stay identifiers (the family a word-boundary rule false-flags).
+  assert.equal(classifyOccurrence({ line: 'build:codai', start: 6, end: 11, pathClass: 'normal' }), 'ident');
+  assert.equal(classifyOccurrence({ line: 'const m = "[codai:urgent]";', start: 12, end: 17, pathClass: 'normal' }), 'ident');
+  assert.equal(classifyOccurrence({ line: 'urn:codai:acr', start: 4, end: 9, pathClass: 'normal' }), 'ident');
+  // A code comment line is never display copy.
+  assert.equal(classifyOccurrence({ line: ' * uses the `codai` alias', start: 13, end: 18, pathClass: 'normal' }), 'ident');
+  // Prose: a bare word is copy, an inline-code span is an id, a fenced block is code.
+  assert.equal(classifyOccurrence({ line: 'Open **codai** now', start: 7, end: 12, pathClass: 'normal', bareWordIsCopy: true }), 'display');
+  assert.equal(classifyOccurrence({ line: 'the `codai` alias', start: 5, end: 10, pathClass: 'normal', bareWordIsCopy: true }), 'ident');
+  assert.equal(classifyOccurrence({ line: 'const x = new Codai()', start: 14, end: 19, pathClass: 'normal', bareWordIsCopy: true, inCode: true }), 'ident');
 });
