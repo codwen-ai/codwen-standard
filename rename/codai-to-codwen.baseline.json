@@ -1,0 +1,12 @@
+{
+  "offenders": [
+    ".github/skills/rename/SKILL.md::codai",
+    "docs/README.md::codai",
+    "docs/optimisation.md::codai",
+    "docs/performance-fleet-2026-11-29.md::codai",
+    "docs/rename.md::codai",
+    "test/rename.test.mjs::Codai",
+    "test/rename.test.mjs::codai",
+    "test/training-launch.test.mjs::codai"
+  ]
+}

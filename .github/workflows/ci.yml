@@ -41,3 +41,5 @@ jobs:
 
       - name: The tarball carries a working CLI
         run: node scripts/verify-pack.mjs
+      - name: Rename display check (retired brand term)
+        run: node scripts/ci/check-rename-display.mjs
