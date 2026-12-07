@@ -300,7 +300,7 @@ function cliEntry() {
     } catch {
         /* not installed locally; fall through */
     }
-    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: true });
+    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: true, windowsHide: true });
     if (npmRoot.status === 0) {
         const bin = join(npmRoot.stdout.trim(), '@codwen', 'standard', 'bin', 'codwen.mjs');
         if (existsSync(bin)) return bin;
@@ -342,7 +342,7 @@ function cliEntry() {
     } catch {
         /* not installed locally; fall through */
     }
-    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: true });
+    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: true, windowsHide: true });
     if (npmRoot.status === 0) {
         const bin = join(npmRoot.stdout.trim(), '@codwen', 'standard', 'bin', 'codwen.mjs');
         if (existsSync(bin)) return bin;
