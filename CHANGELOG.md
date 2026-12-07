@@ -4,9 +4,13 @@ All notable changes to the Codwen Standard are recorded here. The project adhere
 Versioning for the package, and the catalog carries its own `catalogVersion` (which moves a facet at
 a time and is what a project pins in `codwen.standard.json`).
 
-## Unreleased
+## 1.9.0 - 2026-12-07
 
 ### Added
+
+- **`codwen rename`** - rename/rebrand as code: one `.rename/<id>.json` manifest drives
+  `census` -> `plan` -> `apply` -> `regen` -> `gate`, with the display/ident/record/generated
+  classifier and a shrink-only display ratchet (a term that reappears in display copy fails the gate).
 
 - `ai-model`, `ai-training` and `ai-compute` profiles (catalog 1.9.0) and the `training.launch`
   corpus-licence gate (`CX-TLN-001`/`CX-TLN-002`): a training launch whose corpus has no accepted
