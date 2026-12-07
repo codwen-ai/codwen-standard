@@ -1,0 +1,69 @@
+name: Publish @codwen/ledger
+
+# @codwen/ledger is the read-only TypeScript SDK for the Codwen ledger (`*.ledger.jsonl`) under
+# `sdk/ts`. It had a package.json and no way to reach the registry, so the second name the rename
+# programme produces could never be published. This is that door: a `ledger-v*` tag publishes it the
+# same OIDC way `publish.yml` publishes @codwen/standard - no stored token, provenance from the same
+# identity.
+#
+# One-time setup (owner): add a Trusted Publisher for @codwen/ledger on npmjs.com
+#   -> the package -> Settings -> Trusted Publisher -> GitHub: user `dragoscv`, repo `codwen-standard`,
+#      workflow filename `publish-ledger.yml`.
+on:
+  push:
+    tags: ["ledger-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-ledger-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk/ts
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: npm is new enough for OIDC
+        run: |
+          npm install -g npm@latest
+          npm --version
+
+      - name: The tag names the version in sdk/ts/package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF_NAME#ledger-v}"
+          manifest="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$manifest" ]; then
+            echo "::error::tag ledger-v$tag does not match sdk/ts/package.json $manifest"
+            exit 1
+          fi
+
+      - name: Publish
+        run: npm publish --access public
+
+      - name: The registry serves the gated tarball
+        run: |
+          pkg="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          npm pack --silent >/dev/null
+          shopt -s nullglob
+          tarballs=(./*.tgz)
+          shopt -u nullglob
+          tgz="${tarballs[0]}"
+          local="$(sha1sum "$tgz" | cut -d' ' -f1)"
+          remote="$(npm view "$pkg@$version" dist.shasum 2>/dev/null || true)"
+          echo "registry ${remote:-<none>} vs gated $local"
+          [ -n "$remote" ] && [ "$remote" = "$local" ] || { echo "::error::the registry does not serve the gated tarball"; exit 1; }
