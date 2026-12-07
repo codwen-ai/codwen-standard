@@ -5,6 +5,7 @@
 // It reads files and writes nothing. Its output feeds `plan`, `apply`, `gate` and `lint`.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { ALWAYS_IGNORE, globToRegExp, normalise } from '../glob.mjs';
 import { classifyOccurrence, isProseSurface } from './classify.mjs';
 import { fromTokens } from './manifest.mjs';
@@ -49,6 +50,31 @@ function walk(root, ignoreDirs, { maxEntries = 200000 } = {}) {
   return out;
 }
 
+/**
+ * The project's files as git sees them: tracked plus untracked-but-not-ignored. This is the only
+ * correct file set for a display census. A gitignored build artifact (a generated schema, a vendored
+ * runtime bundle, a leftover notice) is NOT source and must never enter the ratchet — including it
+ * makes the baseline fluctuate with build state, which is exactly how a "may only shrink" ratchet
+ * false-fails. Returns null when `root` is not a git work tree, so the caller falls back to `walk`.
+ */
+function gitProjectFiles(root) {
+  try {
+    const out = execFileSync(
+      'git',
+      ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+      { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    return out.split('\u0000').filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+/** True when any path segment is a directory name the census prunes (node_modules, dist, …). */
+function hasPrunedSegment(rel, ignoreDirs) {
+  return rel.split('/').some((seg) => ignoreDirs.has(seg));
+}
+
 /** The class of a PATH (record / generated / normal), before any line context is considered. */
 export function pathClassOf(path, manifest) {
   for (const g of manifest.generated ?? []) {
@@ -72,12 +98,14 @@ export function pathClassOf(path, manifest) {
 export function census(root, manifest) {
   const tokens = fromTokens(manifest).map((t) => t.toLowerCase());
   const ignoreDirs = ignoreDirNames();
+  const gitFiles = gitProjectFiles(root);
+  const source = gitFiles ? gitFiles.filter((p) => !hasPrunedSegment(p, ignoreDirs)) : walk(root, ignoreDirs);
   const occurrences = [];
   let filesScanned = 0;
   let filesSkipped = 0;
   let processed = 0;
 
-  for (const rel of walk(root, ignoreDirs)) {
+  for (const rel of source) {
     if (++processed % 2000 === 0) process.stderr.write(`\rrename census: ${processed} file(s) walked…`);
     if (BINARY_EXT.test(rel)) continue;
     let size = 0;
