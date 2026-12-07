@@ -37,7 +37,8 @@
     "check:self": "node bin/codwen.mjs check --root . --profile core",
     "validate": "node bin/codwen.mjs validate",
     "facets": "node bin/codwen.mjs facets",
-    "explain": "node bin/codwen.mjs explain"
+    "explain": "node bin/codwen.mjs explain",
+    "gate:rename-display": "node scripts/ci/check-rename-display.mjs"
   },
   "keywords": [
     "codwen",
