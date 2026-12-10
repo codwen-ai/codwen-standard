@@ -13,6 +13,18 @@ node bin/codwen.mjs validate && node --test
 `node --test test/` does not expand a directory on Node 26 - use auto-discovery).
 Run both before you call a change done, and show the output.
 
+## Releasing
+
+`node bin/codwen.mjs publish` is the dry run (export of HEAD, tests, validate, packing, secrets) and
+`node bin/codwen.mjs publish --yes` is publish -> verify -> tag -> release. The last step needs an
+identity that owns the `@codwen` scope, and only one of the two paths works on a machine that holds no
+token: a local npm credential with publish rights on the scope, or a `v<version>` tag, which
+`.github/workflows/publish.yml` reacts to and publishes through npm Trusted Publishing (OIDC, nothing
+stored). The second needs a one-time entry on npmjs.com, in `@codwen/standard` -> Settings -> Trusted
+Publisher, naming this repository and `publish.yml`; until it exists the publish step fails with npm's
+own permission error, and the workflow header says so. Only `main` publishes: the workflow re-runs the
+three gates and refuses a tag whose name does not match the version in `package.json`.
+
 ## Layout
 
 - `package.json` - the manifest. `bin.codwen` points at `bin/codwen.mjs`.
