@@ -72,6 +72,12 @@ codwen — the Codwen Standard runner (advisory by default)
     from "absent here". --deep removes the scan caps, the only way to settle an UNPROVEN text check.
     --history dates a dead check ("since <date>") and --record writes today's record to that file.
     Exit 1 when a class listed in --fail-on has entries (default dead,dead-text); 2 = refused/bad input.
+  codwen drift --repos <dir> [--repos <dir> ...] [--repos-file <file>] [--json] [--md]
+    which repositories are BEHIND the current template/shim. A generated file is a copy of a template
+    (scripts/codwen.mjs, scripts/<track|handoff|memory>.mjs, scripts/check-ledger.mjs,
+    scripts/verify-provenance.mjs) and codwen.standard.json pins the catalog version a repo onboarded
+    against. Every repo is listed with a behind/current verdict; exit 1 when any repo is behind. --md
+    renders a table, --json the machine form.
   codwen rename <census|plan|apply|gate|lint|regen> [--manifest f] [--id id] [--root dir] [--write]
                                rename/rebrand as code: ONE manifest describes the rename, and census ->
                                plan -> apply -> regen -> gate all read it. census classifies every hit
@@ -693,6 +699,39 @@ export async function main(argv) {
         unproven: (audit.inconclusiveText ?? []).length,
       };
       if (classes.some((c) => counts[c] > 0)) process.exitCode = 1;
+      return;
+    }
+
+    case 'drift': {
+      const { collectDrift, renderDrift, renderDriftMd, driftExitCode } = await import('./drift.mjs');
+      const roots = (opts.repos ?? []).map((r) => resolve(r));
+      if (opts.reposFile) {
+        const file = resolve(opts.reposFile);
+        let text;
+        try {
+          text = readFileSync(file, 'utf8');
+        } catch (error) {
+          process.stderr.write(`codwen drift: cannot read --repos-file ${file}: ${error.message}\n`);
+          process.exitCode = 2;
+          return;
+        }
+        // Relative entries resolve against the FILE, `#` starts a comment and a blank line is ignored -
+        // the same convention `codwen dead-probes` uses, so one list file describes the fleet for both.
+        for (const line of text.split(/\r?\n/)) {
+          const entry = line.replace(/#.*$/, '').trim();
+          if (entry) roots.push(resolve(dirname(file), entry));
+        }
+      }
+      if (!roots.length) {
+        process.stderr.write('codwen drift: pass at least one --repos <dir> (or --repos-file <file>)\n');
+        process.exitCode = 2;
+        return;
+      }
+      const report = collectDrift({ roots, catalog: loadCatalog(catalogDir) });
+      if (opts.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+      else if (opts.md) process.stdout.write(renderDriftMd(report));
+      else process.stdout.write(renderDrift(report));
+      process.exitCode = driftExitCode(report);
       return;
     }
 
