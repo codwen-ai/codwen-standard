@@ -175,10 +175,10 @@ Pick one and stay there:
   what the repos on this machine do), or exclude the three files with `files.includes`
   negations. With the indentation set, `biome check` reports no diff for the shims -
   measured.
-- **Prettier with a custom config** (for example `singleQuote: true`): either
-  reformat the three files once and commit the result, or add them to
-  `.prettierignore` - which is what this project already does for the generated
-  ledger views, for the same reason ("do not let a formatter rewrite a fold").
+- **Prettier with a custom config** (for example `singleQuote: true`): nothing to
+  do - `codwen track init` appends the three shims to `.prettierignore` alongside
+  the generated ledger views (idempotent), so Prettier does not inspect them at
+  all. If a previous init ran before this, re-run it: the missing lines are added.
 - **Any tool**: ignoring them is stable, because they are regenerable. A later
   `codwen track init` writes them back in the shipped style.
 
