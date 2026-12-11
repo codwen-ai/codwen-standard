@@ -1,7 +1,6 @@
 # Docs
 
-Index of the Codwen Standard documentation. All of these are current as of 2026-11-29; identical
-dates, so they are listed in reading order (newest added last).
+Index of the Codwen Standard documentation. They are listed in reading order (newest added last).
 
 - `adopting.md` - adopt the standard in an existing repository, in three steps, with the exact
   commands and what the first report will look like.
@@ -25,6 +24,9 @@ dates, so they are listed in reading order (newest added last).
 - `rollout-canary.md` - the vendor-neutral staged rollout plan (`codwen.rollout.json`): stages,
   dwell time, auto-promote/auto-revert criteria and the revert path, and the generic `json-rules`
   check type that validates it.
+- `integrations/uvo.md` - how the independent UVO project (a Rust value protocol) adopts the
+  Standard as a consumer: the onboarding contract, the facts it relies on, and the recorded decision
+  that no new `uvo.declaration` facet is added now.
 
 Start with `adopting.md` if you are wiring the standard into a project; start with `architecture.md`
 if you are changing the runner or the catalog.
