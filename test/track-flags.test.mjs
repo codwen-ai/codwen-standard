@@ -84,8 +84,124 @@ test('a shim that calls homedir() imports it from node:os (generated and committ
         if (!/\bhomedir\(/.test(src)) continue;
         assert.match(
             src,
-            /import \{[^}]*\bhomedir\b[^}]*\} from 'node:os'/,
+            // Quote-agnostic: the property is that node:os is imported and names
+            // homedir. The shims are emitted in the formatter-default style
+            // (double quotes, see the formatter-stability test below), so pinning
+            // a single quote here would test the style, not the property.
+            /import \{[^}]*\bhomedir\b[^}]*\} from ["']node:os["']/,
             `${file} calls homedir(), so it must import it from node:os or the fallback path is a ReferenceError`,
         );
     }
+});
+
+// The shims are committed by every consumer, so their text must be what a
+// consumer's formatter already produces. The shipped style is Prettier's DEFAULT
+// set - double quotes, semicolons, 2-space indent, 80 columns - plus the blank
+// line after the import block that Biome's organize-imports wants and Prettier
+// keeps.
+//
+// Both tools cannot be satisfied at once, and that is measured, not assumed:
+// Prettier defaults to a 2-space indent while Biome defaults to TABS (and ignores
+// .editorconfig unless told otherwise), so no single file is a fixed point of
+// both bare configs. Prettier's default was chosen because it is also the common
+// explicit setting; Biome is clean once it is configured for 2 spaces, which is
+// what the consumers do. docs/ledger.md states this and gives both remedies.
+//
+// Deliberately NOT this repository's own source style (4 spaces, single quotes):
+// the shims are a consumer artefact, and no formatter default matches a hand
+// style. These assertions are the dependency-free half of the contract - they
+// fail on the regression that actually shipped (a shim the consumer's linter
+// rewrote), and on a drift between the committed copies and the generator.
+
+// Strip comments so a legitimate prose apostrophe cannot hide a code defect, and
+// so the quote assertion speaks about CODE. The shims contain no template
+// literals, so tracking double quotes is exact for them.
+function codeOnly(text) {
+    const withoutBlocks = text.replace(/\/\*[\s\S]*?\*\//g, '');
+    const out = [];
+    for (const line of withoutBlocks.split('\n')) {
+        let inString = false;
+        let cut = -1;
+        for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (c === '\\') {
+                i++;
+                continue;
+            }
+            if (c === '"') {
+                inString = !inString;
+                continue;
+            }
+            if (!inString && c === '/' && line[i + 1] === '/') {
+                cut = i;
+                break;
+            }
+        }
+        out.push(cut === -1 ? line : line.slice(0, cut));
+    }
+    return out.join('\n');
+}
+
+test('every shim ships in the formatter-default style (Prettier defaults + the organize-imports blank line)', () => {
+    const gen = mkdtempSync(join(tmpdir(), 'codwen-style-'));
+    assert.equal(cli(gen, ['track', 'init', '--ledger', 't']).status, 0, 'init');
+    const root = join(dirname(BIN), '..');
+    const artefacts = [
+        ['generated track', join(gen, 'scripts', 'track.mjs')],
+        ['generated codwen', join(gen, 'scripts', 'codwen.mjs')],
+        ['generated check-ledger', join(gen, 'scripts', 'check-ledger.mjs')],
+        ['committed track', join(root, 'scripts', 'track.mjs')],
+        ['committed codwen', join(root, 'scripts', 'codwen.mjs')],
+        ['committed check-ledger', join(root, 'scripts', 'check-ledger.mjs')],
+        ['template track', join(root, 'templates', 'scripts', 'track.mjs')],
+        ['template codwen', join(root, 'templates', 'scripts', 'codwen.mjs')],
+    ];
+    for (const [label, file] of artefacts) {
+        const text = readFileSync(file, 'utf8');
+        assert.ok(!text.includes('\r'), `${label}: must be LF, not CRLF`);
+        assert.ok(text.endsWith('\n'), `${label}: must end with a newline`);
+        assert.ok(
+            !codeOnly(text).includes("'"),
+            `${label}: code must use double quotes (a single quote outside a comment was found)`,
+        );
+        const lines = text.split('\n');
+        lines.forEach((line, i) => {
+            assert.ok(line.length <= 80, `${label} line ${i + 1} is ${line.length} columns (max 80): ${JSON.stringify(line)}`);
+            assert.ok(!line.includes('\t'), `${label} line ${i + 1} contains a tab`);
+            const indent = line.match(/^ */)[0].length;
+            assert.equal(indent % 2, 0, `${label} line ${i + 1} indent ${indent} is not a multiple of 2`);
+            assert.ok(!/ $/.test(line), `${label} line ${i + 1} has trailing whitespace`);
+        });
+        const imports = lines.map((l, i) => (/^import\b/.test(l) ? i : -1)).filter((i) => i >= 0);
+        assert.ok(imports.length > 0, `${label}: expected an import block`);
+        assert.equal(
+            lines[imports[imports.length - 1] + 1],
+            '',
+            `${label}: a blank line must follow the import block (organize-imports)`,
+        );
+    }
+});
+
+test('the committed shims and the templates are byte-identical to the generator output', () => {
+    const root = join(dirname(BIN), '..');
+    const gen = mkdtempSync(join(tmpdir(), 'codwen-drift-'));
+    assert.equal(cli(gen, ['track', 'init', '--ledger', 't']).status, 0, 'init');
+    const pairs = [
+        ['scripts/track.mjs', join(root, 'scripts', 'track.mjs'), join(gen, 'scripts', 'track.mjs')],
+        ['scripts/codwen.mjs', join(root, 'scripts', 'codwen.mjs'), join(gen, 'scripts', 'codwen.mjs')],
+        ['scripts/check-ledger.mjs', join(root, 'scripts', 'check-ledger.mjs'), join(gen, 'scripts', 'check-ledger.mjs')],
+        ['templates/scripts/codwen.mjs', join(root, 'templates', 'scripts', 'codwen.mjs'), join(gen, 'scripts', 'codwen.mjs')],
+    ];
+    for (const [label, committed, generated] of pairs) {
+        assert.equal(readFileSync(committed, 'utf8'), readFileSync(generated, 'utf8'), `${label} drifted from the generator`);
+    }
+    // The track template carries the kind as a placeholder; nothing else may differ,
+    // so the dead-by-default template can never drift from the live writer.
+    const template = readFileSync(join(root, 'templates', 'scripts', 'track.mjs'), 'utf8');
+    const generatedTrack = readFileSync(join(gen, 'scripts', 'track.mjs'), 'utf8');
+    assert.equal(
+        template.replaceAll('__KIND__', 'track'),
+        generatedTrack,
+        'templates/scripts/track.mjs drifted from the generator output',
+    );
 });
