@@ -46,3 +46,5 @@ export { scanLedgers, scanFleet, readIndex, renderDoctor, doctorExitCode } from 
 export { generateKeypair, signRecord, verifyRecord, isSigned, signLedger, verifyLedger } from './sign.mjs';
 export { markerFor, planSync, applySync, syncLedger } from './github-sync.mjs';
 export { parseCsv, parseMdTables, planImport, applyImport } from './import.mjs';
+export { collectDrift, scanRepoDrift, shimSet, pinFloor, renderDrift, renderDriftMd, driftExitCode } from './drift.mjs';
+export { unhiddenSpawns, guardSources, guardSourcesFromPackage, childProcessBindings, SPAWN_NAMES, GENERATED_SHIMS } from './template-guard.mjs';

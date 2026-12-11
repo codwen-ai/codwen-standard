@@ -51,5 +51,6 @@ if (!entry) {
 }
 const r = spawnSync(process.execPath, [entry, "track", "check"], {
   stdio: "inherit",
+  windowsHide: true,
 });
 process.exit(r.status === null ? 0 : r.status);
