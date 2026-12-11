@@ -179,6 +179,13 @@ Pick one and stay there:
   do - `codwen track init` appends the three shims to `.prettierignore` alongside
   the generated ledger views (idempotent), so Prettier does not inspect them at
   all. If a previous init ran before this, re-run it: the missing lines are added.
+- **A hook that reformats instead of failing** (a pre-commit that runs the
+  formatter over the staged files and re-stages them): the committed shim then
+  carries that repository's style instead of the shipped one. The behaviour is
+  identical, so this is safe, but `codwen track init` will write the shipped style
+  back the next time it runs, and the two will show up as a diff. Excluding the
+  three files (which init does) is what stops that churn - measured on a repo here
+  whose hook reformatted a refreshed shim into its own quote style and wrapping.
 - **Any tool**: ignoring them is stable, because they are regenerable. A later
   `codwen track init` writes them back in the shipped style.
 
