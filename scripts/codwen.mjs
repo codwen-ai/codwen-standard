@@ -48,5 +48,8 @@ if (!entry) {
   process.exit(2);
 }
 const args = [entry, ...process.argv.slice(2)];
-const r = spawnSync(process.execPath, args, { stdio: "inherit" });
+const r = spawnSync(process.execPath, args, {
+  stdio: "inherit",
+  windowsHide: true,
+});
 process.exit(r.status === null ? 1 : r.status);

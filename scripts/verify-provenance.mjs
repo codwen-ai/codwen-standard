@@ -27,7 +27,7 @@ function run(command, args, cwd) {
   try {
     return {
       code: 0,
-      out: execFileSync(inv.command, inv.args, { encoding: 'utf8', shell: inv.shell, cwd, stdio: ['ignore', 'pipe', 'pipe'] }),
+      out: execFileSync(inv.command, inv.args, { encoding: 'utf8', shell: inv.shell, cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }),
     };
   } catch (err) {
     return { code: err.status ?? 1, out: `${err.stdout ?? ''}${err.stderr ?? ''}` };

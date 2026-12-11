@@ -25,7 +25,7 @@ if (manifests.length === 0) process.exit(0);
 // Staged, still-present files. If none can be display copy, there is nothing to gate.
 let staged = [];
 try {
-  staged = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], { cwd: root, encoding: 'utf8' })
+  staged = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], { cwd: root, encoding: 'utf8', windowsHide: true })
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
@@ -41,7 +41,7 @@ for (const m of manifests) {
   const args = existsSync(cli)
     ? [cli, 'rename', 'gate', '--root', root, '--manifest', join(renameDir, m)]
     : ['codwen', 'rename', 'gate', '--root', root, '--manifest', join(renameDir, m)];
-  const res = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8' });
+  const res = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', windowsHide: true });
   if (res.status !== 0) {
     process.stderr.write(res.stdout ?? '');
     process.stderr.write(res.stderr ?? '');
