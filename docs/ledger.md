@@ -137,6 +137,55 @@ resolves `@codwen/standard` from the local `node_modules`, the global npm root, 
 `codwen` on `PATH`, so `node scripts/track.mjs list` works in any clone, on any
 machine, without installing anything by hand.
 
+### The style the shims ship in, and what to do if your formatter disagrees
+
+The three generated files (`scripts/track.mjs`, `scripts/codwen.mjs`,
+`scripts/check-ledger.mjs`) are committed into the consumer's repository, so they
+are emitted in **Prettier's default style**:
+
+- double quotes, semicolons, 2-space indent;
+- at most 80 columns, LF line endings, no trailing whitespace, a final newline;
+- one blank line after the import block, which Biome's `organize-imports` wants and
+  which Prettier preserves.
+
+Measured, not assumed: `prettier --check` reports no diff for every shim, both
+with no configuration at all and with `printWidth: 80, singleQuote: false` stated
+explicitly.
+
+#### Why not "the default of every formatter"
+
+Because those defaults disagree, and that is a fact about the tools, not about
+these files: **Prettier defaults to a 2-space indent; Biome defaults to tabs** (and
+does not read `.editorconfig` unless configured to). Measured: with no config in
+scope, `prettier --check` is clean on the shims while `biome check` reports the
+indentation on every one of them. No single file can be a fixed point of both bare
+configurations, so a choice had to be made. Prettier's default was chosen because
+it is also the common explicit setting, and because a Biome consumer that states
+2 spaces gets a clean check.
+
+This is deliberately **not** this repository's own source style (4-space indent,
+single quotes): the shims are a consumer artefact, and no formatter default matches
+a hand style.
+
+#### If your formatter is configured differently
+
+Pick one and stay there:
+
+- **Biome**: set `formatter.indentStyle = "space"` and `indentWidth = 2` (that is
+  what the repos on this machine do), or exclude the three files with `files.includes`
+  negations. With the indentation set, `biome check` reports no diff for the shims -
+  measured.
+- **Prettier with a custom config** (for example `singleQuote: true`): either
+  reformat the three files once and commit the result, or add them to
+  `.prettierignore` - which is what this project already does for the generated
+  ledger views, for the same reason ("do not let a formatter rewrite a fold").
+- **Any tool**: ignoring them is stable, because they are regenerable. A later
+  `codwen track init` writes them back in the shipped style.
+
+Either way the generated text is the source of truth: a committed copy that
+differs from what `codwen track init` writes is drift, and this repository's test
+suite fails on it.
+
 ## What this is NOT
 
 Not a database, not a CRDT, not a server. The source of truth is the git
